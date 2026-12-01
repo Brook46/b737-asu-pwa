@@ -5217,3 +5217,8 @@ body[data-phase="air"] #landed { display: none; }
 .report-shot { position: relative; }
 .report-shot img { width: 72px; height: 72px; object-fit: cover; border-radius: 8px; box-shadow: 0 0 0 0.5px var(--line); }
 .report-shot button { position: absolute; top: -6px; right: -6px; width: 22px; height: 22px; border: 0; border-radius: 50%; background: var(--danger); color: #fff; font-size: 11px; }
+
+/* ＋ Photo / Paste picture: labelled, easy to find. */
+.note-pic-btn { display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 10px; border-radius: 8px; cursor: pointer;
+  border: 1px solid var(--accent); background: var(--accent-soft); color: var(--accent); font: inherit; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.note-pic-btn:active { background: var(--accent); color: var(--on-accent); }
