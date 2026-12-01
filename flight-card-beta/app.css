@@ -5206,3 +5206,14 @@ body[data-phase="air"] #landed { display: none; }
 .soc-img { display: block; }
 .soc-img-key { display: none; }
 .note-lb.is-readonly [data-lb-del] { display: none; }
+
+/* Report an issue. */
+.report-card { text-align: start; }
+.report-card textarea { width: 100%; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg-sunk); color: var(--fg); font: inherit; font-size: 16px; resize: vertical; }
+.report-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.report-row .btn.primary { min-width: 96px; }
+.report-shots { display: flex; gap: 8px; flex-wrap: wrap; }
+.report-shots:empty { display: none; }
+.report-shot { position: relative; }
+.report-shot img { width: 72px; height: 72px; object-fit: cover; border-radius: 8px; box-shadow: 0 0 0 0.5px var(--line); }
+.report-shot button { position: absolute; top: -6px; right: -6px; width: 22px; height: 22px; border: 0; border-radius: 50%; background: var(--danger); color: #fff; font-size: 11px; }
