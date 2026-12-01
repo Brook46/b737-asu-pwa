@@ -1,12 +1,12 @@
 // Flight Card service worker.
 // App shell is cache-first. Tesseract.js is fetched on demand and then cached.
 
-const CACHE_VERSION = 'flightcard-v310';
+const CACHE_VERSION = 'flightcard-v321';
 const APP_SHELL = [
   './',
   './index.html',
-  './app.css?v=310',
-  './app.js?v=310',
+  './app.css?v=321',
+  './app.js?v=321',
   './manifest.json',
   './icon.svg',
   './menu.html',
@@ -14,54 +14,54 @@ const APP_SHELL = [
   './print.html',
   // Route info's airport database — precached so diversions work offline in flight.
   './data/divdb.json',
-  './modules/storage.js?v=310',
-  './modules/dates.js?v=310',
-  './modules/data-card.js?v=310',
-  './modules/checklist.js?v=310',
-  './modules/print.js?v=310',
-  './modules/print-pdf.js?v=310',
-  './modules/crew.js?v=310',
-  './modules/duties.js?v=310',
-  './modules/tlv-board.js?v=310',
-  './modules/cpdlc.js?v=310',
-  './modules/backup.js?v=310',
-  './modules/ftl.js?v=310',
-  './modules/flight-strip.js?v=310',
-  './modules/avoid.js?v=310',
-  './modules/altn.js?v=310',
-  './modules/seen.js?v=310',
-  './modules/report.js?v=310',
-  './modules/media.js?v=310',
+  './modules/storage.js?v=321',
+  './modules/dates.js?v=321',
+  './modules/data-card.js?v=321',
+  './modules/checklist.js?v=321',
+  './modules/print.js?v=321',
+  './modules/print-pdf.js?v=321',
+  './modules/crew.js?v=321',
+  './modules/duties.js?v=321',
+  './modules/tlv-board.js?v=321',
+  './modules/cpdlc.js?v=321',
+  './modules/backup.js?v=321',
+  './modules/ftl.js?v=321',
+  './modules/flight-strip.js?v=321',
+  './modules/avoid.js?v=321',
+  './modules/altn.js?v=321',
+  './modules/seen.js?v=321',
+  './modules/report.js?v=321',
+  './modules/media.js?v=321',
   './data/msadb.json',
-  './modules/pay.js?v=310',
-  './modules/plan-route.js?v=310',
-  './modules/ely-traffic.js?v=310',
-  './modules/atis-diagram.js?v=310',
-  './modules/notam-brief.js?v=310',
-  './modules/crew-notes.js?v=310',
-  './modules/export.js?v=310',
-  './modules/social-changes.js?v=310',
-  './modules/route-info.js?v=310',
-  './modules/route-ui.js?v=310',
-  './modules/ui.js?v=310',
-  './modules/phase.js?v=310',
-  './modules/ocr.js?v=310',
-  './modules/speeches.js?v=310',
-  './modules/airports.js?v=310',
-  './modules/worldmap.js?v=310',
-  './modules/mapdata.js?v=310',
-  './modules/roster.js?v=310',
-  './modules/ly-routes.js?v=310',
-  './modules/wx.js?v=310',
-  './modules/logbook.js?v=310',
-  './modules/logbook-push.js?v=310',
-  './modules/gps.js?v=310',
-  './modules/g.js?v=310',
-  './modules/analytics.js?v=310',
-  './modules/sectors-csv.js?v=310',
-  './modules/ical.js?v=310',
-  './modules/calendar.js?v=310',
-  './modules/proxy.js?v=310',
+  './modules/pay.js?v=321',
+  './modules/plan-route.js?v=321',
+  './modules/ely-traffic.js?v=321',
+  './modules/atis-diagram.js?v=321',
+  './modules/notam-brief.js?v=321',
+  './modules/crew-notes.js?v=321',
+  './modules/export.js?v=321',
+  './modules/social-changes.js?v=321',
+  './modules/route-info.js?v=321',
+  './modules/route-ui.js?v=321',
+  './modules/ui.js?v=321',
+  './modules/phase.js?v=321',
+  './modules/ocr.js?v=321',
+  './modules/speeches.js?v=321',
+  './modules/airports.js?v=321',
+  './modules/worldmap.js?v=321',
+  './modules/mapdata.js?v=321',
+  './modules/roster.js?v=321',
+  './modules/ly-routes.js?v=321',
+  './modules/wx.js?v=321',
+  './modules/logbook.js?v=321',
+  './modules/logbook-push.js?v=321',
+  './modules/gps.js?v=321',
+  './modules/g.js?v=321',
+  './modules/analytics.js?v=321',
+  './modules/sectors-csv.js?v=321',
+  './modules/ical.js?v=321',
+  './modules/calendar.js?v=321',
+  './modules/proxy.js?v=321',
   './share-roster.html',
   './icons/icon-152.png',
   './icons/icon-167.png',
@@ -129,6 +129,22 @@ self.addEventListener('fetch', (event) => {
         }
       })
     );
+    return;
+  }
+
+  // Social notes' pictures (the worker, named by a hash of their bytes, so
+  // they never change): kept in their own cache, which an app update doesn't
+  // clear, so they're there offline and aren't fetched again every version.
+  if (/\/social\/[0-9a-f-]{36}\/img\/[0-9a-f]{16}$/i.test(url.pathname)) {
+    event.respondWith(caches.open('social-img-v1').then(async (cache) => {
+      const hit = await cache.match(req);
+      if (hit) return hit;
+      try {
+        const res = await fetch(req);
+        if (res && res.ok) cache.put(req, res.clone());
+        return res;
+      } catch { return new Response('', { status: 504 }); }
+    }));
     return;
   }
 

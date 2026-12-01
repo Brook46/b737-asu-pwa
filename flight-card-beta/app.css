@@ -5225,22 +5225,6 @@ body[data-phase="air"] #landed { display: none; }
 /* A picture's size in the note: Small / Medium / Large (crop & size). */
 .note-img[data-size="s"] { max-width: min(100%, 260px); }
 .note-img[data-size="m"] { max-width: min(100%, 460px); }
-/* Crop & size. */
-.pic-edit { position: fixed; inset: 0; z-index: 150; background: rgba(0,0,0,.94); display: flex; flex-direction: column;
-  padding: max(env(safe-area-inset-top, 0px), 12px) 12px max(env(safe-area-inset-bottom, 0px), 12px); gap: 10px; }
-.pic-edit[hidden] { display: none; }
-.pic-stage { position: relative; flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center; touch-action: none; user-select: none; -webkit-user-select: none; }
-.pic-stage img { max-width: 100%; max-height: 100%; object-fit: contain; pointer-events: none; }
-.pic-crop { position: absolute; box-shadow: 0 0 0 9999px rgba(0,0,0,.55); outline: 2px solid #fff; cursor: move; }
-.pic-crop i { position: absolute; width: 26px; height: 26px; border: 4px solid #fff; }
-.pic-crop i[data-h="nw"] { left: -4px; top: -4px; border-right: 0; border-bottom: 0; cursor: nwse-resize; }
-.pic-crop i[data-h="ne"] { right: -4px; top: -4px; border-left: 0; border-bottom: 0; cursor: nesw-resize; }
-.pic-crop i[data-h="sw"] { left: -4px; bottom: -4px; border-right: 0; border-top: 0; cursor: nesw-resize; }
-.pic-crop i[data-h="se"] { right: -4px; bottom: -4px; border-left: 0; border-top: 0; cursor: nwse-resize; }
-.pic-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; justify-content: space-between; color: #fff; }
-.pic-info { font-size: 13px; color: rgba(255,255,255,.75); font-variant-numeric: tabular-nums; }
-.pic-btns { display: flex; gap: 8px; }
-.pic-size .vs-btn.is-on { background: var(--accent); color: var(--on-accent); }
 
 /* A picture tapped in a note: Photos-style corner brackets to resize, and its actions. */
 .pic-sel { position: fixed; z-index: 120; outline: 2px solid var(--accent); border-radius: 6px; pointer-events: none; }
@@ -5282,3 +5266,18 @@ body[data-phase="air"] #landed { display: none; }
               linear-gradient(to bottom, transparent 33.2%, rgba(255,255,255,.35) 33.2%, rgba(255,255,255,.35) 33.6%, transparent 33.6%, transparent 66.4%, rgba(255,255,255,.35) 66.4%, rgba(255,255,255,.35) 66.8%, transparent 66.8%); }
 /* Resize brackets: the same white-on-accent look, a touch slimmer. */
 .pic-sel { outline: 2px solid var(--accent); }
+
+/* Polish: white brackets with a soft shadow read on any picture (as in
+   Photos); the menu sits above, below or on the picture's top edge. */
+.pic-sel { outline: 1.5px solid var(--accent); outline-offset: 1px; }
+.pic-sel i { border-color: #fff; filter: drop-shadow(0 0 1.5px rgba(0,0,0,.55)) drop-shadow(0 1px 3px rgba(0,0,0,.35)); }
+.pic-sel[data-menu="below"] .pic-sel-bar { bottom: auto; top: calc(100% + 12px); }
+.pic-sel[data-menu="inside"] .pic-sel-bar { bottom: auto; top: 10px; }
+.note-img { transition: box-shadow .15s ease; }
+.pic-sel-bar { animation: pic-pop .16s cubic-bezier(.2,.8,.2,1); }
+@keyframes pic-pop { from { opacity: 0; transform: translateX(-50%) scale(.92); } to { opacity: 1; transform: translateX(-50%) scale(1); } }
+@media (prefers-reduced-motion: reduce) { .pic-sel-bar { animation: none; } }
+/* The menu pill: near-opaque so text under it never shows through, and a
+   lighter edge so it stands out on a dark note. */
+.pic-sel-bar { background: rgba(44, 44, 46, .97); }
+:root[data-theme="dark"] .pic-sel-bar { background: rgba(72, 72, 74, .98); box-shadow: 0 8px 28px rgba(0,0,0,.5), 0 0 0 .5px rgba(255,255,255,.18); }

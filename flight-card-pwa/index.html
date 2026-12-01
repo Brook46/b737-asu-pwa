@@ -20,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./app.css?v=310" />
+  <link rel="stylesheet" href="./app.css?v=321" />
 </head>
 <body>
   <!-- Pinned as one block, so the flight strip never slides behind the bar. -->
@@ -215,10 +215,35 @@
     <button type="button" class="btn primary" data-backup-now>Back up</button>
     <button type="button" class="btn" data-backup-later>Later</button>
   </div>
+  <!-- Report an issue: built first, then Share from a tap (reportIssue). -->
+  <div id="report-sheet" class="calm report-sheet" role="dialog" aria-modal="true" aria-labelledby="report-title" hidden>
+    <div class="calm-card report-card">
+      <h2 id="report-title">Report an issue</h2>
+      <p>Opens the share sheet with a file of what's on screen (the flight, its weather, NOTAMs and route as fetched, recent errors). Send it to yourself — Mail, Notes or Messages — and pass it on to Claude. Nothing is sent anywhere by itself.</p>
+      <textarea id="report-note" rows="3" placeholder="What's wrong?"></textarea>
+      <div class="report-row">
+        <label class="btn"><input id="report-file" type="file" accept="image/*" multiple hidden />Add screenshot</label>
+        <button type="button" class="btn" data-report-pastebtn>Paste screenshot</button>
+      </div>
+      <div id="report-shots" class="report-shots"></div>
+      <div id="report-status" class="muted small"></div>
+      <div class="report-row">
+        <button type="button" class="btn" data-report-close>Cancel</button>
+        <button type="button" class="btn" id="report-save">Save</button>
+        <button type="button" class="btn primary" id="report-share" disabled>Share…</button>
+      </div>
+    </div>
+  </div>
   <!-- A note's picture, big (tap to zoom, Delete takes it out of the note). -->
   <div id="note-lightbox" class="note-lb" role="dialog" aria-label="Picture" hidden>
     <img alt="" />
     <div class="note-lb-btns"><button type="button" class="btn" data-lb-del>Delete</button><button type="button" class="btn primary">Done</button></div>
+  </div>
+  <!-- A note picture tapped: corner handles to resize it, and its actions. -->
+  <div id="pic-sel" class="pic-sel" hidden><i data-r="nw"></i><i data-r="ne"></i><i data-r="sw"></i><i data-r="se"></i>
+    <div class="pic-cropwrap"><div class="pic-cropbox"><b data-c="nw"></b><b data-c="ne"></b><b data-c="sw"></b><b data-c="se"></b><span class="pic-grid"></span></div></div>
+    <div class="pic-sel-bar pic-bar-main"><button type="button" data-ps="view">View</button><button type="button" data-ps="crop">Crop</button><button type="button" data-ps="del" class="is-danger">Delete</button></div>
+    <div class="pic-sel-bar pic-bar-crop"><button type="button" data-ps="cancel">Cancel</button><button type="button" data-ps="orig" class="pic-asp">Original</button><button type="button" data-ps="free" class="pic-asp">Free</button><button type="button" data-ps="done" class="is-strong">Done</button></div>
   </div>
   <!-- No roster calendar and no flights yet (maybeCalPrompt in app.js). -->
   <div id="cal-missing" class="calm" role="dialog" aria-modal="true" aria-labelledby="calm-title" hidden>
@@ -794,10 +819,9 @@
       <div id="mynote-fmt" class="apt-fmt-bar" role="toolbar" aria-label="Note formatting">
         <button type="button" class="apt-fmt-btn" data-my-fmt="bold"   title="Bold brush — drag over words; again to un-bold"   aria-label="Bold"><b>B</b></button>
         <button type="button" class="apt-fmt-btn" data-my-fmt="italic" title="Italic brush — drag over words; again to un-italic" aria-label="Italic"><i>I</i></button>
-        <label class="apt-fmt-btn mynote-attach" title="Add a photo, screenshot or PDF (or paste one)" aria-label="Add a picture or PDF">
-          <input id="mynote-attach-file" type="file" accept="image/*,application/pdf" multiple hidden />
-          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.9-8.9a3.7 3.7 0 0 1 5.2 5.2l-8.9 8.9a1.8 1.8 0 0 1-2.6-2.6l8.2-8.2"/></svg>
-        </label>
+        <label class="apt-fmt-btn note-pic-btn" title="Add a photo, screenshot or PDF" aria-label="Add a photo">
+          <input id="mynote-attach-file" type="file" accept="image/*,application/pdf" multiple hidden /><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="15" rx="2.5"/><circle cx="8.5" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/><path d="M19 2v5M16.5 4.5h5"/></svg></label>
+        <button type="button" class="apt-fmt-btn note-pic-btn" data-my-paste title="Paste a picture" aria-label="Paste a picture"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2.5h6V4"/><rect x="8" y="9.5" width="8" height="7" rx="1"/><path d="M8 15l2.5-2 2 1.5L16 12"/></svg></button>
         <span class="apt-fmt-sep" aria-hidden="true"></span>
         <span class="apt-hl-label">Brush</span>
         <button type="button" class="apt-color" data-brush="yellow" style="--swatch:#facc15" title="Yellow brush" aria-label="Yellow highlighter brush" aria-pressed="false"></button>
@@ -889,6 +913,8 @@
           <div id="apt-fmt" class="apt-fmt-bar" role="toolbar" aria-label="Note formatting">
             <button type="button" class="apt-fmt-btn" data-apt-fmt="bold"   title="Bold brush — drag over words; again to un-bold"   aria-label="Bold"><b>B</b></button>
             <button type="button" class="apt-fmt-btn" data-apt-fmt="italic" title="Italic brush — drag over words; again to un-italic" aria-label="Italic"><i>I</i></button>
+            <label class="apt-fmt-btn note-pic-btn" title="Add a photo, screenshot or PDF" aria-label="Add a photo"><input id="apt-attach-file" type="file" accept="image/*,application/pdf" multiple hidden /><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="15" rx="2.5"/><circle cx="8.5" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/><path d="M19 2v5M16.5 4.5h5"/></svg></label>
+            <button type="button" class="apt-fmt-btn note-pic-btn" data-apt-paste title="Paste a picture" aria-label="Paste a picture"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2.5h6V4"/><rect x="8" y="9.5" width="8" height="7" rx="1"/><path d="M8 15l2.5-2 2 1.5L16 12"/></svg></button>
             <span class="apt-fmt-sep" aria-hidden="true"></span>
             <span class="apt-hl-label">Brush</span>
             <button type="button" class="apt-color" data-brush="yellow" style="--swatch:#facc15" title="Yellow brush" aria-label="Yellow highlighter brush" aria-pressed="false"></button>
@@ -1093,6 +1119,6 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./app.js?v=310"></script>
+  <script type="module" src="./app.js?v=321"></script>
 </body>
 </html>

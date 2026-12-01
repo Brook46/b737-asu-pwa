@@ -43,6 +43,8 @@ export async function urlOf(id) {
 // Fill in every <img data-media> under `el`.
 export async function hydrate(el) {
   for (const img of el.querySelectorAll('img[data-media]')) {
+    // Its width in the note, as a share of the note's width (data-w, 10–100).
+    if (img.dataset.w) img.style.width = img.dataset.w + '%';
     if (img.getAttribute('src')) continue;
     const u = await urlOf(img.dataset.media);
     if (u) img.src = u; else img.classList.add('is-missing');
