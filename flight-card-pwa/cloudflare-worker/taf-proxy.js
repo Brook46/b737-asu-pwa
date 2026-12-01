@@ -56,6 +56,10 @@ const LOGBOOK_RE = /^\/logbook\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}
 // { "LLBG": "…", "TLV": "…" }; the PWA GETs it and fills the Social tabs.
 // Same KV namespace as the logbook, different key prefix.
 const SOCIAL_RE  = /^\/social\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(\.json|\.ver|\/add)?$/i;
+// A Social note's picture: the Mac sync uploads each once, named by a hash of
+// its bytes, and the note text carries [[img:<hash>]] where it sat.
+const SOCIAL_IMG_RE = /^\/social\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/img\/([0-9a-f]{16})(?:\.jpg)?$/i;
+const SOCIAL_IMG_MAX = 1_500_000;
 // Thermal Debrief share links: IGC bundle + saved camera/clock, so a pilot can
 // send a friend exactly the moment they're looking at. Same token model as the
 // logbook — the UUID is the credential — but these expire, because a shared
@@ -183,6 +187,33 @@ export default {
       return text('Method not allowed', 405);
     }
 
+    const sim = url.pathname.match(SOCIAL_IMG_RE);
+    if (sim) {
+      if (!env || !env.LOGBOOK) return text('Social storage not configured (KV binding missing)', 503);
+      const key = `socialimg:${sim[1].toLowerCase()}:${sim[2].toLowerCase()}`;
+      if (request.method === 'POST' || request.method === 'PUT') {
+        const ct = (request.headers.get('content-type') || '').toLowerCase();
+        if (!/^image\/(jpeg|png)$/.test(ct)) return text('Expected image/jpeg', 415);
+        const buf = await request.arrayBuffer();
+        if (!buf.byteLength || buf.byteLength > SOCIAL_IMG_MAX) return text('Picture too large', 413);
+        await env.LOGBOOK.put(key, buf, { metadata: { ct, at: Date.now() } });
+        return json({ ok: true, bytes: buf.byteLength });
+      }
+      if (request.method === 'GET' || request.method === 'HEAD') {
+        const got = await env.LOGBOOK.getWithMetadata(key, { type: 'arrayBuffer' });
+        if (!got || !got.value) return text('No such picture', 404);
+        return new Response(request.method === 'HEAD' ? null : got.value, {
+          status: 200,
+          headers: {
+            'content-type': (got.metadata && got.metadata.ct) || 'image/jpeg',
+            // Named by its content: it never changes, so keep it a year.
+            'cache-control': 'public, max-age=31536000, immutable',
+            'access-control-allow-origin': '*',
+          },
+        });
+      }
+      return text('Method not allowed', 405);
+    }
     const soc = url.pathname.match(SOCIAL_RE);
     if (soc) {
       if (!env || !env.LOGBOOK) {

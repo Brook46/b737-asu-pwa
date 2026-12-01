@@ -5201,3 +5201,8 @@ body[data-phase="air"] #landed { display: none; }
 .note-lb.is-zoom img { max-width: none; max-height: none; width: 220%; margin: 0; cursor: zoom-out; }
 .note-lb-btns { position: sticky; bottom: 0; left: 0; display: flex; justify-content: center; gap: 10px; padding-top: 10px; }
 .ri-map:not(.is-zoomed) .ri-xpin .ri-xpin-c { display: none; }
+
+/* Social notes' pictures: the marker text kept (hidden) for highlight positions. */
+.soc-img { display: block; }
+.soc-img-key { display: none; }
+.note-lb.is-readonly [data-lb-del] { display: none; }

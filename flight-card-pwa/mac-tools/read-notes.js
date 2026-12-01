@@ -12,8 +12,8 @@ function run() {
   if (!folder) return JSON.stringify({ error: 'folder not found: ' + want });
   return JSON.stringify(folder.notes().map(n => ({
     title: n.name(),
-    // Images are stripped HERE, at the source: Notes inlines them as base64
-    // data URIs, which is most of the bytes and nothing the app can show.
-    html: n.body().replace(/<img\b[^>]*>/gi, ''),
+    // Pictures stay in (Notes inlines them as base64 data URIs);
+    // notes-to-feed.py takes them out, shrinks them, and leaves a marker.
+    html: n.body(),
   })));
 }

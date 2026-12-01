@@ -20,11 +20,57 @@ Every rule here comes from the real "AIRPORTS B" folder:
   Notes' HTML (<div>, <font>, &nbsp;...) read as a mess on the iPad. List
   items keep a "• " so they still read as a list.
 """
+import base64
+import hashlib
 import html as htmlmod
 import json
 import os
 import re
+import subprocess
 import sys
+import tempfile
+
+# Pictures: each one in a note is decoded, shrunk with macOS's own `sips`
+# (long side 1,400 px, JPEG 70) and written to FC_IMG_DIR as <hash>.jpg; the
+# text keeps an invisible marker (see marker()) on its own line where it sat. The sync uploads
+# each picture once (by hash) before the feed. Without FC_IMG_DIR (a dry run
+# elsewhere) pictures are simply dropped, as before.
+IMG_DIR = os.environ.get("FC_IMG_DIR", "")
+IMG_RE = re.compile(r'<img\b[^>]*?src="data:image/([a-zA-Z0-9.+-]+);base64,([^"]+)"[^>]*>', re.I)
+IMAGES = {}
+
+def keep_image(m):
+    if not IMG_DIR:
+        return ""
+    try:
+        raw = base64.b64decode(m.group(2))
+    except Exception:
+        return ""
+    with tempfile.TemporaryDirectory() as td:
+        src = os.path.join(td, "in." + (m.group(1).split("+")[0] or "png"))
+        out = os.path.join(td, "out.jpg")
+        with open(src, "wb") as f:
+            f.write(raw)
+        r = subprocess.run(["sips", "-Z", "1400", "-s", "format", "jpeg", "-s", "formatOptions", "70", src, "--out", out],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if r.returncode != 0 or not os.path.exists(out):
+            return ""
+        with open(out, "rb") as f:
+            jpg = f.read()
+    h = hashlib.sha256(jpg).hexdigest()[:16]
+    path = os.path.join(IMG_DIR, h + ".jpg")
+    if not os.path.exists(path):
+        with open(path, "wb") as f:
+            f.write(jpg)
+    IMAGES[h] = os.path.basename(path)
+    return f"<div>{marker(h)}</div>"
+
+# The marker is invisible: WORD JOINER, the hash as 16 variation selectors
+# (one per hex digit, U+FE00 + digit), WORD JOINER. A version of the app that
+# doesn't know pictures shows nothing there (at most a blank line); one that
+# does turns it into the picture. Same feed for both.
+def marker(h):
+    return "\u2060" + "".join(chr(0xFE00 + int(c, 16)) for c in h) + "\u2060"
 
 # ICAO -> IATA, from the OurAirports-derived database the 737 Inside app
 # already ships (3,281 scheduled airports). Covers every ICAO in the folder.
@@ -83,7 +129,8 @@ def text_of(fragment):
 
 def clean_html(body, title):
     s = body
-    s = re.sub(r"<img\b[^>]*>", "", s, flags=re.I)                      # belt and braces
+    s = IMG_RE.sub(keep_image, s)                                      # pictures → markers
+    s = re.sub(r"<img\b[^>]*>", "", s, flags=re.I)                      # any other picture
     s = re.sub(r"<h[1-6]\b[^>]*>(.*?)</h[1-6]>", r"<div><b>\1</b></div>", s, flags=re.I | re.S)
     s = re.sub(r"<li\b[^>]*>(.*?)</li>", r"<div>• \1</div>", s, flags=re.I | re.S)
     s = re.sub(r"</?(?:ul|ol|tt|a|object|table|tbody|thead|tr)\b[^>]*>", "", s, flags=re.I)
@@ -164,7 +211,7 @@ def convert(data):
             skipped.append(title)
     for code, sections in extras.items():
         notes[code] = (notes.get(code, "") + "".join(sections)).strip()
-    return {"notes": notes, "skipped": skipped}
+    return {"notes": notes, "skipped": skipped, "images": IMAGES}
 
 
 if __name__ == "__main__":

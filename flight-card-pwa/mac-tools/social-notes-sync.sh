@@ -73,7 +73,8 @@ if [[ ! -s "$TMP/notes.json" ]]; then
 fi
 
 # 2) Titles → codes, Apple's HTML → the subset Flight Card renders.
-if ! python3 "$HERE/notes-to-feed.py" "$TMP/notes.json" > "$TMP/payload.json" 2>>"$LOG"; then
+mkdir -p "$TMP/img"
+if ! FC_IMG_DIR="$TMP/img" python3 "$HERE/notes-to-feed.py" "$TMP/notes.json" > "$TMP/payload.json" 2>>"$LOG"; then
   log "ERROR: converting the notes failed; see $LOG"
   exit 1
 fi
@@ -91,6 +92,7 @@ print("keys:", len(d), "| bytes:", len(open(sys.argv[1], "rb").read()))
 print("codes:", " ".join(sorted(d)))
 ' "$TMP/body.json"
   echo "skipped: $SKIPPED"
+  echo "pictures: $(ls "$TMP"/img/*.jpg 2>/dev/null | wc -l | tr -d ' ') ($(du -sh "$TMP/img" | cut -f1))"
   exit 0
 fi
 
@@ -102,6 +104,25 @@ if [[ "$HASH" == "$LAST" && "$MODE" != "--force" ]]; then
   log "No change ($COUNT airport keys) — nothing sent."
   exit 0
 fi
+
+# 3b) Pictures first, so the feed never names one the worker doesn't have.
+#     Each goes up once: the hashes already sent are kept in social.imgs.
+IMGS_SENT="$CONF_DIR/social.imgs"
+touch "$IMGS_SENT"
+NEW_IMGS=0
+for f in "$TMP"/img/*.jpg; do
+  [[ -e "$f" ]] || continue
+  h="$(basename "$f" .jpg)"
+  grep -qx "$h" "$IMGS_SENT" && continue
+  if curl -sS --max-time 60 -X POST -H 'content-type: image/jpeg' --data-binary @"$f" \
+       "$WORKER_BASE/social/$FC_SOCIAL_TOKEN/img/$h" 2>>"$LOG" | grep -q '"ok":true'; then
+    echo "$h" >> "$IMGS_SENT"; NEW_IMGS=$((NEW_IMGS + 1))
+  else
+    log "ERROR: picture $h didn't upload — will retry next run"
+    exit 1
+  fi
+done
+[[ $NEW_IMGS -gt 0 ]] && log "Uploaded $NEW_IMGS new picture(s)."
 
 # 4) Replace the whole feed in one write. The bare route is authoritative: it
 #    also drops the per-note keys the iOS Shortcut wrote, so a note deleted
