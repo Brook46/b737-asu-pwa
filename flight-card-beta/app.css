@@ -5251,7 +5251,34 @@ body[data-phase="air"] #landed { display: none; }
 .pic-sel i[data-r="ne"] { right: -6px; top: -6px; border-left: 0; border-bottom: 0; cursor: nesw-resize; }
 .pic-sel i[data-r="sw"] { left: -6px; bottom: -6px; border-right: 0; border-top: 0; cursor: nesw-resize; }
 .pic-sel i[data-r="se"] { right: -6px; bottom: -6px; border-left: 0; border-top: 0; cursor: nwse-resize; }
-.pic-sel-bar { position: absolute; left: 50%; bottom: calc(100% + 10px); transform: translateX(-50%); display: flex; pointer-events: auto;
-  border-radius: 10px; overflow: hidden; background: #1c1c1e; box-shadow: 0 6px 20px rgba(0,0,0,.3); }
-.pic-sel-bar button { -webkit-appearance: none; appearance: none; border: 0; background: transparent; color: #fff; font: inherit; font-size: 14px; padding: 8px 14px; cursor: pointer; }
-.pic-sel-bar button + button { border-left: 0.5px solid rgba(255,255,255,.25); }
+/* The bar above a tapped picture: iOS's edit-menu pill, frosted. */
+.pic-sel-bar { position: absolute; left: 50%; bottom: calc(100% + 12px); transform: translateX(-50%); display: flex; pointer-events: auto;
+  border-radius: 12px; overflow: hidden; white-space: nowrap;
+  background: rgba(44, 44, 46, .86); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
+  box-shadow: 0 8px 28px rgba(0,0,0,.28), 0 0 0 .5px rgba(255,255,255,.08); }
+.pic-sel-bar button { -webkit-appearance: none; appearance: none; border: 0; background: transparent; color: #fff;
+  font: 500 15px -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; letter-spacing: -.01em; padding: 9px 15px; cursor: pointer; }
+.pic-sel-bar button:active { background: rgba(255,255,255,.14); }
+.pic-sel-bar button + button { border-left: .5px solid rgba(255,255,255,.18); }
+.pic-sel-bar .is-danger { color: #ff6961; }
+.pic-sel-bar .is-strong { font-weight: 700; color: #ffd60a; }
+.pic-sel-bar .pic-asp.is-on { color: #ffd60a; }
+.pic-bar-crop { display: none; }
+.pic-sel.is-cropping .pic-bar-main, .pic-sel.is-cropping > i { display: none; }
+.pic-sel.is-cropping .pic-bar-crop { display: flex; }
+.pic-sel.is-cropping { outline: none; }
+/* Crop in place: outside the frame dimmed, white corner brackets as in Photos. */
+.pic-cropwrap { display: none; position: absolute; inset: 0; overflow: hidden; border-radius: 4px; pointer-events: auto; touch-action: none; }
+.pic-sel.is-cropping .pic-cropwrap { display: block; }
+.pic-cropbox { position: absolute; box-shadow: 0 0 0 9999px rgba(0,0,0,.5); outline: 1px solid rgba(255,255,255,.9); cursor: move; touch-action: none; }
+.pic-cropbox b { position: absolute; width: 20px; height: 20px; border: 3.5px solid #fff; touch-action: none; }
+.pic-cropbox b::after { content: ''; position: absolute; inset: -12px; }
+.pic-cropbox b[data-c="nw"] { left: -2px; top: -2px; border-right: 0; border-bottom: 0; cursor: nwse-resize; }
+.pic-cropbox b[data-c="ne"] { right: -2px; top: -2px; border-left: 0; border-bottom: 0; cursor: nesw-resize; }
+.pic-cropbox b[data-c="sw"] { left: -2px; bottom: -2px; border-right: 0; border-top: 0; cursor: nesw-resize; }
+.pic-cropbox b[data-c="se"] { right: -2px; bottom: -2px; border-left: 0; border-top: 0; cursor: nwse-resize; }
+.pic-grid { position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(to right, transparent 33.2%, rgba(255,255,255,.35) 33.2%, rgba(255,255,255,.35) 33.6%, transparent 33.6%, transparent 66.4%, rgba(255,255,255,.35) 66.4%, rgba(255,255,255,.35) 66.8%, transparent 66.8%),
+              linear-gradient(to bottom, transparent 33.2%, rgba(255,255,255,.35) 33.2%, rgba(255,255,255,.35) 33.6%, transparent 33.6%, transparent 66.4%, rgba(255,255,255,.35) 66.4%, rgba(255,255,255,.35) 66.8%, transparent 66.8%); }
+/* Resize brackets: the same white-on-accent look, a touch slimmer. */
+.pic-sel { outline: 2px solid var(--accent); }
