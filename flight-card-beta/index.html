@@ -21,7 +21,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./app.css?v=316" />
+  <link rel="stylesheet" href="./app.css?v=317" />
 </head>
 <body>
   <!-- Pinned as one block, so the flight strip never slides behind the bar. -->
@@ -240,14 +240,17 @@
     <img alt="" />
     <div class="note-lb-btns"><button type="button" class="btn" data-lb-del>Delete</button><button type="button" class="btn" data-lb-edit>Crop &amp; size</button><button type="button" class="btn primary">Done</button></div>
   </div>
+  <!-- A note picture tapped: corner handles to resize it, and its actions. -->
+  <div id="pic-sel" class="pic-sel" hidden><i data-r="nw"></i><i data-r="ne"></i><i data-r="sw"></i><i data-r="se"></i>
+    <div class="pic-sel-bar"><button type="button" data-ps="view" aria-label="View big">View</button><button type="button" data-ps="crop">Crop</button><button type="button" data-ps="del">Delete</button></div>
+  </div>
   <!-- Crop & size a note picture (picEdit in app.js). -->
   <div id="pic-edit" class="pic-edit" role="dialog" aria-label="Crop and size" hidden>
     <div class="pic-stage"><img alt="" /><div class="pic-crop"><i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i></div></div>
     <div class="pic-bar">
-      <div class="view-switch pic-size" role="group" aria-label="Size">
-        <button type="button" class="vs-btn" data-pic-size="s">Small</button>
-        <button type="button" class="vs-btn" data-pic-size="m">Medium</button>
-        <button type="button" class="vs-btn" data-pic-size="l">Large</button>
+      <div class="view-switch pic-size" role="group" aria-label="Crop shape">
+        <button type="button" class="vs-btn" data-pic-aspect="orig">Original</button>
+        <button type="button" class="vs-btn" data-pic-aspect="free">Free</button>
       </div>
       <span id="pic-info" class="pic-info"></span>
       <div class="pic-btns"><button type="button" class="btn" data-pic-reset>Reset</button><button type="button" class="btn" data-pic-cancel>Cancel</button><button type="button" class="btn primary" data-pic-save>Save</button></div>
@@ -1127,7 +1130,7 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./app.js?v=316"></script>
-  <div class="beta-badge" aria-label="Beta version 316" style="position:fixed;top:calc(env(safe-area-inset-top,0px) + 2px);left:50%;transform:translateX(-50%);z-index:9999;padding:1px 8px;border-radius:999px;background:#c2410c;color:#fff;font:700 11px/16px -apple-system,system-ui,sans-serif;pointer-events:none;opacity:.9">β v316</div>
+  <script type="module" src="./app.js?v=317"></script>
+  <div class="beta-badge" aria-label="Beta version 317" style="position:fixed;top:calc(env(safe-area-inset-top,0px) + 2px);left:50%;transform:translateX(-50%);z-index:9999;padding:1px 8px;border-radius:999px;background:#c2410c;color:#fff;font:700 11px/16px -apple-system,system-ui,sans-serif;pointer-events:none;opacity:.9">β v317</div>
 </body>
 </html>

@@ -5241,3 +5241,17 @@ body[data-phase="air"] #landed { display: none; }
 .pic-info { font-size: 13px; color: rgba(255,255,255,.75); font-variant-numeric: tabular-nums; }
 .pic-btns { display: flex; gap: 8px; }
 .pic-size .vs-btn.is-on { background: var(--accent); color: var(--on-accent); }
+
+/* A picture tapped in a note: Photos-style corner brackets to resize, and its actions. */
+.pic-sel { position: fixed; z-index: 120; outline: 2px solid var(--accent); border-radius: 6px; pointer-events: none; }
+.pic-sel[hidden] { display: none; }
+.pic-sel i { position: absolute; width: 22px; height: 22px; border: 4px solid var(--accent); pointer-events: auto; touch-action: none; }
+.pic-sel i::after { content: ''; position: absolute; inset: -14px; }    /* a bigger target for a finger */
+.pic-sel i[data-r="nw"] { left: -6px; top: -6px; border-right: 0; border-bottom: 0; cursor: nwse-resize; }
+.pic-sel i[data-r="ne"] { right: -6px; top: -6px; border-left: 0; border-bottom: 0; cursor: nesw-resize; }
+.pic-sel i[data-r="sw"] { left: -6px; bottom: -6px; border-right: 0; border-top: 0; cursor: nesw-resize; }
+.pic-sel i[data-r="se"] { right: -6px; bottom: -6px; border-left: 0; border-top: 0; cursor: nwse-resize; }
+.pic-sel-bar { position: absolute; left: 50%; bottom: calc(100% + 10px); transform: translateX(-50%); display: flex; pointer-events: auto;
+  border-radius: 10px; overflow: hidden; background: #1c1c1e; box-shadow: 0 6px 20px rgba(0,0,0,.3); }
+.pic-sel-bar button { -webkit-appearance: none; appearance: none; border: 0; background: transparent; color: #fff; font: inherit; font-size: 14px; padding: 8px 14px; cursor: pointer; }
+.pic-sel-bar button + button { border-left: 0.5px solid rgba(255,255,255,.25); }
