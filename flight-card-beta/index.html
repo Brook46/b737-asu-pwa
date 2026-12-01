@@ -21,7 +21,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./app.css?v=315" />
+  <link rel="stylesheet" href="./app.css?v=316" />
 </head>
 <body>
   <!-- Pinned as one block, so the flight strip never slides behind the bar. -->
@@ -238,7 +238,20 @@
   <!-- A note's picture, big (tap to zoom, Delete takes it out of the note). -->
   <div id="note-lightbox" class="note-lb" role="dialog" aria-label="Picture" hidden>
     <img alt="" />
-    <div class="note-lb-btns"><button type="button" class="btn" data-lb-del>Delete</button><button type="button" class="btn primary">Done</button></div>
+    <div class="note-lb-btns"><button type="button" class="btn" data-lb-del>Delete</button><button type="button" class="btn" data-lb-edit>Crop &amp; size</button><button type="button" class="btn primary">Done</button></div>
+  </div>
+  <!-- Crop & size a note picture (picEdit in app.js). -->
+  <div id="pic-edit" class="pic-edit" role="dialog" aria-label="Crop and size" hidden>
+    <div class="pic-stage"><img alt="" /><div class="pic-crop"><i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i></div></div>
+    <div class="pic-bar">
+      <div class="view-switch pic-size" role="group" aria-label="Size">
+        <button type="button" class="vs-btn" data-pic-size="s">Small</button>
+        <button type="button" class="vs-btn" data-pic-size="m">Medium</button>
+        <button type="button" class="vs-btn" data-pic-size="l">Large</button>
+      </div>
+      <span id="pic-info" class="pic-info"></span>
+      <div class="pic-btns"><button type="button" class="btn" data-pic-reset>Reset</button><button type="button" class="btn" data-pic-cancel>Cancel</button><button type="button" class="btn primary" data-pic-save>Save</button></div>
+    </div>
   </div>
   <!-- No roster calendar and no flights yet (maybeCalPrompt in app.js). -->
   <div id="cal-missing" class="calm" role="dialog" aria-modal="true" aria-labelledby="calm-title" hidden>
@@ -814,9 +827,9 @@
       <div id="mynote-fmt" class="apt-fmt-bar" role="toolbar" aria-label="Note formatting">
         <button type="button" class="apt-fmt-btn" data-my-fmt="bold"   title="Bold brush — drag over words; again to un-bold"   aria-label="Bold"><b>B</b></button>
         <button type="button" class="apt-fmt-btn" data-my-fmt="italic" title="Italic brush — drag over words; again to un-italic" aria-label="Italic"><i>I</i></button>
-        <label class="note-pic-btn" title="Add a photo, screenshot or PDF from the iPad">
-          <input id="mynote-attach-file" type="file" accept="image/*,application/pdf" multiple hidden />＋ Photo</label>
-        <button type="button" class="note-pic-btn" data-my-paste title="Paste a picture from the clipboard">Paste picture</button>
+        <label class="apt-fmt-btn note-pic-btn" title="Add a photo, screenshot or PDF" aria-label="Add a photo">
+          <input id="mynote-attach-file" type="file" accept="image/*,application/pdf" multiple hidden /><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="15" rx="2.5"/><circle cx="8.5" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/><path d="M19 2v5M16.5 4.5h5"/></svg></label>
+        <button type="button" class="apt-fmt-btn note-pic-btn" data-my-paste title="Paste a picture" aria-label="Paste a picture"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2.5h6V4"/><rect x="8" y="9.5" width="8" height="7" rx="1"/><path d="M8 15l2.5-2 2 1.5L16 12"/></svg></button>
         <span class="apt-fmt-sep" aria-hidden="true"></span>
         <span class="apt-hl-label">Brush</span>
         <button type="button" class="apt-color" data-brush="yellow" style="--swatch:#facc15" title="Yellow brush" aria-label="Yellow highlighter brush" aria-pressed="false"></button>
@@ -908,8 +921,8 @@
           <div id="apt-fmt" class="apt-fmt-bar" role="toolbar" aria-label="Note formatting">
             <button type="button" class="apt-fmt-btn" data-apt-fmt="bold"   title="Bold brush — drag over words; again to un-bold"   aria-label="Bold"><b>B</b></button>
             <button type="button" class="apt-fmt-btn" data-apt-fmt="italic" title="Italic brush — drag over words; again to un-italic" aria-label="Italic"><i>I</i></button>
-            <label class="note-pic-btn" title="Add a photo or screenshot from the iPad"><input id="apt-attach-file" type="file" accept="image/*,application/pdf" multiple hidden />＋ Photo</label>
-            <button type="button" class="note-pic-btn" data-apt-paste title="Paste a picture from the clipboard">Paste picture</button>
+            <label class="apt-fmt-btn note-pic-btn" title="Add a photo, screenshot or PDF" aria-label="Add a photo"><input id="apt-attach-file" type="file" accept="image/*,application/pdf" multiple hidden /><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="15" rx="2.5"/><circle cx="8.5" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/><path d="M19 2v5M16.5 4.5h5"/></svg></label>
+            <button type="button" class="apt-fmt-btn note-pic-btn" data-apt-paste title="Paste a picture" aria-label="Paste a picture"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2.5h6V4"/><rect x="8" y="9.5" width="8" height="7" rx="1"/><path d="M8 15l2.5-2 2 1.5L16 12"/></svg></button>
             <span class="apt-fmt-sep" aria-hidden="true"></span>
             <span class="apt-hl-label">Brush</span>
             <button type="button" class="apt-color" data-brush="yellow" style="--swatch:#facc15" title="Yellow brush" aria-label="Yellow highlighter brush" aria-pressed="false"></button>
@@ -1114,7 +1127,7 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./app.js?v=315"></script>
-  <div class="beta-badge" aria-label="Beta version 315" style="position:fixed;top:calc(env(safe-area-inset-top,0px) + 2px);left:50%;transform:translateX(-50%);z-index:9999;padding:1px 8px;border-radius:999px;background:#c2410c;color:#fff;font:700 11px/16px -apple-system,system-ui,sans-serif;pointer-events:none;opacity:.9">β v315</div>
+  <script type="module" src="./app.js?v=316"></script>
+  <div class="beta-badge" aria-label="Beta version 316" style="position:fixed;top:calc(env(safe-area-inset-top,0px) + 2px);left:50%;transform:translateX(-50%);z-index:9999;padding:1px 8px;border-radius:999px;background:#c2410c;color:#fff;font:700 11px/16px -apple-system,system-ui,sans-serif;pointer-events:none;opacity:.9">β v316</div>
 </body>
 </html>

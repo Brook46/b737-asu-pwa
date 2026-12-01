@@ -5218,7 +5218,26 @@ body[data-phase="air"] #landed { display: none; }
 .report-shot img { width: 72px; height: 72px; object-fit: cover; border-radius: 8px; box-shadow: 0 0 0 0.5px var(--line); }
 .report-shot button { position: absolute; top: -6px; right: -6px; width: 22px; height: 22px; border: 0; border-radius: 50%; background: var(--danger); color: #fff; font-size: 11px; }
 
-/* ＋ Photo / Paste picture: labelled, easy to find. */
-.note-pic-btn { display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 10px; border-radius: 8px; cursor: pointer;
-  border: 1px solid var(--accent); background: var(--accent-soft); color: var(--accent); font: inherit; font-size: 13px; font-weight: 700; white-space: nowrap; }
+/* Add photo / Paste picture: icons, in the accent colour so they're found. */
+.note-pic-btn { display: inline-flex; align-items: center; justify-content: center; cursor: pointer; color: var(--accent); }
 .note-pic-btn:active { background: var(--accent); color: var(--on-accent); }
+
+/* A picture's size in the note: Small / Medium / Large (crop & size). */
+.note-img[data-size="s"] { max-width: min(100%, 260px); }
+.note-img[data-size="m"] { max-width: min(100%, 460px); }
+/* Crop & size. */
+.pic-edit { position: fixed; inset: 0; z-index: 150; background: rgba(0,0,0,.94); display: flex; flex-direction: column;
+  padding: max(env(safe-area-inset-top, 0px), 12px) 12px max(env(safe-area-inset-bottom, 0px), 12px); gap: 10px; }
+.pic-edit[hidden] { display: none; }
+.pic-stage { position: relative; flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center; touch-action: none; user-select: none; -webkit-user-select: none; }
+.pic-stage img { max-width: 100%; max-height: 100%; object-fit: contain; pointer-events: none; }
+.pic-crop { position: absolute; box-shadow: 0 0 0 9999px rgba(0,0,0,.55); outline: 2px solid #fff; cursor: move; }
+.pic-crop i { position: absolute; width: 26px; height: 26px; border: 4px solid #fff; }
+.pic-crop i[data-h="nw"] { left: -4px; top: -4px; border-right: 0; border-bottom: 0; cursor: nwse-resize; }
+.pic-crop i[data-h="ne"] { right: -4px; top: -4px; border-left: 0; border-bottom: 0; cursor: nesw-resize; }
+.pic-crop i[data-h="sw"] { left: -4px; bottom: -4px; border-right: 0; border-top: 0; cursor: nesw-resize; }
+.pic-crop i[data-h="se"] { right: -4px; bottom: -4px; border-left: 0; border-top: 0; cursor: nwse-resize; }
+.pic-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; justify-content: space-between; color: #fff; }
+.pic-info { font-size: 13px; color: rgba(255,255,255,.75); font-variant-numeric: tabular-nums; }
+.pic-btns { display: flex; gap: 8px; }
+.pic-size .vs-btn.is-on { background: var(--accent); color: var(--on-accent); }
