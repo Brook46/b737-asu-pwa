@@ -200,3 +200,23 @@ test('bottom bar: own buttons, Brief kept, 7 at most', async () => {
   tb.reset();
   assert.ok(tb.isDefault());
 });
+
+// v326 — off the bar, a button is in ••• or hidden; Settings never hidden;
+// back on the bar and off again, it's in ••• (not still hidden).
+test('bottom bar: hide from the ••• menu', async () => {
+  localStorage.clear();
+  const tb = await import(M + 'tabbar.js?hide');
+  assert.ok(tb.toggle('checklist'));
+  assert.equal(tb.where('checklist'), 'menu');
+  tb.setHidden('checklist', true);
+  assert.equal(tb.where('checklist'), 'hidden');
+  assert.ok(!tb.setHidden('settings', true), 'Settings stays reachable');
+  tb.set([...tb.get(), 'checklist']);
+  assert.equal(tb.where('checklist'), 'bar');
+  tb.toggle('checklist');
+  assert.equal(tb.where('checklist'), 'menu');
+  tb.setHidden('pay', true);
+  assert.ok(!tb.isDefault());
+  tb.reset();
+  assert.ok(tb.isDefault() && tb.where('pay') === 'menu');
+});

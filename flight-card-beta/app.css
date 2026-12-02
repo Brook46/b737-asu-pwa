@@ -5361,7 +5361,7 @@ body.tb-editing .tab.is-drag { animation: none; transform: scale(1.18); color: v
   -webkit-appearance: none; appearance: none; border: 0; border-radius: 999px; padding: 6px 16px;
   background: var(--accent); color: var(--on-accent, #fff); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer;
 }
-.tb-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.tb-chips { display: flex; flex-wrap: wrap; gap: 14px 16px; padding: 4px 2px 0; }
 .tb-chip {
   -webkit-appearance: none; appearance: none; position: relative; cursor: pointer;
   display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px 7px 10px;
@@ -5396,3 +5396,26 @@ body.tb-editing .tab.is-lift { color: #ff3b30; opacity: .85; }
 .tb-ghost svg { width: 24px; height: 24px; }
 .tb-ghost b { font-size: 11px; font-weight: 600; color: var(--fg); }
 .tb-ghost.is-full { opacity: .5; }
+
+/* ••• menu / hidden, in the tray and in Settings */
+.tb-tray-sec { display: flex; align-items: center; gap: 4px; margin: 2px 2px 8px; font-size: 12px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; color: var(--fg-mute); }
+.tb-tray-sec small { font-weight: 500; text-transform: none; letter-spacing: 0; }
+.tb-chips + .tb-tray-sec { margin-top: 12px; }
+.tb-chip { padding-right: 26px; }
+.tb-chip-eye {
+  position: absolute; top: -5px; right: -5px; width: 20px; height: 20px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--fg-mute); color: var(--bg-elev);
+}
+.tb-chip-eye svg { width: 13px; height: 13px; color: inherit; }
+.tb-chip.is-hid { background: transparent; outline: 1.5px dashed var(--line); outline-offset: -1.5px; color: var(--fg-mute); }
+.tb-chip.is-hid svg { color: var(--fg-mute); }
+.tb-chip.is-hid .tb-chip-eye { background: var(--accent); color: #fff; }
+.tb-eye, .tb-where {
+  -webkit-appearance: none; appearance: none; flex: none; display: inline-flex; align-items: center; gap: 5px;
+  border: 0; border-radius: 999px; padding: 5px 10px; background: var(--bg-sunk); color: var(--fg-mute);
+  font: inherit; font-size: 12px; cursor: pointer;
+}
+.tb-eye svg { width: 15px; height: 15px; }
+.tb-eye:not(.is-hid) { color: var(--accent); }
+.tb-where { cursor: default; background: none; }

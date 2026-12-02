@@ -45,11 +45,37 @@ export function get() {
 export function set(list) {
   const clean = normalize(list);
   try { localStorage.setItem(KEY, JSON.stringify(clean)); } catch {}
+  // On the bar now: off the hidden list, so taking it off puts it in •••.
+  const h = readHidden();
+  if (h.some(x => clean.includes(x))) try { localStorage.setItem(HKEY, JSON.stringify(h.filter(x => !clean.includes(x)))); } catch {}
   try { window.dispatchEvent(new CustomEvent('fc:tabbar-changed')); } catch {}
   return clean;
 }
-export const reset = () => { try { localStorage.removeItem(KEY); } catch {} return set(DEFAULT); };
-export const isDefault = () => get().join() === DEFAULT.join();
+export const reset = () => { try { localStorage.removeItem(KEY); localStorage.removeItem(HKEY); } catch {} return set(DEFAULT); };
+export const isDefault = () => get().join() === DEFAULT.join() && !hidden().length;
+
+// Off the bar, a button is in the ••• menu unless hidden there too
+// (fc.tabbarHidden). The bar always wins. Settings can't be hidden: it's
+// where all this is undone.
+const HKEY = 'fc.tabbarHidden';
+export const NEVER_HIDE = 'settings';
+function readHidden() {
+  try { const v = JSON.parse(localStorage.getItem(HKEY) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; }
+}
+export function hidden() {
+  const on = get();
+  return readHidden().filter(id => known.has(id) && id !== LOCKED && id !== NEVER_HIDE && !on.includes(id));
+}
+export function setHidden(id, hide) {
+  if (hide && (id === LOCKED || id === NEVER_HIDE || !known.has(id))) return false;
+  const h = readHidden().filter(x => x !== id && known.has(x));
+  if (hide) h.push(id);
+  try { localStorage.setItem(HKEY, JSON.stringify(h)); } catch {}
+  try { window.dispatchEvent(new CustomEvent('fc:tabbar-changed')); } catch {}
+  return true;
+}
+// 'bar' | 'menu' | 'hidden'
+export const where = (id) => get().includes(id) ? 'bar' : hidden().includes(id) ? 'hidden' : 'menu';
 
 // Add (at the end) or take off. False when it can't: Brief, or a full bar.
 export function toggle(id) {
@@ -60,6 +86,7 @@ export function toggle(id) {
     return true;
   }
   if (!known.has(id) || cur.length >= MAX) return false;
+  if (readHidden().includes(id)) setHidden(id, false);
   set([...cur, id]);
   return true;
 }
