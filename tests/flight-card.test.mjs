@@ -180,3 +180,23 @@ test('grid MSA covers the known summits', async () => {
     assert.ok(msa(lat, lon) >= ft + 2000 - 100, `${name}: grid ${msa(lat, lon)} ft, summit ${ft} ft`);
   }
 });
+
+// v322 — the pilot picks the bottom bar's buttons: Brief always stays, 7 at
+// most, nothing twice, a bad save still gives a working bar.
+test('bottom bar: own buttons, Brief kept, 7 at most', async () => {
+  localStorage.clear();
+  const tb = await import(M + 'tabbar.js');
+  assert.deepEqual(tb.get(), tb.DEFAULT);
+  assert.ok(!tb.toggle('brief'), 'Brief can’t be taken off');
+  assert.ok(tb.toggle('pa'));
+  assert.ok(!tb.get().includes('pa'));
+  assert.ok(tb.toggle('logbook') && tb.toggle('settings'));
+  assert.equal(tb.get().length, 7);
+  assert.ok(!tb.toggle('pay'), 'full at 7');
+  tb.moveTo('logbook', 0);
+  assert.equal(tb.get()[0], 'logbook');
+  localStorage.setItem('fc.tabbar', JSON.stringify(['notes', 'nonsense', 'notes', 'pa']));
+  assert.deepEqual(tb.get(), ['brief', 'notes', 'pa']);
+  tb.reset();
+  assert.ok(tb.isDefault());
+});
