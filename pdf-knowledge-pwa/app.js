@@ -1,21 +1,21 @@
 // B737 Pilot Companion — bootstrap, state, and event wiring.
 
-import * as storage from './modules/storage.js?v=43';
-import { extractPdf, makeFileId } from './modules/pdf-ingest.js?v=43';
-import * as searchMod from './modules/search.js?v=43';
-import { mountPdf, clearViewerCache, findQueryHighlight, setMarkupTool, setMarkupColor, setMarkupWidth, setSelectMode } from './modules/viewer.js?v=43';
-import { initTheme, toggleTheme, fmtBytes, fmtDate, escapeHtml } from './modules/ui.js?v=43';
-import { MANUAL_TYPES, guessManualType, manualLabel, anchorTypeFor } from './modules/manuals.js?v=43';
-import { extractAnchors } from './modules/anchor-extract.js?v=43';
-import * as kg from './modules/knowledge-graph.js?v=43';
-import { renderAnchorAdmin } from './modules/anchor-admin.js?v=43';
-import { PHASES, TOGGLES, sectionsFor, phaseById } from './modules/phases.js?v=43';
-import * as gps from './modules/gps.js?v=43';
-import * as notes from './modules/annotations.js?v=43';
-import { initScratchpad } from './modules/scratchpad.js?v=43';
-import { scanLep, relinkNotes, detectChangeBars } from './modules/revision.js?v=43';
-import { paragraphsForPage, paragraphHash } from './modules/paragraphs.js?v=43';
-import { renderPreview } from './modules/page-preview.js?v=43';
+import * as storage from './modules/storage.js?v=44';
+import { extractPdf, makeFileId } from './modules/pdf-ingest.js?v=44';
+import * as searchMod from './modules/search.js?v=44';
+import { mountPdf, clearViewerCache, findQueryHighlight, setMarkupTool, setMarkupColor, setMarkupWidth, setSelectMode } from './modules/viewer.js?v=44';
+import { initTheme, toggleTheme, fmtBytes, fmtDate, escapeHtml } from './modules/ui.js?v=44';
+import { MANUAL_TYPES, guessManualType, manualLabel, anchorTypeFor } from './modules/manuals.js?v=44';
+import { extractAnchors } from './modules/anchor-extract.js?v=44';
+import * as kg from './modules/knowledge-graph.js?v=44';
+import { renderAnchorAdmin } from './modules/anchor-admin.js?v=44';
+import { PHASES, TOGGLES, sectionsFor, phaseById } from './modules/phases.js?v=44';
+import * as gps from './modules/gps.js?v=44';
+import * as notes from './modules/annotations.js?v=44';
+import { initScratchpad } from './modules/scratchpad.js?v=44';
+import { scanLep, relinkNotes, detectChangeBars } from './modules/revision.js?v=44';
+import { paragraphsForPage, paragraphHash } from './modules/paragraphs.js?v=44';
+import { renderPreview } from './modules/page-preview.js?v=44';
 
 const $ = (id) => document.getElementById(id);
 const els = {
@@ -263,6 +263,7 @@ function wireEvents() {
   els.homeSettings.addEventListener('click', openSettingsSheet);
   els.settingsClose.addEventListener('click', () => els.settingsOverlay.classList.add('hidden'));
   $('settings-reset-briefings')?.addEventListener('click', resetToCuratedBriefings);
+  $('settings-study-pack')?.addEventListener('change', (e) => { const f = [...(e.target.files || [])]; e.target.value = ''; if (f.length) loadStudyPack(f).catch((err) => toast('Couldn’t load the study pack: ' + (err.message || err))); });
   $('settings-apply')?.addEventListener('click', () => {
     // Force a full home re-render so any colour / order / link change is
     // reflected immediately, then close.
@@ -3570,8 +3571,8 @@ function onGpsUpdate(s) {
 // Wipe every scenario + indexed anchor and replay the curated Tanchum seed.
 // Resolves to the first personal file (or imports the bundled PDF if there
 // isn't one yet) so the new anchors all point at a real document.
-async function resetToCuratedBriefings() {
-  if (!confirm('Wipe every briefing & indexed paragraph, then re-create the curated set from the Tanchum book?')) return;
+async function resetToCuratedBriefings(skipAsk) {
+  if (skipAsk !== true && !confirm('Wipe every briefing & indexed paragraph, then re-create the curated set from the Tanchum book?')) return;
   toast('Resetting briefings…');
   try {
     // Drop all existing scenarios + idx anchors.
@@ -3587,14 +3588,13 @@ async function resetToCuratedBriefings() {
     if (!fileId) fileId = [...state.files.values()][0]?.id;
     if (!fileId) {
       const resp = await fetch('./seed-data/tanchum-737-upgrade.pdf', { cache: 'force-cache' });
-      if (!resp.ok) throw new Error('bundled pdf missing');
+      if (!resp.ok) throw new Error('add the study pack from Files first');
       const blob = await resp.blob();
       const file = new File([blob], 'Pilot 737 Upgrade.pdf', { type: 'application/pdf' });
       fileId = await processImport(file, { manualType: 'PERSONAL', revision: '', effectivity: [], docType: 'personal' });
     }
 
-    const seedMod = await import('./seed-data/tanchum-seed.js?t=' + Date.now());
-    const seed = seedMod.TANCHUM_SEED;
+    const seed = await getSeed();
     const btypes = await storage.listBriefingTypes();
     const btypeMap = {
       normal:    btypes.find((b) => /^normal/i.test(b.name))?.id,
@@ -3645,7 +3645,7 @@ async function resetToCuratedBriefings() {
 // the desktop seed builder — here we only seed the structure.
 async function autoCatalogFromOutline(fileId, fileName) {
   try {
-    const { pdfjsLib } = await import('./modules/pdf-ingest.js?v=43');
+    const { pdfjsLib } = await import('./modules/pdf-ingest.js?v=44');
     const file = await storage.getFile(fileId);
     if (!file || !file.blob) return 0;
     const buf = await file.blob.arrayBuffer();
@@ -3738,6 +3738,40 @@ async function putAnchorForOutlineLeaf({ fileId, fileName, title, pageNum, scena
   });
 }
 
+// The study pack (the upgrade book + its briefing tree) is private: it's
+// never on the website. It comes from the pilot's own Files (iCloud Drive),
+// or — on the Mac's dev server only — from seed-data/. Once loaded, the tree
+// is kept on this device so Reset works anywhere, offline included.
+const SEED_KEY = 'pk.studySeed';
+function keepSeed(seed) { try { localStorage.setItem(SEED_KEY, JSON.stringify(seed)); } catch {} }
+async function getSeed() {
+  try { const s = JSON.parse(localStorage.getItem(SEED_KEY) || 'null'); if (s?.scenarios && s?.anchors) return s; } catch {}
+  try { return (await import('./seed-data/tanchum-seed.js?v=44')).TANCHUM_SEED; }
+  catch { throw new Error('load the study pack from Files first'); }
+}
+async function parseSeedFile(file) {
+  const text = await file.text();
+  try { const o = JSON.parse(text); return o.TANCHUM_SEED || o; } catch {}
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/javascript' }));
+  try { return (await import(url)).TANCHUM_SEED; } finally { URL.revokeObjectURL(url); }
+}
+async function loadStudyPack(files) {
+  const pdf = files.find((f) => /\.pdf$/i.test(f.name) || f.type === 'application/pdf');
+  const sf = files.find((f) => /\.(json|js)$/i.test(f.name));
+  if (!sf) { toast('Pick both files: the book (PDF) and its briefings (tanchum-seed.json).'); return; }
+  let seed = null;
+  try { seed = await parseSeedFile(sf); } catch {}
+  if (!seed?.scenarios || !seed?.anchors) { toast('That isn’t the study pack’s briefings file.'); return; }
+  keepSeed(seed);
+  if (pdf && ![...state.files.values()].some((f) => /tanchum|nachum|pilot 737/i.test(f.name || ''))) {
+    toast('Adding the book…');
+    await processImport(new File([pdf], 'Pilot 737 Upgrade.pdf', { type: 'application/pdf' }),
+      { manualType: 'PERSONAL', revision: '', effectivity: [], docType: 'personal' });
+  }
+  if (!state.files.size) { toast('Pick the book (PDF) too.'); return; }
+  await resetToCuratedBriefings(true);
+}
+
 // First-launch bundled content. Fetches the Tanchum 737 upgrade PDF +
 // pre-built scenario tree from /seed-data and writes them into storage,
 // so a freshly installed app already has working briefings + indexed
@@ -3753,8 +3787,8 @@ async function loadBundledTanchumOnce() {
   });
   if (!fileId) throw new Error('ingest failed');
   // Pull in the precomputed scenario tree.
-  const seedMod = await import('./seed-data/tanchum-seed.js?v=43');
-  const seed = seedMod.TANCHUM_SEED;
+  const seed = await getSeed();
+  keepSeed(seed);
   const btypes = await storage.listBriefingTypes();
   const btypeMap = {
     normal:    btypes.find((b) => /^normal/i.test(b.name))?.id,

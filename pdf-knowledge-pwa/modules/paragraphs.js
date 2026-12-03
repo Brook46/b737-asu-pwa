@@ -5,7 +5,7 @@
 // double-newline split first and fall back to single. Short / non-prose lines
 // (headers, footers, page numbers) are filtered out.
 
-import * as storage from './storage.js?v=43';
+import * as storage from './storage.js?v=44';
 
 const cache = new Map(); // `${fileId}:${pageNum}` -> string[]
 
