@@ -58,6 +58,14 @@ function write(list) {
 }
 const valid = (a) => a && a.name && (a.kind === 'shortcut' ? String(a.value || '').trim() : cleanUrl(a.value));
 export const list = () => read().filter(valid);
+// Two tiles whose links open the same app (FliteDeck answers to both
+// flitedeck.jeppesen:// and flitedeckx.jeppesen://): the later one's id.
+const SAME_APP = [/^flitedeckx?\.jeppesen:\/\//i];
+export function duplicateOf(app) {
+  const k = (a) => { const l = linkOf(a); const g = SAME_APP.find(re => re.test(l)); return g ? String(g) : l; };
+  const first = list().find(x => k(x) === k(app));
+  return first && first.id !== app.id ? first : null;
+}
 
 // The link that opens it.
 export function linkOf(app) {
@@ -72,7 +80,7 @@ export function add({ name, kind, value }) {
   const a = { id: 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: n, kind: kind === 'shortcut' ? 'shortcut' : 'url', value: String(value || '').trim() };
   if (a.kind === 'url') a.value = cleanUrl(a.value);
   const cur = list();
-  if (!valid(a) || cur.length >= MAX || cur.some(x => x.name.toLowerCase() === n.toLowerCase())) return false;
+  if (!valid(a) || cur.length >= MAX || cur.some(x => x.name.toLowerCase() === n.toLowerCase() || linkOf(x) === linkOf(a))) return false;
   write([...cur, a]);
   return a;
 }
@@ -85,6 +93,12 @@ export function update(id, patch) {
   if (!valid(a)) return false;
   cur[i] = a; write(cur);
   return true;
+}
+// The whole order at once (after a drag), ids not listed keep their place at the end.
+export function setOrder(ids) {
+  const cur = list(), by = new Map(cur.map(a => [a.id, a]));
+  const out = ids.map(id => by.get(id)).filter(Boolean);
+  write([...out, ...cur.filter(a => !ids.includes(a.id))]);
 }
 export function remove(id) { write(list().filter(x => x.id !== id)); }
 export function moveTo(id, to) {

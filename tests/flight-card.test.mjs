@@ -285,3 +285,18 @@ test('apps: icons, one-after-another, an app on the bar', async () => {
   tb.setExtra([]);                       // the app was removed from Apps
   assert.ok(!tb.get().includes('app:' + sp.id));
 });
+
+// v337 — no second tile with the same link; the two FliteDeck links are one
+// app; a dragged order is kept.
+test('apps: duplicates flagged, drag order saved', async () => {
+  localStorage.clear();
+  const la = await import(M + 'launcher.js?v337');
+  const a = la.add({ name: 'FliteDeck Pro', kind: 'url', value: 'flitedeck.jeppesen://' });
+  assert.ok(!la.add({ name: 'FD again', kind: 'url', value: 'flitedeck.jeppesen://' }), 'same link refused');
+  const b = la.add({ name: 'FliteDeck Pro X', kind: 'url', value: 'flitedeckx.jeppesen://' });
+  assert.equal(la.duplicateOf(b)?.id, a.id, 'flitedeckx opens the same app');
+  assert.equal(la.duplicateOf(a), null);
+  const c = la.add({ name: 'SkyPath', kind: 'url', value: 'skypath://' });
+  la.setOrder([c.id, a.id, b.id]);
+  assert.deepEqual(la.list().map(x => x.name), ['SkyPath', 'FliteDeck Pro', 'FliteDeck Pro X']);
+});

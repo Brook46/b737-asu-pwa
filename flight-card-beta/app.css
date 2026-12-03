@@ -5527,3 +5527,30 @@ body.tb-editing .tab.is-lift { color: #ff3b30; opacity: .85; }
 .app-launch .al-img { width: 24px; height: 24px; border-radius: 6px; font-size: 9px; object-fit: cover; box-shadow: 0 0 0 1.5px rgba(255,255,255,.85); }
 .app-launch .al-img + .al-img { margin-left: -6px; }
 .app-launch { padding: 7px 14px 7px 8px; }
+
+/* The phase's apps button in the top bar (was a floating pill). */
+.app-launch {
+  position: static; right: auto; bottom: auto; z-index: auto; box-shadow: none;
+  display: inline-flex; align-items: center; gap: 6px; flex: none; max-width: 42vw;
+  height: 34px; padding: 0 10px 0 5px; border: 0; border-radius: 999px; cursor: pointer;
+  background: var(--accent); color: var(--on-accent, #fff); font: inherit; font-size: 13px; font-weight: 600;
+  margin-right: 6px;
+}
+.app-launch.is-setup { background: var(--bg-sunk); color: var(--accent); padding-left: 8px; }
+.app-launch[hidden] { display: none; }
+.app-launch .al-img { width: 24px; height: 24px; }
+.app-launch .al-grid { width: 18px; height: 18px; }
+@media (max-width: 560px) { .app-launch span { display: none; } .app-launch { padding: 0 5px; } .app-launch.is-setup { padding: 0 8px; } }
+
+/* Apps → Edit: jiggle and drag, like the bottom bar */
+.apps-grid.is-editing { touch-action: none; -webkit-user-select: none; user-select: none; }
+.apps-grid.is-editing .app-tile { cursor: grab; }
+.apps-grid.is-editing .app-ico { animation: tb-jiggle .26s ease-in-out infinite alternate; }
+.apps-grid.is-editing .app-tile:nth-child(even) .app-ico { animation-delay: -.13s; animation-direction: alternate-reverse; }
+.apps-grid .app-tile.is-drag { z-index: 3; }
+.apps-grid .app-tile.is-drag .app-ico { animation: none; transform: scale(1.15); box-shadow: 0 10px 24px rgba(0,0,0,.3); }
+.apps-grid .app-ico img, .apps-grid .app-ico { -webkit-user-drag: none; }
+.app-rm { z-index: 2; }
+@media (prefers-reduced-motion: reduce) { .apps-grid.is-editing .app-ico { animation: none; } }
+.apps-hint { margin: 4px 2px 0; text-align: center; }
+.app-dup { font-size: 10px; color: var(--warn, #ff9500); text-align: center; line-height: 1.2; max-width: 100%; }
