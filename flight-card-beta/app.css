@@ -5419,3 +5419,28 @@ body.tb-editing .tab.is-lift { color: #ff3b30; opacity: .85; }
 .tb-eye svg { width: 15px; height: 15px; }
 .tb-eye:not(.is-hid) { color: var(--accent); }
 .tb-where { cursor: default; background: none; }
+
+/* ---------- Every window floats (like PA) ----------
+   No window is stuck to the bottom edge any more: each is a rounded card
+   below the status bar, with a gap at the bottom; a short one is only as
+   tall as it needs. Full-screen and docked windows keep their own rules. */
+.overlay {
+  align-items: flex-start;
+  padding: var(--top-clear) 8px max(env(safe-area-inset-bottom, 0px), 12px);
+}
+.overlay > .ocr-sheet {
+  border-radius: 18px;
+  max-height: calc(100vh - var(--top-clear) - max(env(safe-area-inset-bottom, 0px), 12px));
+  max-height: calc(100dvh - var(--top-clear) - max(env(safe-area-inset-bottom, 0px), 12px));
+  padding-bottom: 14px;
+  box-shadow: 0 12px 40px rgba(0,0,0,.28);
+}
+@keyframes fc-float-in { from { transform: translateY(-10px) scale(.98); opacity: 0; } to { transform: none; opacity: 1; } }
+.overlay:not(.hidden) > .ocr-sheet { animation: fc-float-in .28s var(--ease-sheet); }
+@media (prefers-reduced-motion: reduce) { .overlay:not(.hidden) > .ocr-sheet { animation: none; } }
+/* Keep as they were: full screen, docked, centred. */
+.embed-overlay, #airport-overlay.notes-full, #mynotes-overlay.is-full, .overlay:has(> .route-sheet.is-full) { padding: 0; }
+#route-overlay.is-docked { padding: 0; }
+#landing-overlay { align-items: center; }
+.overlay > .route-sheet.is-full { border-radius: 0; max-height: none; box-shadow: none; }
+#route-overlay.is-docked > .route-sheet { border-radius: 0; max-height: none; box-shadow: none; padding-bottom: 12px; animation: none; }
