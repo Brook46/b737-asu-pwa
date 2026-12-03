@@ -8,8 +8,8 @@
 //
 // Pure functions, no DOM: app.js renders the sheet from evaluate().
 
-import { legPlanActual } from './dates.js?v=337';
-import { PILOT_KEYS } from './crew.js?v=337';
+import { legPlanActual } from './dates.js?v=338';
+import { PILOT_KEYS } from './crew.js?v=338';
 
 const H = 3600000, MIN = 60000;
 export const OMA_REV = 'OM A Rev 22 · ch. 7.2';

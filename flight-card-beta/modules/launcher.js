@@ -16,7 +16,12 @@ export const MAX = 16;
 // the others go through a Shortcut named after them.
 export const PRESETS = [
   { name: 'ForeFlight', kind: 'url', value: 'foreflightmobile://', icon: 'foreflight' },
-  { name: 'FliteDeck Pro X', kind: 'url', value: 'flitedeckx.jeppesen://', icon: 'flitedeck' },   // tried on the pilot's iPad
+  // Two FliteDecks on the iPad: the App Store one (com.jeppesen.jeppFDProEurope —
+  // its Info.plist registers flitedeck.jeppesen, flitedeckx.jeppesen, jdmpro.jeppesen,
+  // mvp2.flitedeck.jeppesen) and the airline's in-house copy
+  // (com.jeppesen.jeppFDVPPInHouse, not on the App Store), reached by a Shortcut.
+  { name: 'FliteDeck Pro', kind: 'url', value: 'flitedeck.jeppesen://', icon: 'flitedeck' },
+  { name: 'FD Pro (company)', kind: 'shortcut', value: 'FD Pro company', icon: 'flitedeck' },
   { name: 'SkyPath Pro', kind: 'url', value: 'skypath://', icon: 'skypath' },                     // tried on the pilot's iPad
   { name: 'AvioBook Flight', kind: 'url', value: 'aviobookflight://', icon: 'aviobook' },         // tried on the pilot's iPad
   { name: 'Workspace ONE Content', kind: 'url', value: 'awscl://', icon: 'content' },             // tried on the pilot's iPad
@@ -60,7 +65,7 @@ const valid = (a) => a && a.name && (a.kind === 'shortcut' ? String(a.value || '
 export const list = () => read().filter(valid);
 // Two tiles whose links open the same app (FliteDeck answers to both
 // flitedeck.jeppesen:// and flitedeckx.jeppesen://): the later one's id.
-const SAME_APP = [/^flitedeckx?\.jeppesen:\/\//i];
+const SAME_APP = [/^(mvp2\.)?flitedeckx?\.jeppesen:\/\/|^jdmp(ro)?\.jeppesen:\/\//i];
 export function duplicateOf(app) {
   const k = (a) => { const l = linkOf(a); const g = SAME_APP.find(re => re.test(l)); return g ? String(g) : l; };
   const first = list().find(x => k(x) === k(app));
