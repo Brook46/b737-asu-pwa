@@ -20,6 +20,7 @@ export const PRESETS = [
   { name: 'Navigraph Charts', kind: 'shortcut', value: 'Navigraph Charts' },
   { name: 'FliteDeck Pro X', kind: 'url', value: 'flitedeckx.jeppesen://' }, // tried on the pilot's iPad
   { name: 'SkyPath Pro', kind: 'url', value: 'skypath://' },                 // tried on the pilot's iPad
+  { name: 'AvioBook Flight', kind: 'url', value: 'aviobookflight://' },      // tried on the pilot's iPad
   { name: 'Company EFB', kind: 'shortcut', value: 'Company EFB' },
 ];
 
