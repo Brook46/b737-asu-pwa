@@ -261,3 +261,27 @@ test('apps launcher: Brief and In-flight buttons', async () => {
   la.remove(nav.id);
   assert.ok(la.groupLaunch('brief').single, 'one app left: opens directly');
 });
+
+// v336 — app icons by link or name; "one after another" needs no Shortcut;
+// a single app can sit on the bottom bar and drops off when removed.
+test('apps: icons, one-after-another, an app on the bar', async () => {
+  localStorage.clear();
+  const la = await import(M + 'launcher.js?v336');
+  const tb = await import(M + 'tabbar.js?v336');
+  const ff = la.add({ name: 'My ForeFlight', kind: 'url', value: 'foreflightmobile://' });
+  const sp = la.add({ name: 'Turbulence', kind: 'url', value: 'skypath://' });
+  assert.equal(la.iconOf(ff), './icons/apps/foreflight.png');
+  assert.equal(la.iconOf(sp), './icons/apps/skypath.png');
+  assert.equal(la.iconOf({ name: 'Weather', value: 'https://windy.com' }), '');
+  la.toggleInGroup('brief', ff.id); la.toggleInGroup('brief', sp.id);
+  la.setGroupMode('brief', 'seq');
+  const g = la.groupLaunch('brief');
+  assert.ok(g.seq && g.link === 'foreflightmobile://', 'opens the first one directly');
+  tb.setExtra([{ id: 'app:' + sp.id, label: 'Turbulence', appId: sp.id }]);
+  assert.ok(tb.toggle('app:' + sp.id));
+  assert.ok(tb.get().includes('app:' + sp.id));
+  assert.equal(tb.where('app:' + sp.id), 'bar');
+  assert.ok(!tb.setHidden('app:' + sp.id, true), 'apps are never "hidden"');
+  tb.setExtra([]);                       // the app was removed from Apps
+  assert.ok(!tb.get().includes('app:' + sp.id));
+});

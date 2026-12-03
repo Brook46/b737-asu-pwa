@@ -28,12 +28,18 @@ export const ITEMS = [
   { id: 'settings',  label: 'Settings',  menu: 'share-toggle', action: 'settings' },
 ];
 export const DEFAULT = ['brief', 'checklist', 'air', 'pa', 'asu', 'notes'];
-const known = new Set(ITEMS.map(i => i.id));
+// Single apps from the Apps window can sit on the bar too ('app:<id>');
+// app.js hands the current list over (setExtra) before the bar is built.
+let EXTRA = [];
+export function setExtra(list) { EXTRA = (list || []).filter(x => x && /^app:/.test(x.id)); }
+export const items = () => [...ITEMS, ...EXTRA];
+const isKnown = (id) => ITEMS.some(i => i.id === id) || EXTRA.some(i => i.id === id);
+export const isApp = (id) => /^app:/.test(id || '');
 
 // Any saved list made good: known ids, once each, Brief in, at most MAX.
 export function normalize(list) {
   const out = [];
-  for (const id of Array.isArray(list) ? list : []) if (known.has(id) && !out.includes(id)) out.push(id);
+  for (const id of Array.isArray(list) ? list : []) if (isKnown(id) && !out.includes(id)) out.push(id);
   if (!out.includes(LOCKED)) out.unshift(LOCKED);
   return out.slice(0, MAX).includes(LOCKED) ? out.slice(0, MAX) : [LOCKED, ...out.filter(x => x !== LOCKED).slice(0, MAX - 1)];
 }
@@ -65,18 +71,18 @@ function readHidden() {
 }
 export function hidden() {
   const on = get();
-  return readHidden().filter(id => known.has(id) && id !== LOCKED && id !== NEVER_HIDE && !on.includes(id));
+  return readHidden().filter(id => isKnown(id) && !isApp(id) && id !== LOCKED && id !== NEVER_HIDE && !on.includes(id));
 }
 export function setHidden(id, hide) {
-  if (hide && (id === LOCKED || id === NEVER_HIDE || !known.has(id))) return false;
-  const h = readHidden().filter(x => x !== id && known.has(x));
+  if (hide && (id === LOCKED || id === NEVER_HIDE || isApp(id) || !isKnown(id))) return false;
+  const h = readHidden().filter(x => x !== id && isKnown(x));
   if (hide) h.push(id);
   try { localStorage.setItem(HKEY, JSON.stringify(h)); } catch {}
   try { window.dispatchEvent(new CustomEvent('fc:tabbar-changed')); } catch {}
   return true;
 }
 // 'bar' | 'menu' | 'hidden'
-export const where = (id) => get().includes(id) ? 'bar' : hidden().includes(id) ? 'hidden' : 'menu';
+export const where = (id) => get().includes(id) ? 'bar' : isApp(id) ? 'apps' : hidden().includes(id) ? 'hidden' : 'menu';
 
 // Add (at the end) or take off. False when it can't: Brief, or a full bar.
 export function toggle(id) {
@@ -86,7 +92,7 @@ export function toggle(id) {
     set(cur.filter(x => x !== id));
     return true;
   }
-  if (!known.has(id) || cur.length >= MAX) return false;
+  if (!isKnown(id) || cur.length >= MAX) return false;
   if (readHidden().includes(id)) setHidden(id, false);
   set([...cur, id]);
   return true;

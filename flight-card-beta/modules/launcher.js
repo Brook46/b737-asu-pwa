@@ -15,14 +15,29 @@ export const MAX = 16;
 // Apps offered when adding: ForeFlight, FliteDeck Pro and Content by their own links;
 // the others go through a Shortcut named after them.
 export const PRESETS = [
-  { name: 'ForeFlight', kind: 'url', value: 'foreflightmobile://' },
-  { name: 'Workspace ONE Content', kind: 'url', value: 'awscl://' },           // tried on the pilot's iPad
-  { name: 'Navigraph Charts', kind: 'shortcut', value: 'Navigraph Charts' },
-  { name: 'FliteDeck Pro X', kind: 'url', value: 'flitedeckx.jeppesen://' }, // tried on the pilot's iPad
-  { name: 'SkyPath Pro', kind: 'url', value: 'skypath://' },                 // tried on the pilot's iPad
-  { name: 'AvioBook Flight', kind: 'url', value: 'aviobookflight://' },      // tried on the pilot's iPad
+  { name: 'ForeFlight', kind: 'url', value: 'foreflightmobile://', icon: 'foreflight' },
+  { name: 'FliteDeck Pro X', kind: 'url', value: 'flitedeckx.jeppesen://', icon: 'flitedeck' },   // tried on the pilot's iPad
+  { name: 'SkyPath Pro', kind: 'url', value: 'skypath://', icon: 'skypath' },                     // tried on the pilot's iPad
+  { name: 'AvioBook Flight', kind: 'url', value: 'aviobookflight://', icon: 'aviobook' },         // tried on the pilot's iPad
+  { name: 'Workspace ONE Content', kind: 'url', value: 'awscl://', icon: 'content' },             // tried on the pilot's iPad
+  { name: 'Navigraph Charts', kind: 'shortcut', value: 'Navigraph Charts', icon: 'navigraph' },
+  { name: 'Onboard Performance Tool', kind: 'shortcut', value: 'Onboard Performance Tool', icon: 'opt' },
   { name: 'Company EFB', kind: 'shortcut', value: 'Company EFB' },
 ];
+
+// The app's own icon (icons/apps/*.png, from its App Store listing), found
+// by its link or name so apps added before icons existed get one too.
+const ICON_BY = [
+  [/^foreflight/i, 'foreflight'], [/flitedeck|jeppesen|fd ?pro/i, 'flitedeck'], [/skypath/i, 'skypath'],
+  [/aviobook/i, 'aviobook'], [/^awscl|workspace one|^content$/i, 'content'], [/navigraph/i, 'navigraph'],
+  [/onboard performance|^opt$|boeing opt/i, 'opt'],
+];
+export function iconOf(app) {
+  if (!app) return '';
+  if (app.icon) return `./icons/apps/${app.icon}.png`;
+  for (const [re, n] of ICON_BY) if (re.test(app.value || '') || re.test(app.name || '')) return `./icons/apps/${n}.png`;
+  return '';
+}
 
 // Never a page-script link: only an app's own scheme or a web page.
 const BAD = /^\s*(javascript|data|vbscript|file|blob|about):/i;
@@ -95,7 +110,7 @@ function readGroups() {
 export function group(key) {
   const g = readGroups()[key] || {}, def = GROUPS.find(x => x.key === key);
   const ids = new Set(list().map(a => a.id));
-  return { apps: (Array.isArray(g.apps) ? g.apps : []).filter(id => ids.has(id)), shortcut: String(g.shortcut || def?.shortcut || '').trim() };
+  return { apps: (Array.isArray(g.apps) ? g.apps : []).filter(id => ids.has(id)), shortcut: String(g.shortcut || def?.shortcut || '').trim(), mode: g.mode === 'seq' ? 'seq' : 'together' };
 }
 function writeGroup(key, g) {
   const all = readGroups(); all[key] = g;
@@ -108,6 +123,12 @@ export function toggleInGroup(key, id) {
   g.apps = g.apps.includes(id) ? g.apps.filter(x => x !== id) : [...g.apps, id];
   writeGroup(key, g);
 }
+// 'together': one Shortcut opens them all (side by side for two);
+// 'seq': one tap each — the button opens the first, then offers the next.
+export function setGroupMode(key, mode) {
+  const g = group(key); g.mode = mode === 'seq' ? 'seq' : 'together';
+  writeGroup(key, g);
+}
 export function setGroupShortcut(key, name) {
   const g = group(key); g.shortcut = String(name || '').trim().slice(0, 60) || GROUPS.find(x => x.key === key)?.shortcut;
   writeGroup(key, g);
@@ -117,5 +138,6 @@ export function groupLaunch(key) {
   const g = group(key), apps = g.apps.map(id => list().find(a => a.id === id)).filter(Boolean);
   if (!apps.length) return null;
   if (apps.length === 1) return { link: linkOf(apps[0]), title: apps[0].name, apps, single: true, app: apps[0] };
+  if (g.mode === 'seq') return { link: linkOf(apps[0]), title: apps.map(a => a.name).join(', '), apps, seq: true, app: apps[0] };
   return { link: 'shortcuts://run-shortcut?name=' + encodeURIComponent(g.shortcut), title: apps.map(a => a.name).join(' + '), apps, shortcut: g.shortcut };
 }

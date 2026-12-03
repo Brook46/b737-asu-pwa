@@ -5507,3 +5507,23 @@ body.tb-editing .tab.is-lift { color: #ff3b30; opacity: .85; }
 .apps-pick b { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; background: rgba(255,255,255,.3); font-size: 11px; }
 .apps-sc { width: 100%; box-sizing: border-box; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--fg); font: inherit; font-size: 16px; }
 .apps-group p { margin: 0; }
+
+/* App icons (Apps window, bar, launch pill, tray, lists) */
+.app-ico.has-img { background: none; box-shadow: 0 2px 6px rgba(0,0,0,.18); overflow: hidden; padding: 0; }
+.app-img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.app-ini { display: inline-flex; align-items: center; justify-content: center; font-style: normal; font-weight: 700; color: #fff;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--c) 80%, #fff), var(--c)); }
+.tab .tb-appimg { width: 26px; height: 26px; border-radius: 7px; flex: none; font-size: 11px; object-fit: cover; }
+.tb-chip .tb-appimg, .tb-ico .tb-appimg, .tb-preview .tb-appimg { width: 22px; height: 22px; border-radius: 6px; font-size: 9px; object-fit: cover; }
+.app-bar { border: 0; border-radius: 999px; padding: 3px 9px; font: inherit; font-size: 11px; font-weight: 600; background: var(--bg-sunk); color: var(--accent); cursor: pointer; }
+.app-bar.is-on { background: var(--accent); color: #fff; }
+.pick-img { width: 20px; height: 20px; border-radius: 5px; font-size: 8px; object-fit: cover; }
+.apps-pick.is-on .pick-img { box-shadow: 0 0 0 1.5px rgba(255,255,255,.8); }
+.apps-mode { display: flex; gap: 6px; }
+.apps-mode button { flex: 1; border: 0; border-radius: 999px; padding: 7px 10px; font: inherit; font-size: 13px; background: var(--bg-sunk); color: var(--fg); cursor: pointer; }
+.apps-mode button.is-on { background: var(--accent); color: #fff; font-weight: 600; }
+.apps-recipe { margin: 0; padding-left: 18px; font-size: 13px; color: var(--fg-mute); display: flex; flex-direction: column; gap: 4px; }
+.app-launch .al-icons { display: inline-flex; }
+.app-launch .al-img { width: 24px; height: 24px; border-radius: 6px; font-size: 9px; object-fit: cover; box-shadow: 0 0 0 1.5px rgba(255,255,255,.85); }
+.app-launch .al-img + .al-img { margin-left: -6px; }
+.app-launch { padding: 7px 14px 7px 8px; }
