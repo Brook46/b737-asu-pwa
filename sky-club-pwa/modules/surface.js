@@ -14,12 +14,12 @@
 //     scatters red light away from the Sun's direction). A Mars day is 24 h 40 min.
 //   • The landscape (rocks, craters, hills) is invented scenery, not a real place.
 
-import { Globe, loadTexture, frameFromPole } from './globe.js?v=28';
-import { moonPhase } from './astro.js?v=28';
-import { earthClouds } from './orrery3d.js?v=28';
-import { SKY_BODIES } from './catalog.js?v=28';
-import { robotSVG } from './robot.js?v=28';
-import { liftPlay } from './lessonui.js?v=28';
+import { Globe, loadTexture, frameFromPole } from './globe.js?v=32';
+import { moonPhase } from './astro.js?v=32';
+import { earthClouds } from './orrery3d.js?v=32';
+import { SKY_BODIES } from './catalog.js?v=32';
+import { robotSVG } from './robot.js?v=32';
+import { liftPlay } from './lessonui.js?v=32';
 
 const DEG = Math.PI / 180;
 const SYNODIC = 29.530588;
@@ -121,22 +121,35 @@ function sun(x, y, r, tint, glow) {
 }
 
 // ---- ground ---------------------------------------------------------------------------
-// A rock: a dark body, a lit edge toward the Sun, and a shadow away from it.
-function rock(x, y, size, sunX, alt, tone) {
+// A boulder: an irregular lump with a face turned to the Sun and a shadow away
+// from it. Its shape comes from its own seed, so it never changes between frames.
+function lump(x, y, size, shape, flat) {
+  ctx.beginPath();
+  for (let i = 0; i <= 8; i++) {
+    const a = Math.PI + (i / 8) * Math.PI;                       // the top half
+    const j = 0.78 + 0.34 * Math.abs(Math.sin(shape * 91.7 + i * 2.13));
+    const px = x + Math.cos(a) * size * (i === 0 || i === 8 ? 1 : j), py = y + Math.sin(a) * size * flat * j;
+    if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py);
+  }
+  ctx.quadraticCurveTo(x, y + size * 0.28, x - size, y);
+  ctx.closePath();
+}
+function rock(x, y, size, sunX, alt, tone, shape) {
   const lit = clamp01(alt / 12);
+  const dir = x < sunX ? 1 : -1;                                 // +1: the Sun is to the right
   if (lit > 0.02) {
-    const dir = x < sunX ? 1 : -1;
-    const len = size * Math.min(7, 1 / Math.tan(Math.max(alt, 3) * DEG));
-    ctx.fillStyle = rgb(0, 0, 0, 0.35 * lit);
-    ctx.beginPath(); ctx.ellipse(x - dir * len * 0.5, y + size * 0.18, len * 0.55 + size * 0.5, size * 0.22, 0, 0, Math.PI * 2); ctx.fill();
+    const len = size * Math.min(6, 1 / Math.tan(Math.max(alt, 3) * DEG));
+    ctx.fillStyle = rgb(0, 0, 0, 0.34 * lit);
+    ctx.beginPath(); ctx.ellipse(x - dir * len * 0.5, y + size * 0.08, len * 0.5 + size * 0.6, size * 0.17, 0, 0, Math.PI * 2); ctx.fill();
   }
-  ctx.fillStyle = rgb(tone[0] * 0.55, tone[1] * 0.55, tone[2] * 0.55);
-  ctx.beginPath(); ctx.ellipse(x, y, size, size * 0.62, 0, 0, Math.PI * 2); ctx.fill();
-  if (lit > 0.02) {
-    ctx.fillStyle = rgb(tone[0] * 1.15, tone[1] * 1.15, tone[2] * 1.15, 0.85 * lit);
-    const dir = x < sunX ? -1 : 1;
-    ctx.beginPath(); ctx.ellipse(x - dir * size * 0.18, y - size * 0.12, size * 0.72, size * 0.4, 0, 0, Math.PI * 2); ctx.fill();
-  }
+  const g = ctx.createLinearGradient(x - size, y, x + size, y);
+  const dim = rgb(tone[0] * 0.42, tone[1] * 0.42, tone[2] * 0.42);
+  const sun = rgb(tone[0] * (0.62 + 0.55 * lit), tone[1] * (0.62 + 0.55 * lit), tone[2] * (0.62 + 0.55 * lit));
+  g.addColorStop(0, dir > 0 ? dim : sun);
+  g.addColorStop(1, dir > 0 ? sun : dim);
+  ctx.fillStyle = g;
+  lump(x, y, size, shape, 0.82);
+  ctx.fill();
 }
 
 function drawGround(hor, o) {
@@ -148,8 +161,8 @@ function drawGround(hor, o) {
   for (const [seed, amp, m, base] of [[1.3, 16, 0.78, 0.0], [4.1, 11, 0.9, 0.012]]) {
     ctx.beginPath();
     ctx.moveTo(0, H);
-    for (let x = 0; x <= W; x += 5) ctx.lineTo(x, hy(x) - 6 - ridge(x / W * 6.28, seed, amp) * (o.curve ? 0 : 1) + base * H);
-    ctx.lineTo(W, H);
+    for (let x = 0; x <= W + 5; x += 5) ctx.lineTo(x, hy(x) - 6 - ridge(x / W * 6.28, seed, amp) * (o.curve ? 0 : 1) + base * H);
+    ctx.lineTo(W + 5, H);
     ctx.closePath();
     ctx.fillStyle = lit(m);
     ctx.fill();
@@ -159,8 +172,8 @@ function drawGround(hor, o) {
   g.addColorStop(1, lit(0.62));
   ctx.beginPath();
   ctx.moveTo(0, H);
-  for (let x = 0; x <= W; x += 5) ctx.lineTo(x, hy(x) + (o.curve ? 0 : 4));
-  ctx.lineTo(W, H);
+  for (let x = 0; x <= W + 5; x += 5) ctx.lineTo(x, hy(x) + (o.curve ? 0 : 4));
+  ctx.lineTo(W + 5, H);
   ctx.closePath();
   ctx.fillStyle = g;
   ctx.fill();
@@ -172,7 +185,10 @@ function drawMoonScenery(hor, o) {
   for (const c of CRATERS) {
     const y = hor + (H - hor) * c.v ** 1.5 + 6, x = c.u * W;
     const rx = (14 + c.v * 70) * c.s, ry = rx * 0.2;
-    ctx.fillStyle = rgb(tone[0] * bright * 0.5, tone[1] * bright * 0.5, tone[2] * bright * 0.5, 0.85);
+    const hollow = ctx.createRadialGradient(x, y, 0, x, y, rx);
+    hollow.addColorStop(0, rgb(tone[0] * bright * 0.55, tone[1] * bright * 0.55, tone[2] * bright * 0.55, 0.9));
+    hollow.addColorStop(1, rgb(tone[0] * bright * 0.78, tone[1] * bright * 0.78, tone[2] * bright * 0.78, 0.55));
+    ctx.fillStyle = hollow;
     ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
     if (alt > 2) {
       ctx.strokeStyle = rgb(255, 250, 240, 0.35 * clamp01(alt / 15));
@@ -181,8 +197,8 @@ function drawMoonScenery(hor, o) {
     }
   }
   // Rocks take the same light as the ground: nearly black at night.
-  const rt = tone.map((v) => v * (0.35 + 0.65 * bright) );
-  for (const r of ROCKS) rock(r.u * W, hor + (H - hor) * r.v ** 1.6 + 8, (3 + r.v * 15) * r.s, sunX, alt, rt);
+  const rt = tone.map((v) => v * (0.14 + 0.86 * bright));
+  for (const r of ROCKS) rock(r.u * W, hor + (H - hor) * r.v ** 1.6 + 8, (2 + r.v * 12) * r.s, sunX, alt, rt, r.k);
 }
 
 function zipShadow(sunX, alt) {
@@ -200,16 +216,17 @@ function drawMoonStanding(t, info) {
   const hor = H * 0.62;
   const phi = (2 * Math.PI * (S.age - SYNODIC / 4)) / SYNODIC;       // 0 = sunrise here
   const alt = 90 * Math.sin(phi);
-  const sx = W * (0.5 - 0.46 * Math.cos(phi));
+  const sx = W * (0.5 - 0.4 * Math.cos(phi));
   const sy = hor - Math.sin(phi) * hor * 0.8;
   const day = smoothstep(-1, 22, alt);
   ctx.fillStyle = '#01020a';
   ctx.fillRect(0, 0, W, H);
   starfield(hor, 1 - 0.55 * day, false, t);
+  // At night the Moon's ground is lit by the Earth: dim and blue, not black.
 
   const er = Math.min(W, H) * 0.115;
   const lit = drawEarthInSky(W * 0.74, hor - (hor * 0.8) * (32 / 90) * 1.15, er, S.age) ?? 0;
-  ctx.font = '700 13px Inter, system-ui, sans-serif';
+  ctx.font = '700 13px ui-rounded, -apple-system, system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.fillStyle = 'rgba(233,233,237,0.9)';
   ctx.fillText('Earth', W * 0.74, hor - (hor * 0.8) * (32 / 90) * 1.15 + er + 18);
@@ -221,21 +238,25 @@ function drawMoonStanding(t, info) {
       ctx.fillText('Sun', sx, sy - 26);
     }
   }
-  const bright = 0.1 + 0.9 * smoothstep(-0.5, 30, alt);
-  const et = lit * (1 - smoothstep(0, 14, alt)) * 1;
+  const bright = 0.18 + 0.82 * smoothstep(-2, 30, alt);
+  const et = lit * (1 - smoothstep(-2, 16, alt)) * 1.25;
   drawGround(hor, {
     tone: [170, 168, 162], bright, alt, sunX: sx, curve: 0,
     earthTint: [4 * et, 9 * et, 20 * et],
   });
-  // The very first light: a thin warm line along the hills nearest the Sun.
-  if (alt > -2 && alt < 10) {
+  // The very first and last light: a soft, flat glow along the hills under the
+  // Sun. (A radial glow squashed into a long oval, so it has no edges anywhere.)
+  if (alt > -4 && alt < 12) {
+    const k = clamp01((alt + 4) / 4) * clamp01((12 - alt) / 10);
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    const g = ctx.createRadialGradient(sx, hor, 0, sx, hor, W * 0.5);
-    g.addColorStop(0, `rgba(255,190,110,${(0.4 * (1 - alt / 10)).toFixed(3)})`);
-    g.addColorStop(1, 'rgba(255,190,110,0)');
+    ctx.translate(sx, hor + 2);
+    ctx.scale(1, 0.16);
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, W * 0.55);
+    g.addColorStop(0, `rgba(255,196,128,${(0.38 * k).toFixed(3)})`);
+    g.addColorStop(1, 'rgba(255,196,128,0)');
     ctx.fillStyle = g;
-    ctx.fillRect(0, hor - 30, W, 60);
+    ctx.beginPath(); ctx.arc(0, 0, W * 0.55, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
   drawMoonScenery(hor, { bright, alt, sunX: sx, tone: [170, 168, 162] });
@@ -319,7 +340,7 @@ function drawMars(t, info) {
     const a = smoothstep(8, -4, alt);
     ctx.fillStyle = `rgba(190,225,255,${a.toFixed(3)})`;
     ctx.beginPath(); ctx.arc(ex, ey, 2.6, 0, Math.PI * 2); ctx.fill();
-    ctx.font = '700 12px Inter, system-ui, sans-serif';
+    ctx.font = '700 12px ui-rounded, -apple-system, system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillStyle = `rgba(233,233,237,${(a * 0.9).toFixed(3)})`;
     ctx.fillText('Earth, a bright star', ex, ey - 10);
@@ -352,8 +373,8 @@ export function mountSurface(root) {
   root.innerHTML = `
     <p id="surf-lead" class="lesson-lead"></p>
     <div class="surface-tabs">
-      <button id="surf-moon" class="lesson-pill is-on"><i class="ph-fill ph-moon"></i> The Moon</button>
-      <button id="surf-mars" class="lesson-pill"><i class="ph-fill ph-planet"></i> Mars</button>
+      <button id="surf-moon" class="lesson-pill is-on"><i class="ic ic-moon"></i> The Moon</button>
+      <button id="surf-mars" class="lesson-pill"><i class="ic ic-planet"></i> Mars</button>
     </div>
     <div class="surface-stage">
       <canvas id="surf-canvas" class="lesson-canvas" style="height:340px"></canvas>
@@ -367,9 +388,9 @@ export function mountSurface(root) {
     <label class="lesson-label"><span id="surf-time-label"></span> <span id="surf-time"></span>
       <input id="surf-slider" type="range" min="0" max="1" step="0.001"></label>
     <div class="lesson-buttons">
-      <button id="surf-play" class="lesson-pill"><i class="ph-fill ph-play"></i> Play</button>
-      <button id="surf-rise" class="lesson-pill"><i class="ph-fill ph-planet"></i> Earthrise</button>
-      <button id="surf-now" class="lesson-pill"><i class="ph-fill ph-clock"></i> Now</button>
+      <button id="surf-play" class="lesson-pill"><i class="ic ic-play"></i> Play</button>
+      <button id="surf-rise" class="lesson-pill"><i class="ic ic-planet"></i> Earthrise</button>
+      <button id="surf-now" class="lesson-pill"><i class="ic ic-clock"></i> Now</button>
     </div>
     <p id="surf-note" class="lesson-note"></p>`;
 
@@ -464,7 +485,7 @@ export function mountSurface(root) {
   const play = q('#surf-play');
   play.addEventListener('click', () => {
     S.playing = !S.playing;
-    play.innerHTML = S.playing ? '<i class="ph-fill ph-pause"></i> Pause' : '<i class="ph-fill ph-play"></i> Play';
+    play.innerHTML = S.playing ? '<i class="ic ic-pause"></i> Pause' : '<i class="ic ic-play"></i> Play';
   });
 
   const tick = (now) => {

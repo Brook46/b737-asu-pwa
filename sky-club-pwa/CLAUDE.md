@@ -26,6 +26,96 @@
   still hidden, which gave it a size of 0 and stretched one pixel across the disc.
   Show the card first, then render it.
 
+## The photographic Moon and "The Moon, up close"
+
+**Every Moon in the app is drawn by `moonrender.js`** (card, Sky sprite, lesson disc,
+Moon screen), through `moonphase.js::drawMoonPhase(canvas, phaseDeg, libration)`. This
+replaced the flat texture-through-a-lune renderer and its cosmetic spin (the real Moon
+keeps one face to us). Older notes about the lune mask, limb darkening and
+`startMoonSpin` are history.
+- **Maps** (NASA SVS CGI Moon Kit, LRO, public domain; downloaded with the user's OK):
+  `icons/textures/moon_2k.jpg` colour (~0.7 MB) and `moon_relief.jpg` (~1.6 MB),
+  2048×3072 grey in three stacked panels: slope east, slope north (byte = 128 + slope×220)
+  and height (−9200 m + byte/255×20000 m), made from `ldem_16_uint.tif` (5760×2880,
+  value = metres×2 + 20000), area-averaged to 2048×1024. One grey JPEG on purpose: an
+  RGB slope map would be smeared by chroma subsampling. Both are precached.
+  `moon.jpg` stays for the orrery's small 3-D Moon.
+- **Per pixel, plain 2-D canvas:** relief-leaned normals (×1.35, eased back to the smooth
+  sphere at the rim or it speckles black), Lommel–Seeliger light (a Full Moon is bright to
+  its edge), a soft terminator, CAST SHADOWS marched toward the Sun through the height
+  map where the Sun is low, earthshine scaled by how full the Earth is, a film-like
+  highlight shoulder. Geometry (with libration) is cached per size; only light is
+  recomputed. Measured on the Mac: light ~3 ms at 400 px, ~8 ms at 690; new geometry
+  ~30 ms / ~80 ms.
+- **The Moon screen** (`moonview.js`, a full-screen overlay): drag the Moon (a swipe
+  across it = 15 days) or the day ruler (30 px a day, with New/quarter/Full marks), with a
+  flick that coasts; Play, Now, New Moon, Full Moon (animated, so you watch the phases
+  pass). 400 px while moving with coarse libration steps, sharp (≤780 px) once still. The
+  slow searches (rise, set, next Full/New) run once things settle, and are greyed meanwhile.
+  North is up; south of the equator the disc is turned over. Opened from Discover
+  (`data-open="moonview"`), the Moon card's button, or a tap on the card's Moon.
+- The card's Rises/Sets note now names the day when it is not today (the Explore orrery
+  travels through time).
+
+## Apple-style redesign, "Today", and the night-side fixes
+
+- **Look:** rounded system lettering (`ui-rounded` / SF Pro Rounded; no Google Fonts),
+  frosted-glass cards, iOS-style tab bar (no blur: it sits over the Sky canvas), white
+  primary buttons. The overrides live at the END of `app.css` and win over the older
+  "Nocturne" rules above them. Older notes about Nocturne chrome, Inter and Phosphor
+  describe what was replaced.
+- **Icons are our own** (SF Symbols style): `tools/build-icons.mjs` writes them as CSS
+  masks into the `/* icons:start */` block of `app.css` (`<i class="ic ic-moon">`). The
+  tool throws on a repeated SVG attribute: that silently blanked six icons once.
+- **No emoji for bodies:** `bodyicon.js` renders each Sun/Moon/planet picture once from the
+  small maps; `bodyIcon(id)` gives an `<img>` a MutationObserver fills in;
+  `drawBodyPicture()` draws it on a canvas (size lesson).
+- **Today** (`home.js`, now the first tab, so there is a way back): weather-app layout.
+  `body[data-sky]` = day / twilight / night from the real Sun altitude colours Today,
+  Discover and Badges. Cards: today's Moon, next sunrise or sunset with the Sun's arc,
+  planets above 8° right now (tap to open), days to Full Moon, planets screen. The
+  spaceship and Zip stay at the top.
+- **Discover** is a grid of picture tiles built from the body pictures plus CSS.
+- **Night sides are never just black** (reported: "always dark, only the glow"; the Earth
+  seen from your place in the evening): `Globe.render({ night: [r,g,b] })` adds moonlight
+  to Earth's night side (zoom and planet screen); the Moon's earthshine floor is higher.
+- **Moon/Mars ground fixes:** the sunset "first light" was a radial gradient filled in a
+  60 px rectangle (hard edges): now a squashed radial with none. Ground polygons run
+  past the right edge (they ended in a slanted cut). Rocks are boulders lit like the
+  ground, not flat grey ovals that shone at night.
+- The HD Sun map was removed again: through the solar palette it showed vertical streaks.
+
+## Sharp planets and "The planets, up close"
+
+- **Maps** (`icons/textures/hd/`, ~4 MB, downloaded with the user's OK, runtime-cached
+  when first used, only the 12 KB ring strip is precached): Solar System Scope 2048×1024
+  colour maps (CC BY 4.0, via Wikimedia Commons; venus.jpg is their atmosphere map) and
+  `mars_relief.jpg` from NASA MOLA (PDS `megt90n000cb.img`, 1440×720 big-endian metres,
+  0–360°E, shifted half a turn to match the colour map; same 3-panel grey format as the
+  Moon: slope = byte 128 + s×220, height −9000 m + byte/255×31000 m). Earth uses the
+  4096 px Blue Marble. `hdmaps.js` keeps only the last 3 decoded maps (8–32 MB each).
+  Mercury has no relief: no elevation map small enough.
+- **globe.js** gained `rocky` (Lommel–Seeliger, Mercury and Mars), `relief` (leaned
+  normals ×2.6 plus short cast shadows near the terminator; east/north come from the pole,
+  so spin stays free), `ringShadow` (rings onto Saturn). The ring texture is now 1024 px
+  from the real radial strip (radius linear from 1.24 to 2.27 planet radii).
+- **The planet screen** (`planetview.js`): chips for the 8 planets (Moon chip jumps to the
+  Moon screen); drag across to turn, up/down to tip; ruler in DAYS (6 px a day, "closest"
+  marked) or HOURS for Earth (24 px an hour). Real: phase, axis tilt as seen from Earth
+  (ring opening), the face turned to us at the moment of opening (IAU W; it then stays put
+  while days are scrubbed, or Jupiter would strobe), ring and planet shadows, dimmer
+  unlit ring face. Earth is seen from above the user with real day and night. Size on
+  screen grows as the planet nears (not to scale, and the note says so).
+  `astro.js::planetFromEarth/planetAxes/earthFromAbove/nextClosestApproach` (checked:
+  Mars closest 20 Feb 2027 0.68 AU, Jupiter 10 Feb 2027 4.36 AU, Saturn tilt −6° Dec 2026).
+- Planet cards use the sharp maps too (small map shown until it arrives); the button and a
+  tap on the picture open the big view. The close-up Sun uses the sharp Sun map.
+- Measured on the Mac: Mars with relief ~10 ms a frame at 360 px, ~36 ms at 720.
+
+## Rise and set times on the cards
+
+Every card (star, Sun, Moon, planets; not Earth) has a Rises / Sets row under the stat strip: today, where you are, in the phone's own clock (`orbits.js::fillTimes` → `astro.js::riseSetToday`). It uses the engine's `SearchRiseSet` (refraction, and the top edge of the Sun and Moon). Stars are defined at run time with `DefineStar(Body.Star1, raHours, decDeg, 1000)`, using the J2000 position that `sky.js::starEntity` rebuilds from the star's unit vector. The search covers the LOCAL calendar day of the card's date (the orrery's date for a body, the sky clock for a star), and if an event falls on the next day (the Moon often has no rise or no set on a given day) it is shown as "12:03 AM tomorrow". A circumpolar star shows "Up all day and night", one that never rises "Stays below the horizon". The note under the row says when the place is only the default (no location permission), so the times are approximate. Checked for Tel Aviv: Sun 05:58/16:50, Sirius up 22:19–09:00 in early November, Polaris always up.
+
 ## Close-up Earth, tap feedback, parallax, and another world
 
 - **The Earth in the zoom is no longer blocky.** It was a 640 px texture, sampled
@@ -201,7 +291,7 @@ in the orrery.
 `is-globe` class hides the old CSS spin texture); the canvas is larger than the
 hero wrap so rings, halos and the corona have room. Real axial tilts, tipped
 16° toward the viewer so a pole shows, studio light from the left. The Moon
-keeps its own phase renderer (`moonphase.js`).
+is drawn by `moonphase.js` → `moonrender.js` (see the photographic Moon above).
 
 ## Sky screen: a real camera over the real sky (current architecture)
 

@@ -23,15 +23,15 @@
 // reticle on something to have it named and caught, edge arrows point the way
 // to Sun/Moon/planets that are up but off screen.
 
-import { skyBodies, eqjToEnu, raDecToVec, EQJ_TO_GAL, moonPhase } from './astro.js?v=28';
-import { SKY_BODIES } from './catalog.js?v=28';
-import { sensorState, geolocate, primeLocation, requestOrientationPermission, nudge, readView } from './sensors.js?v=28';
-import { say } from './speech.js?v=28';
-import { spot, isSpotted, isBadgeBody, showToast } from './badges.js?v=28';
-import { openCard, openStarCard } from './orbits.js?v=28';
-import { nextEventHeadline } from './events.js?v=28';
-import { drawMoonPhase, moonTextureReady } from './moonphase.js?v=28';
-import { playChime } from './sound.js?v=28';
+import { skyBodies, eqjToEnu, raDecToVec, EQJ_TO_GAL, moonPhase } from './astro.js?v=32';
+import { SKY_BODIES } from './catalog.js?v=32';
+import { sensorState, geolocate, primeLocation, requestOrientationPermission, nudge, readView } from './sensors.js?v=32';
+import { say } from './speech.js?v=32';
+import { spot, isSpotted, isBadgeBody, showToast } from './badges.js?v=32';
+import { openCard, openStarCard } from './orbits.js?v=32';
+import { nextEventHeadline } from './events.js?v=32';
+import { drawMoonPhase, moonTextureReady } from './moonphase.js?v=32';
+import { playChime } from './sound.js?v=32';
 
 const DEG = Math.PI / 180;
 
@@ -271,6 +271,9 @@ function starEntity(i) {
   const con = starCon[i] >= 0 ? conLabels[starCon[i]] : null;
   const e = {
     kind: 'star', id: f ? f.id : `hip${i}`, name,
+    // J2000 position, for rise and set times (RA in hours, Dec in degrees).
+    ra: ((Math.atan2(starVec[i * 3 + 1], starVec[i * 3]) * 180 / Math.PI + 360) % 360) / 15,
+    dec: Math.asin(Math.max(-1, Math.min(1, starVec[i * 3 + 2]))) * 180 / Math.PI,
     fact: f ? f.fact : undefined,
     distanceLy: f ? f.distanceLy : undefined,
     mag: starMag[i],
@@ -513,17 +516,17 @@ function recompute(now) {
 
   const note = document.getElementById('sky-daynote');
   if (sunAlt > -4) {
-    note.textContent = "It's daytime — sunlight hides the stars, but they're still up there. Find the Sun and Moon! 🌙";
+    note.textContent = "It's daytime — sunlight hides the stars, but they're still up there. Find the Sun and Moon!";
     note.classList.remove('hidden');
   } else {
     note.classList.add('hidden');
   }
 
   if ((Math.abs(phaseDeg - moonSpritePhase) > 0.5 || moonSpritePhase < -900) && moonTextureReady()) {
-    drawMoonPhase(moonCanvas, phaseDeg, 0);
+    drawMoonPhase(moonCanvas, phaseDeg);
     moonSpritePhase = phaseDeg;
   } else if (!moonTextureReady()) {
-    drawMoonPhase(moonCanvas, phaseDeg, 0); // paints on load
+    drawMoonPhase(moonCanvas, phaseDeg); // paints on load
   }
 }
 
@@ -1069,7 +1072,7 @@ function drawHorizon(ctx, cam) {
     const x = cx + f * dot3(v, right) / z, y = cy - f * dot3(v, up) / z;
     if (x < -20 || x > W + 20 || y < -20 || y > H + 20) continue;
     const major = name.length === 1;
-    ctx.font = major ? '700 15px Inter, system-ui, sans-serif' : '600 10px Inter, system-ui, sans-serif';
+    ctx.font = major ? '700 15px ui-rounded, -apple-system, system-ui, sans-serif' : '600 10px ui-rounded, -apple-system, system-ui, sans-serif';
     ctx.fillStyle = name === 'N' ? '#ff9d8f' : major ? 'rgba(225,230,250,0.9)' : 'rgba(200,210,240,0.6)';
     ctx.fillText(name, x, y);
   }
@@ -1081,11 +1084,11 @@ function drawHorizon(ctx, cam) {
 // placed is skipped rather than drawn on top of it. Constellation names also
 // keep clear of the screen title block.
 const LABEL_FONTS = {
-  body: '700 11px Inter, system-ui, sans-serif',
-  lock: '700 13px Inter, system-ui, sans-serif',
-  star: '500 11px Inter, system-ui, sans-serif',
-  conHi: '700 12px Inter, system-ui, sans-serif',
-  con: '600 10px Inter, system-ui, sans-serif',
+  body: '700 11px ui-rounded, -apple-system, system-ui, sans-serif',
+  lock: '700 13px ui-rounded, -apple-system, system-ui, sans-serif',
+  star: '500 11px ui-rounded, -apple-system, system-ui, sans-serif',
+  conHi: '700 12px ui-rounded, -apple-system, system-ui, sans-serif',
+  con: '600 10px ui-rounded, -apple-system, system-ui, sans-serif',
 };
 const LABEL_ORDER = { body: 0, star: 2, con: 3, aster: 3 };
 
@@ -1165,7 +1168,7 @@ function buildArrows() {
       dot.style.setProperty('--dot-glow', '8px');
     }
     const chevron = document.createElement('i');
-    chevron.className = 'ph-fill ph-caret-right arrow-chevron';
+    chevron.className = 'ic ic-caret-right arrow-chevron';
     div.appendChild(dot);
     div.appendChild(chevron);
     container.appendChild(div);
@@ -1213,7 +1216,7 @@ function catchBody(entity, openSheet) {
   playChime();
   flashes.set(entity.id, performance.now());
   if (openSheet) {
-    if (entity.kind === 'star') openStarCard(entity, entity.conName);
+    if (entity.kind === 'star') openStarCard(entity, entity.conName, skyNow());
     else openCard(entity.id);
   } else if (entity.fact) {
     say(entity.name, entity.fact, entity.safety);
@@ -1222,7 +1225,7 @@ function catchBody(entity, openSheet) {
   }
   if (isBadgeBody(entity.id)) {
     if (spot(entity.id)) {
-      showToast(document.getElementById('sky-toast'), `${entity.emoji || ''} ${entity.name} spotted!`);
+      showToast(document.getElementById('sky-toast'), `${entity.name} spotted!`);
     }
   }
 }

@@ -8,10 +8,11 @@
 // Saturn gets its rings, properly projected and wrapping round the globe. The
 // Sun gets the full sunfx.js treatment — fire, prominences and flares.
 
-import { Globe, loadTexture, frameFromPole, saturnRingTexture, drawRingHalf, RING_OUTER, v3 } from './globe.js?v=28';
-import { SunFX } from './sunfx.js?v=28';
-import { WORLDS, LOOKS, earthClouds } from './orrery3d.js?v=28';
-import { SKY_BODIES } from './catalog.js?v=28';
+import { Globe, loadTexture, frameFromPole, saturnRingTexture, drawRingHalf, RING_OUTER, RING_INNER, v3 } from './globe.js?v=32';
+import { SunFX } from './sunfx.js?v=32';
+import { WORLDS, LOOKS, earthClouds } from './orrery3d.js?v=32';
+import { SKY_BODIES } from './catalog.js?v=32';
+import { hdTexture, marsRelief } from './hdmaps.js?v=32';
 
 // Real axial tilts (obliquity to the orbit), in degrees.
 const TILT = { mercury: 0.03, venus: 177.4, earth: 23.44, mars: 25.19, jupiter: 3.13, saturn: 26.73, uranus: 97.77, neptune: 28.32 };
@@ -24,7 +25,8 @@ let globe = null, sun = null, ringTex = null;
 export function startCardGlobe(id, wrap) {
   stopCardGlobe();
   const isSun = id === 'sun';
-  const tex = isSun ? null : loadTexture(SKY_BODIES[id].texture);
+  const tex = isSun ? null : loadTexture(SKY_BODIES[id].texture); // shown until the sharp map arrives
+  const hd = isSun ? null : hdTexture(id);
   canvas = canvas || document.getElementById('card-globe');
   ctx = canvas.getContext('2d');
   const box = wrap.getBoundingClientRect();
@@ -50,7 +52,7 @@ export function startCardGlobe(id, wrap) {
   const tilt = (TILT[id] || 0) * Math.PI / 180, tip = TIP_TOWARD_VIEWER * Math.PI / 180;
   const pole = [Math.sin(tilt) * Math.cos(tip), Math.cos(tilt) * Math.cos(tip), Math.sin(tip)];
   const f = frameFromPole(pole);
-  active = { id, isSun, tex, R, dpr, cssSize, frame: f, look: LOOKS[id] || {}, w: WORLDS[id] };
+  active = { id, isSun, tex, hd, relief: id === 'mars' ? marsRelief() : null, R, dpr, cssSize, frame: f, look: LOOKS[id] || {}, w: WORLDS[id] };
   const loop = (now) => {
     raf = requestAnimationFrame(loop);
     draw(now / 1000);
@@ -101,9 +103,13 @@ function draw(t) {
 
   globe.setOrientation(f.ex, f.ey, f.ez);
   const spin = a.w ? (a.w.sense * t) / (a.w.turnSec * 1.4) : 0;
+  const sharp = a.hd && a.hd.ready;
   const ok = globe.render({
-    tex: a.tex, spin, light: LIGHT, ambient: (look.ambient || 0.04) + 0.03, limb: look.limb,
-    wash: look.wash, atmo: look.atmo, ocean: look.ocean,
+    tex: sharp ? a.hd : a.tex, spin, light: LIGHT, ambient: (look.ambient || 0.04) + 0.03, limb: look.limb,
+    wash: a.id === 'venus' && sharp ? null : look.wash, atmo: look.atmo, ocean: look.ocean, smooth: true,
+    oceanLift: a.id === 'earth' && sharp ? [4, 16, 34] : null,
+    rocky: a.id === 'mercury' || a.id === 'mars', relief: a.relief,
+    ringShadow: ring && ringTex.ready ? { pole: f.ey, inner: RING_INNER, outer: RING_OUTER, alpha: ringTex.alpha } : null,
     clouds: look.clouds ? { map: earthClouds(), turns: t / 90, alpha: 0.9 } : null,
   });
   if (ok) ctx.drawImage(globe.canvas, c - R, c - R, 2 * R, 2 * R);

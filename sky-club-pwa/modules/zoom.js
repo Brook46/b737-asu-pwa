@@ -17,11 +17,11 @@
 // are drawn to scale in size and distance, but their numbers of objects and
 // shapes are illustrative — the honest caption says so.
 
-import { helioEcliptic, moonEcliptic, moonOrbitSamples, orbitPath, siderealHours, eqjVecToEcl } from './astro.js?v=28';
-import { WORLDS, LOOKS, earthClouds, poleOf } from './orrery3d.js?v=28';
-import { Globe, loadTexture, frameFromPole, v3 } from './globe.js?v=28';
-import { SKY_BODIES } from './catalog.js?v=28';
-import { sensorState, primeLocation } from './sensors.js?v=28';
+import { helioEcliptic, moonEcliptic, moonOrbitSamples, orbitPath, siderealHours, eqjVecToEcl } from './astro.js?v=32';
+import { WORLDS, LOOKS, earthClouds, poleOf } from './orrery3d.js?v=32';
+import { Globe, loadTexture, frameFromPole, v3 } from './globe.js?v=32';
+import { SKY_BODIES } from './catalog.js?v=32';
+import { sensorState, primeLocation } from './sensors.js?v=32';
 
 const LY = 9.4607e15;          // metres in a light-year
 const AU = 1.495978707e11;     // metres in an astronomical unit
@@ -229,7 +229,7 @@ function glowDot(x, y, r, color, a) {
 let placed = [];
 function label(text, x, y, a, size = 11, weight = 600, color = 'rgba(233,233,237,0.9)') {
   if (!text || a < 0.05) return;
-  ctx.font = `${weight} ${size}px Inter, system-ui, sans-serif`;
+  ctx.font = `${weight} ${size}px ui-rounded, -apple-system, system-ui, sans-serif`;
   const w = ctx.measureText(text).width;
   const box = [x - 2, y - size * 0.7, x + w + 2, y + size * 0.7];
   if (placed.some((q) => box[0] < q[2] && box[2] > q[0] && box[1] < q[3] && box[3] > q[1])) return;
@@ -397,7 +397,7 @@ function drawEarth(cx, cy, ppm, a, now) {
     earthRK = rk;
     globeGL.render({
       tex: hi ? earthHi : earthTex, light: ll, ambient: 0.13, atmo: LOOKS.earth.atmo, ocean: true,
-      smooth: true, oceanLift: hi ? [4, 16, 34] : null,
+      smooth: true, oceanLift: hi ? [4, 16, 34] : null, night: [0.42, 0.54, 0.76],
       clouds: { map: earthClouds(), turns: (now.getTime() / 1000 / 240) % 1, alpha: 0.8 },
     });
   }
@@ -545,13 +545,13 @@ export function mountZoom(container) {
       <div class="zoom-bottom">
         <p id="zoom-caption" class="zoom-caption"></p>
         <div class="zoom-controls">
-          <button id="zoom-out" class="ctrl-btn" aria-label="Zoom out"><i class="ph-fill ph-minus"></i></button>
+          <button id="zoom-out" class="ctrl-btn" aria-label="Zoom out"><i class="ic ic-minus"></i></button>
           <input id="zoom-slider" type="range" min="0" max="1000" value="0" aria-label="Zoom from the universe to you">
-          <button id="zoom-in" class="ctrl-btn" aria-label="Zoom in"><i class="ph-fill ph-plus"></i></button>
+          <button id="zoom-in" class="ctrl-btn" aria-label="Zoom in"><i class="ic ic-plus"></i></button>
         </div>
         <div class="zoom-presets">
-          <button id="zoom-start" class="lesson-pill"><i class="ph-fill ph-planet"></i> The universe</button>
-          <button id="zoom-home" class="lesson-pill"><i class="ph-fill ph-map-pin"></i> Take me home</button>
+          <button id="zoom-start" class="lesson-pill"><i class="ic ic-planet"></i> The universe</button>
+          <button id="zoom-home" class="lesson-pill"><i class="ic ic-map-pin"></i> Take me home</button>
         </div>
       </div>
     </div>`;

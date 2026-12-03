@@ -19,12 +19,12 @@
 //     and each spins about its real pole (Uranus on its side, Venus backwards).
 //   • The Sun is alive (sunfx.js).
 
-import { helioEcliptic, moonEcliptic, moonOrbitSamples, moonPhase, moonDistanceKm, orbitPath, eqjVecToEcl, raDecToVec } from './astro.js?v=28';
-import { SUN, MOON, PLANETS } from './catalog.js?v=28';
-import { Globe, loadTexture, makeNoiseMap, v3, frameFromPole, saturnRingTexture, drawRingHalf, RING_OUTER } from './globe.js?v=28';
-import { SunFX } from './sunfx.js?v=28';
-import { isSpotted } from './badges.js?v=28';
-import { describePhase } from './moonphase.js?v=28';
+import { helioEcliptic, moonEcliptic, moonOrbitSamples, moonPhase, moonDistanceKm, orbitPath, eqjVecToEcl, raDecToVec } from './astro.js?v=32';
+import { SUN, MOON, PLANETS } from './catalog.js?v=32';
+import { Globe, loadTexture, makeNoiseMap, v3, frameFromPole, saturnRingTexture, drawRingHalf, RING_OUTER } from './globe.js?v=32';
+import { SunFX } from './sunfx.js?v=32';
+import { isSpotted } from './badges.js?v=32';
+import { describePhase } from './moonphase.js?v=32';
 
 const DEG = Math.PI / 180;
 
@@ -440,7 +440,7 @@ function drawSunMarker(sunP, a) {
   g.addColorStop(1, 'rgba(255,140,60,0)');
   ctx.fillStyle = g;
   ctx.fillRect(mx - 30, my - 30, 60, 60);
-  ctx.font = '700 10px Inter, system-ui, sans-serif';
+  ctx.font = '700 10px ui-rounded, -apple-system, system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = `rgba(255,226,180,${a.toFixed(3)})`;
@@ -616,7 +616,7 @@ function drawPressRing() {
 
 function drawLabels() {
   labels.sort((a, b) => a.z - b.z);
-  ctx.font = '700 9.5px Inter, system-ui, sans-serif';
+  ctx.font = '700 9.5px ui-rounded, -apple-system, system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';

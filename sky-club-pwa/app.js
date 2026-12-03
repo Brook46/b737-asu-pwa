@@ -1,14 +1,18 @@
-import { initExplore } from './modules/orbits.js?v=28';
-import { initSky } from './modules/sky.js?v=28';
-import { initStarfield } from './modules/starfield.js?v=28';
-import { initBadges } from './modules/badges.js?v=28';
-import { initLearn } from './modules/learn.js?v=28';
-import { installResumeHardening } from './modules/resume.js?v=28';
-import { isMuted, setMuted, stop as stopSpeech } from './modules/speech.js?v=28';
-import { initRobot, hopRobot } from './modules/robot.js?v=28';
-import { initSound, syncMute } from './modules/sound.js?v=28';
+import { initExplore } from './modules/orbits.js?v=32';
+import { initSky } from './modules/sky.js?v=32';
+import { initStarfield } from './modules/starfield.js?v=32';
+import { initBadges } from './modules/badges.js?v=32';
+import { initLearn } from './modules/learn.js?v=32';
+import { installResumeHardening } from './modules/resume.js?v=32';
+import { isMuted, setMuted, stop as stopSpeech } from './modules/speech.js?v=32';
+import { initRobot, hopRobot } from './modules/robot.js?v=32';
+import { initSound, syncMute } from './modules/sound.js?v=32';
+import { initMoonView } from './modules/moonview.js?v=32';
+import { initPlanetView } from './modules/planetview.js?v=32';
+import { initHome } from './modules/home.js?v=32';
+import { initBodyIcons } from './modules/bodyicon.js?v=32';
 
-const NAV_SCREENS = ['explore', 'sky', 'discover', 'badges'];
+const NAV_SCREENS = ['home', 'explore', 'sky', 'discover', 'badges'];
 
 function switchScreen(name) {
   document.querySelectorAll('.screen').forEach((el) => el.classList.toggle('active', el.id === `${name}-screen`));
@@ -32,7 +36,7 @@ function switchScreen(name) {
 function initMute() {
   const btn = document.getElementById('mute-btn');
   const apply = (muted) => {
-    btn.innerHTML = muted ? '<i class="ph-fill ph-speaker-slash"></i>' : '<i class="ph-fill ph-speaker-high"></i>';
+    btn.innerHTML = muted ? '<i class="ic ic-speaker-slash"></i>' : '<i class="ic ic-speaker-high"></i>';
     btn.setAttribute('aria-pressed', String(muted));
   };
   apply(isMuted());
@@ -53,11 +57,17 @@ function init() {
   initStarfield(document.getElementById('starfield'));
   initStarfield(document.getElementById('home-starfield'));
   initMute();
+  document.getElementById('nav-home').addEventListener('click', () => switchScreen('home'));
   document.getElementById('nav-explore').addEventListener('click', () => switchScreen('explore'));
   document.getElementById('nav-sky').addEventListener('click', () => switchScreen('sky'));
   document.getElementById('nav-discover').addEventListener('click', () => switchScreen('discover'));
   document.getElementById('nav-badges').addEventListener('click', () => switchScreen('badges'));
   initLearn({ go: switchScreen });
+  initMoonView();
+  initPlanetView();
+  initBodyIcons();
+  document.body.dataset.screen = 'home';
+  initHome();
   document.getElementById('home-blastoff').addEventListener('click', () => switchScreen('explore'));
   document.getElementById('home-lookoutside').addEventListener('click', () => switchScreen('sky'));
   installResumeHardening();

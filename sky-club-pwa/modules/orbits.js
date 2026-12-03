@@ -7,13 +7,17 @@
 // it on the selected date. A date picker jumps to any date; Play advances that
 // date over time instead of looping a fixed animation.
 
-import { SUN, MOON, PLANETS } from './catalog.js?v=28';
-import { moonPhase, moonDistanceKm } from './astro.js?v=28';
-import { drawMoonPhase, describePhase } from './moonphase.js?v=28';
-import { say } from './speech.js?v=28';
-import { spot, isSpotted, isBadgeBody } from './badges.js?v=28';
-import { initOrrery, setOrreryDate, zoomOrrery, cycleView, toggleTrueScale, toggleEarthMoon, setAutoRotate } from './orrery3d.js?v=28';
-import { startCardGlobe, stopCardGlobe } from './cardglobe.js?v=28';
+import { SUN, MOON, PLANETS } from './catalog.js?v=32';
+import { moonPhase, moonDistanceKm, riseSetToday, moonLibration } from './astro.js?v=32';
+import { openMoonView } from './moonview.js?v=32';
+import { openPlanetView } from './planetview.js?v=32';
+import { bodyIcon } from './bodyicon.js?v=32';
+import { sensorState, primeLocation } from './sensors.js?v=32';
+import { drawMoonPhase, describePhase } from './moonphase.js?v=32';
+import { say } from './speech.js?v=32';
+import { spot, isSpotted, isBadgeBody } from './badges.js?v=32';
+import { initOrrery, setOrreryDate, zoomOrrery, cycleView, toggleTrueScale, toggleEarthMoon, setAutoRotate } from './orrery3d.js?v=32';
+import { startCardGlobe, stopCardGlobe } from './cardglobe.js?v=32';
 
 const NAV_ORDER = [SUN, ...PLANETS.slice(0, 3), MOON, ...PLANETS.slice(3)]; // Sun, Mercury, Venus, Earth, Moon, Mars..Neptune
 const DAYS_PER_SEC = 6; // simulated days advanced per real second while playing
@@ -36,9 +40,6 @@ let playing = false;
 let rafId = null;
 let lastFrameTime = 0;
 
-const MOON_SPIN_DEG_PER_SEC = 9; // slow cosmetic turn — see moonphase.js
-let moonSpinRaf = null;
-let moonSpinDeg = 0;
 
 export function initExplore() {
   initOrrery(document.getElementById('orrery-canvas'), (id) => openCard(id));
@@ -197,7 +198,7 @@ function syncYearScrubber() {
 function play() {
   if (playing) return;
   playing = true;
-  document.getElementById('play-btn').innerHTML = '<i class="ph-fill ph-pause"></i>';
+  document.getElementById('play-btn').innerHTML = '<i class="ic ic-pause"></i>';
   document.getElementById('play-btn').setAttribute('aria-label', 'Pause');
   lastFrameTime = performance.now();
   rafId = requestAnimationFrame(tick);
@@ -205,7 +206,7 @@ function play() {
 
 function pause() {
   playing = false;
-  document.getElementById('play-btn').innerHTML = '<i class="ph-fill ph-play"></i>';
+  document.getElementById('play-btn').innerHTML = '<i class="ic ic-play"></i>';
   document.getElementById('play-btn').setAttribute('aria-label', 'Play');
   if (rafId) cancelAnimationFrame(rafId);
 }
@@ -218,32 +219,27 @@ function tick(now) {
   rafId = requestAnimationFrame(tick);
 }
 
-// Redraws the Moon's phase canvas every frame with a slowly advancing rotation
-// offset — the phase OUTLINE stays exactly correct for the date (see
-// moonphase.js), only the surface drifting underneath it is cosmetic. Runs only
-// while the Moon's card is open (started/stopped from renderCard/closeCard).
-function startMoonSpin(canvas, phaseDeg) {
-  let last = performance.now();
-  const frame = (now) => {
-    const dt = (now - last) / 1000;
-    last = now;
-    moonSpinDeg = (moonSpinDeg + dt * MOON_SPIN_DEG_PER_SEC) % 360;
-    drawMoonPhase(canvas, phaseDeg, moonSpinDeg);
-    moonSpinRaf = requestAnimationFrame(frame);
-  };
-  moonSpinRaf = requestAnimationFrame(frame);
-}
-
-function stopMoonSpin() {
-  if (moonSpinRaf) cancelAnimationFrame(moonSpinRaf);
-  moonSpinRaf = null;
-}
-
 let cardIndex = 0;
 
 // Exported so the Sky screen can open the same sheet when you tap a body up
 // there — the card DOM lives here, and one detail sheet beats two.
+// Wired once, the first time a card opens.
+let moonLinks = false;
+function wireMoonLinks() {
+  if (moonLinks) return;
+  moonLinks = true;
+  const open = () => {
+    const b = NAV_ORDER[cardIndex];
+    if (b.id === 'moon') openMoonView(currentDate); else if (b.id !== 'sun') openPlanetView(b.id, currentDate);
+  };
+  document.getElementById('card-moonview').addEventListener('click', open);
+  document.querySelector('#planet-card .card-hero')?.addEventListener('click', () => {
+    if (!document.getElementById('planet-card').classList.contains('is-star')) open();
+  });
+}
+
 export function openCard(id) {
+  wireMoonLinks();
   const idx = NAV_ORDER.findIndex((b) => b.id === id);
   cardIndex = idx >= 0 ? idx : 0;
   // Show the card first: renderCard() measures the Moon's canvas, and a hidden
@@ -269,11 +265,11 @@ function brightnessWord(mag) {
 }
 
 /** Opens the detail sheet for a star. `constellationName` may be null. */
-export function openStarCard(star, constellationName) {
+export function openStarCard(star, constellationName, date = new Date()) {
   const card = document.getElementById('planet-card');
+  document.getElementById('card-moonview').classList.add('hidden');
   card.classList.add('is-star');
   card.classList.remove('is-earth', 'is-sun', 'is-globe');
-  stopMoonSpin();
   stopCardGlobe();
 
   const tint = star.color || '#eef4ff';
@@ -305,6 +301,7 @@ export function openStarCard(star, constellationName) {
     stats.push(['Distance', `${star.distanceLy.toLocaleString('en-US')} light-years`]);
   }
   fillStats(stats);
+  fillTimes(typeof star.ra === 'number' ? { ra: star.ra, dec: star.dec } : null, date);
 
   card.classList.remove('hidden');
   say(star.name, star.fact);
@@ -312,7 +309,6 @@ export function openStarCard(star, constellationName) {
 
 function closeCard() {
   document.getElementById('planet-card').classList.add('hidden');
-  stopMoonSpin();
   stopCardGlobe();
 }
 
@@ -339,14 +335,18 @@ function renderCard() {
 
   const moonCanvas = document.getElementById('moon-phase-canvas');
   moonCanvas.classList.toggle('hidden', !isMoon);
-  stopMoonSpin();
   if (isMoon) {
     const box = moonCanvas.getBoundingClientRect();
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     moonCanvas.width = Math.max(1, Math.round(box.width * dpr));
     moonCanvas.height = Math.max(1, Math.round(box.height * dpr));
-    startMoonSpin(moonCanvas, moonPhase(currentDate));
+    drawMoonPhase(moonCanvas, moonPhase(currentDate), moonLibration(currentDate));
   }
+  // Tap the Moon (or the button) for the big Moon you can drag through the month.
+  // Every planet gets the same: a button (or a tap on the picture) for the big view.
+  const up = document.getElementById('card-moonview');
+  up.classList.toggle('hidden', isSun);
+  up.innerHTML = isMoon ? '<i class="ic ic-moon"></i> See the Moon up close' : `<i class="ic ic-planet"></i> See ${body.name} up close`;
 
   // A fixed "studio light from the left" terminator, like the reference photo's
   // Sun-from-the-left lighting — there's no orbital context in this close-up
@@ -354,11 +354,11 @@ function renderCard() {
   // Moon (its own phase graphic already carries the shading).
   document.getElementById('card-shade').classList.toggle('hidden', isSun || isMoon);
 
-  document.getElementById('card-name').textContent = `${body.emoji} ${body.name}`;
+  document.getElementById('card-name').innerHTML = `${bodyIcon(body.id)}<span>${body.name}</span>`;
   document.getElementById('card-fact').textContent = body.fact;
   const safetyEl = document.getElementById('card-safety');
   if (body.safety) {
-    safetyEl.textContent = `⚠️ ${body.safety}`;
+    safetyEl.textContent = body.safety;
     safetyEl.classList.remove('hidden');
   } else {
     safetyEl.classList.add('hidden');
@@ -388,8 +388,8 @@ function renderPhaseChip(body, isMoon) {
 // Every value here is real: the Moon's are computed live from the ephemeris for
 // the selected date, the rest are stable physical facts from catalog.js. Nothing
 // is invented to fill the row — a body with no facts simply shows none.
-function fillStats(stats) {
-  const el = document.getElementById('card-stats');
+function fillStats(stats, elId = 'card-stats') {
+  const el = document.getElementById(elId);
   el.innerHTML = '';
   for (const [key, val] of stats) {
     const cell = document.createElement('div');
@@ -406,6 +406,26 @@ function fillStats(stats) {
   }
 }
 
+// Rise and set for the sheet's star, planet, Sun or Moon: today, where you are, in
+// your phone's own clock. Earth has none (you are standing on it).
+function fillTimes(target, date) {
+  const noteEl = document.getElementById('card-times-note');
+  if (!target) { fillStats([], 'card-times'); noteEl.textContent = ''; return; }
+  if (!sensorState.hasLocation) primeLocation();
+  const lat = sensorState.lat ?? 32.0853, lon = sensorState.lon ?? 34.7818;
+  let r;
+  try { r = riseSetToday(target, date, lat, lon); } catch { fillStats([], 'card-times'); noteEl.textContent = ''; return; }
+  const when = (e) => (e ? `${e.date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}${e.next ? ' tomorrow' : ''}` : '—');
+  if (r.state) fillStats([['Today', r.state === 'always' ? 'Up all day and night' : 'Stays below the horizon']], 'card-times');
+  else fillStats([['Rises', when(r.rise)], ['Sets', when(r.set)]], 'card-times');
+  // The Explore planets travel through time, so name the day when it is not today.
+  const day = date.toDateString() === new Date().toDateString()
+    ? 'today' : date.toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' });
+  noteEl.textContent = sensorState.usingDefaultLocation
+    ? `Times for ${day}, for an approximate place: allow location to get yours.`
+    : `Times for ${day}, where you are.`;
+}
+
 function renderStats(body, isMoon) {
   const stats = [];
   if (isMoon) {
@@ -420,6 +440,7 @@ function renderStats(body, isMoon) {
     if (body.dayLength) stats.push(['One spin', body.dayLength]);
   }
   fillStats(stats);
+  fillTimes(body.id === 'earth' ? null : { body: body.id.charAt(0).toUpperCase() + body.id.slice(1) }, currentDate);
 }
 
 // Sun, Moon and all 8 planets have a badge payoff (see badges.js).
@@ -431,6 +452,6 @@ function updateSpotButton(body) {
   const spotted = isSpotted(body.id);
   btn.classList.toggle('spotted', spotted);
   document.getElementById('card-spot-label').textContent = spotted ? 'Got it!' : 'I spotted it';
-  document.getElementById('card-spot-icon').className = spotted ? 'ph-fill ph-seal-check' : 'ph-fill ph-star';
+  document.getElementById('card-spot-icon').className = spotted ? 'ic ic-seal-check' : 'ic ic-star';
 }
 

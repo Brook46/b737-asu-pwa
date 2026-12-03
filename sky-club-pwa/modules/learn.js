@@ -7,16 +7,17 @@
 //   • Why the sea goes in and out — the Moon and the Sun pull the oceans into bumps.
 // Every number on these screens is computed, never typed in.
 
-import { moonPhase, sunDeclinationDeg, helioEcliptic } from './astro.js?v=28';
-import { drawMoonPhase, describePhase } from './moonphase.js?v=28';
-import { Globe, loadTexture, frameFromPole } from './globe.js?v=28';
-import { poleOf, LOOKS, earthClouds } from './orrery3d.js?v=28';
-import { SKY_BODIES } from './catalog.js?v=28';
-import { sensorState, primeLocation } from './sensors.js?v=28';
-import { mountZoom, unmountZoom } from './zoom.js?v=28';
-import { mountSurface } from './surface.js?v=28';
-import { liftPlay } from './lessonui.js?v=28';
-import { say } from './speech.js?v=28';
+import { moonPhase, sunDeclinationDeg, helioEcliptic } from './astro.js?v=32';
+import { drawMoonPhase, describePhase } from './moonphase.js?v=32';
+import { Globe, loadTexture, frameFromPole } from './globe.js?v=32';
+import { poleOf, LOOKS, earthClouds } from './orrery3d.js?v=32';
+import { SKY_BODIES } from './catalog.js?v=32';
+import { sensorState, primeLocation } from './sensors.js?v=32';
+import { mountZoom, unmountZoom } from './zoom.js?v=32';
+import { mountSurface } from './surface.js?v=32';
+import { liftPlay } from './lessonui.js?v=32';
+import { bodyIcon, drawBodyPicture } from './bodyicon.js?v=32';
+import { say } from './speech.js?v=32';
 
 const DEG = Math.PI / 180;
 const SYNODIC = 29.530588; // days from one New Moon to the next
@@ -84,8 +85,8 @@ function buildMoon(root) {
     <label class="lesson-label">Days since New Moon: <span id="moon-days-val"></span>
       <input id="moon-days" type="range" min="0" max="${SYNODIC}" step="0.05"></label>
     <div class="lesson-buttons">
-      <button id="moon-play" class="lesson-pill"><i class="ph-fill ph-play"></i> Play</button>
-      <button id="moon-today" class="lesson-pill"><i class="ph-fill ph-clock"></i> Today</button>
+      <button id="moon-play" class="lesson-pill"><i class="ic ic-play"></i> Play</button>
+      <button id="moon-today" class="lesson-pill"><i class="ic ic-clock"></i> Today</button>
     </div>
     <ol class="lesson-steps">
       <li><b>Full Moon:</b> the whole bright side faces us.</li>
@@ -106,7 +107,7 @@ function buildMoon(root) {
   const render = () => {
     const phase = (days / SYNODIC) * 360;
     drawMoonTop(top, phase);
-    drawMoonPhase(disc, phase, 0);
+    drawMoonPhase(disc, phase);
     const { name, lit } = describePhase(phase);
     $(root, '#moon-name').textContent = name;
     $(root, '#moon-lit').textContent = `We can see ${lit}% of its bright side`;
@@ -119,7 +120,7 @@ function buildMoon(root) {
   const play = $(root, '#moon-play');
   play.addEventListener('click', () => {
     playing = !playing;
-    play.innerHTML = playing ? '<i class="ph-fill ph-pause"></i> Pause' : '<i class="ph-fill ph-play"></i> Play';
+    play.innerHTML = playing ? '<i class="ic ic-pause"></i> Pause' : '<i class="ic ic-play"></i> Play';
   });
 
   const tick = (now) => {
@@ -159,7 +160,7 @@ function drawMoonTop(c, phase) {
   sg.addColorStop(1, 'rgba(255,160,80,0)');
   ctx.fillStyle = sg;
   ctx.fillRect(0, cy - 40, 60, 80);
-  ctx.font = '700 14px Inter, system-ui, sans-serif';
+  ctx.font = '700 14px ui-rounded, -apple-system, system-ui, sans-serif';
   ctx.textAlign = 'left';
   ctx.fillStyle = 'rgba(255,226,180,0.95)';
   ctx.fillText('Sun', 4, Math.max(12, cy - 46));
@@ -180,7 +181,7 @@ function drawMoonTop(c, phase) {
   ctx.fillStyle = '#5aa4e8';
   ctx.beginPath(); ctx.arc(cx, cy, 12, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = 'rgba(233,233,237,0.95)';
-  ctx.font = '700 14px Inter, system-ui, sans-serif';
+  ctx.font = '700 14px ui-rounded, -apple-system, system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.fillText('Earth (us)', cx, cy + 28);
 
@@ -229,8 +230,8 @@ function buildSeasons(root) {
     <label class="lesson-label"><span id="season-date"></span>
       <input id="season-day" type="range" min="0" max="365" step="1"></label>
     <div class="lesson-buttons">
-      <button id="season-play" class="lesson-pill"><i class="ph-fill ph-play"></i> Play the year</button>
-      <button id="season-today" class="lesson-pill"><i class="ph-fill ph-clock"></i> Today</button>
+      <button id="season-play" class="lesson-pill"><i class="ic ic-play"></i> Play the year</button>
+      <button id="season-today" class="lesson-pill"><i class="ic ic-clock"></i> Today</button>
     </div>
     <p class="lesson-note">Surprise: Earth is closest to the Sun in January, which is winter in the north. So it is the lean that makes the seasons, not the distance.</p>`;
 
@@ -283,7 +284,7 @@ function buildSeasons(root) {
       const ang = Math.atan2(ky - cy, kx - cx);
       ctx.fillStyle = k.col;
       ctx.beginPath(); ctx.arc(kx, ky, 4, 0, Math.PI * 2); ctx.fill();
-      ctx.font = '700 13px Inter, system-ui, sans-serif';
+      ctx.font = '700 13px ui-rounded, -apple-system, system-ui, sans-serif';
       const tw = ctx.measureText(k.text).width;
       // Top and bottom points: the name sits above or below, centred.
       // Side points: the name sits outward, clear of the Sun.
@@ -311,7 +312,7 @@ function buildSeasons(root) {
     sg.addColorStop(1, 'rgba(255,150,70,0)');
     ctx.fillStyle = sg;
     ctx.fillRect(cx - 26, cy - 26, 52, 52);
-    ctx.font = '700 13px Inter, system-ui, sans-serif';
+    ctx.font = '700 13px ui-rounded, -apple-system, system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillStyle = 'rgba(255,226,180,0.95)';
     ctx.fillText('Sun', cx, cy + 38);
@@ -332,7 +333,7 @@ function buildSeasons(root) {
       ctx.lineTo(hx - 10 * Math.cos(a - 0.4), hy - 10 * Math.sin(a - 0.4));
       ctx.lineTo(hx - 10 * Math.cos(a + 0.4), hy - 10 * Math.sin(a + 0.4));
       ctx.closePath(); ctx.fill();
-      ctx.font = '700 12px Inter, system-ui, sans-serif';
+      ctx.font = '700 12px ui-rounded, -apple-system, system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText('sunlight', (x1 + x2) / 2 + uy * 14, (y1 + y2) / 2 - ux * 14);
     }
@@ -358,7 +359,7 @@ function buildSeasons(root) {
     ctx.beginPath(); ctx.moveTo(ex - pv[0] * L, ey + pv[1] * L); ctx.lineTo(ex + pv[0] * L, ey - pv[1] * L); ctx.stroke();
     ctx.setLineDash([]);
     ctx.fillStyle = '#ffd7a0';
-    ctx.font = '700 13px Inter, system-ui, sans-serif';
+    ctx.font = '700 13px ui-rounded, -apple-system, system-ui, sans-serif';
     ctx.fillText('N', ex + pv[0] * L * 1.2, ey - pv[1] * L * 1.2 + 3);
   };
 
@@ -390,13 +391,13 @@ function buildSeasons(root) {
     ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(mx, y0); ctx.lineTo(mx, y1); ctx.stroke();
     ctx.beginPath(); ctx.arc(mx, yOf(hrs[day]), 4, 0, Math.PI * 2); ctx.fillStyle = '#e7e5fe'; ctx.fill();
-    ctx.font = '700 12px Inter, system-ui, sans-serif';
+    ctx.font = '700 12px ui-rounded, -apple-system, system-ui, sans-serif';
     ctx.textAlign = mx > w * 0.7 ? 'right' : 'left';
     ctx.fillStyle = '#e7e5fe';
     ctx.fillText(`today: ${fmtHM(hrs[day])}`, mx + (mx > w * 0.7 ? -8 : 8), yOf(hrs[day]) - 10);
     // axis labels
     ctx.fillStyle = 'rgba(210,215,240,0.7)';
-    ctx.font = '600 10px Inter, system-ui, sans-serif';
+    ctx.font = '600 10px ui-rounded, -apple-system, system-ui, sans-serif';
     ctx.textAlign = 'center';
     const months = 'JFMAMJJASOND';
     for (let m = 0; m < 12; m++) ctx.fillText(months[m], x0 + ((m * 30.4 + 15) / 365) * (x1 - x0), h - 5);
@@ -437,11 +438,11 @@ function buildSeasons(root) {
     ctx.setLineDash([3, 3]);
     ctx.beginPath(); ctx.moveTo(px, gy); ctx.lineTo(px + R * 0.6, gy); ctx.stroke();
     ctx.setLineDash([]);
-    ctx.font = '700 15px Inter, system-ui, sans-serif';
+    ctx.font = '700 15px ui-rounded, -apple-system, system-ui, sans-serif';
     ctx.textAlign = 'left';
     ctx.fillStyle = '#ffe9c8';
     ctx.fillText(`${Math.round(alt)}° up`, px + 16, gy - 10);
-    ctx.font = '600 13px Inter, system-ui, sans-serif';
+    ctx.font = '600 13px ui-rounded, -apple-system, system-ui, sans-serif';
     ctx.fillStyle = 'rgba(233,233,237,0.9)';
     const word = alt > 60 ? 'High: strong, hot sunshine' : alt > 35 ? 'Middle: sunshine spread out' : 'Low: sunshine slanted, so less warmth';
     ctx.fillText(word, w * 0.42, 22);
@@ -475,7 +476,7 @@ function buildSeasons(root) {
   let playing = false, raf = 0, last = 0, acc = 0;
   play.addEventListener('click', () => {
     playing = !playing;
-    play.innerHTML = playing ? '<i class="ph-fill ph-pause"></i> Pause' : '<i class="ph-fill ph-play"></i> Play the year';
+    play.innerHTML = playing ? '<i class="ic ic-pause"></i> Pause' : '<i class="ic ic-play"></i> Play the year';
   });
   const tick = (now) => {
     if (!isLessonOpen() || !root.isConnected) return;
@@ -531,19 +532,27 @@ function bracket(ctx, x0, x1, y, label) {
   ctx.beginPath();
   ctx.moveTo(x0, y - 7); ctx.lineTo(x0, y); ctx.lineTo(x1, y); ctx.lineTo(x1, y - 7);
   ctx.stroke();
-  ctx.font = '700 15px Inter, system-ui, sans-serif';
+  ctx.font = '700 15px ui-rounded, -apple-system, system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.fillStyle = 'rgba(233,233,237,0.95)';
   ctx.fillText(label, (x0 + x1) / 2, y + 18);
+}
+
+// The real rendered planet, or a shaded ball in its colour until it is ready.
+function planetBall(ctx, x, y, r, name, col) {
+  if (!drawBodyPicture(ctx, name.toLowerCase(), x, y, r)) {
+    drawBall(ctx, x, y, r, col);
+    setTimeout(() => window.dispatchEvent(new Event('resize')), 250);
+  }
 }
 
 function buildSizes(root) {
   root.innerHTML = `
     <p class="lesson-lead">Earth is drawn next to each thing, at the <b>same size scale</b>. Tap the arrows to go from small to big.</p>
     <div class="size-nav">
-      <button id="size-prev" class="size-arrow" aria-label="Smaller"><i class="ph-fill ph-caret-left"></i></button>
+      <button id="size-prev" class="size-arrow" aria-label="Smaller"><i class="ic ic-caret-left"></i></button>
       <div id="size-name" class="size-name"></div>
-      <button id="size-next" class="size-arrow" aria-label="Bigger"><i class="ph-fill ph-caret-right"></i></button>
+      <button id="size-next" class="size-arrow" aria-label="Bigger"><i class="ic ic-caret-right"></i></button>
     </div>
     <div id="size-dots" class="size-dots"></div>
     <canvas id="size-stage" class="lesson-canvas" style="height:250px"></canvas>
@@ -576,7 +585,7 @@ function buildSizes(root) {
     const base = h - 22; // where the brackets sit
     if (o.name === 'Earth') {
       const r = Math.min(w, h) * 0.26;
-      drawBall(ctx, w / 2, cy, r, '#5aa4e8');
+      planetBall(ctx, w / 2, cy, r, 'Earth', '#5aa4e8');
       bracket(ctx, w / 2 - r, w / 2 + r, base, 'Earth');
       return;
     }
@@ -586,11 +595,11 @@ function buildSizes(root) {
       // edges. The Sun and Earth are drawn as small dots beside it, bigger than
       // to scale, so the difference can still be seen.
       const bR = w * 0.55, bX = w * 0.8;
-      drawBall(ctx, bX, cy, bR, o.col);
+      planetBall(ctx, bX, cy, bR, o.name, o.col);
       const sunX = w * 0.22, earthX = w * 0.07;
-      drawBall(ctx, sunX, cy, 6, '#ffd27a');
-      drawBall(ctx, earthX, cy, 2.5, '#5aa4e8');
-      ctx.font = '700 13px Inter, system-ui, sans-serif';
+      planetBall(ctx, sunX, cy, 6, 'Sun', '#ffd27a');
+      planetBall(ctx, earthX, cy, 2.5, 'Earth', '#5aa4e8');
+      ctx.font = '700 13px ui-rounded, -apple-system, system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillStyle = 'rgba(233,233,237,0.95)';
       ctx.fillText('Earth', earthX, base);
@@ -602,28 +611,29 @@ function buildSizes(root) {
       // visible dot (bigger than to scale), with the big thing beside it.
       const rS = h * 0.36, rE = 6;
       const eX = w * 0.2, sX = w * 0.64;
-      drawBall(ctx, eX, cy, rE, '#5aa4e8');
-      drawBall(ctx, sX, cy, rS, o.col);
+      planetBall(ctx, eX, cy, rE, 'Earth', '#5aa4e8');
+      planetBall(ctx, sX, cy, rS, o.name, o.col);
       bracket(ctx, eX - rE, eX + rE, base, 'Earth');
       bracket(ctx, sX - rS, sX + rS, base, o.name);
       return;
     }
-    const byWidth = Math.min(140, (w - 40) / (1 + ratio)); // px per Earth width
+    const wide = o.name === 'Saturn' ? 2.27 : 1;           // leave room for the rings
+    const byWidth = Math.min(140, (w - 40) / (1 + ratio * wide)); // px per Earth width
     const byHeight = (h * 0.72) / Math.max(1, ratio);     // keeps the big one on the stage
     const k = Math.min(byWidth, byHeight);
-    const total = k * (1 + ratio);
+    const total = k * (1 + ratio * wide);
     const x0 = (w - total) / 2;
     const eX = x0 + k / 2, eR = k / 2;
-    const oX = x0 + k + (k * ratio) / 2, oR = (k * ratio) / 2;
-    drawBall(ctx, eX, cy, eR, '#5aa4e8');
-    drawBall(ctx, oX, cy, oR, o.col);
+    const oX = x0 + k + (k * ratio * wide) / 2, oR = (k * ratio) / 2;
+    planetBall(ctx, eX, cy, eR, 'Earth', '#5aa4e8');
+    planetBall(ctx, oX, cy, oR, o.name, o.col);
     bracket(ctx, eX - eR, eX + eR, base, 'Earth');
     bracket(ctx, oX - oR, oX + oR, base, o.name);
   }
 
   function render() {
     const o = SIZE_ORDER[index];
-    nameEl.textContent = `${o.emoji} ${o.name}`;
+    nameEl.innerHTML = `${bodyIcon(o.name.toLowerCase())}<span>${o.name}</span>`;
     sayEl.textContent = o.say;
     noteEl.textContent = o.star
       ? 'Betelgeuse is about 800 Suns across, so it runs off both sides of the screen. The Sun and Earth are drawn bigger than to scale here, so you can see them.'
@@ -687,10 +697,10 @@ function buildTides(root) {
     <label class="lesson-label">Time of day: <span id="tide-time"></span>
       <input id="tide-hour" type="range" min="0" max="24" step="0.05"></label>
     <div class="lesson-buttons">
-      <button id="tide-play" class="lesson-pill"><i class="ph-fill ph-play"></i> Play</button>
-      <button id="tide-full" class="lesson-pill"><i class="ph-fill ph-circle"></i> Full Moon</button>
-      <button id="tide-half" class="lesson-pill"><i class="ph-fill ph-circle-half"></i> Half Moon</button>
-      <button id="tide-today" class="lesson-pill"><i class="ph-fill ph-clock"></i> Now</button>
+      <button id="tide-play" class="lesson-pill"><i class="ic ic-play"></i> Play</button>
+      <button id="tide-full" class="lesson-pill"><i class="ic ic-circle"></i> Full Moon</button>
+      <button id="tide-half" class="lesson-pill"><i class="ic ic-circle-half"></i> Half Moon</button>
+      <button id="tide-today" class="lesson-pill"><i class="ic ic-clock"></i> Now</button>
     </div>
     <ol class="lesson-steps">
       <li><b>High tide:</b> your beach is in a bump. The sea comes up the sand.</li>
@@ -745,7 +755,7 @@ function buildTides(root) {
   $(root, '#tide-today').addEventListener('click', () => { fromNow(); render(last); });
   play.addEventListener('click', () => {
     playing = !playing;
-    play.innerHTML = playing ? '<i class="ph-fill ph-pause"></i> Pause' : '<i class="ph-fill ph-play"></i> Play';
+    play.innerHTML = playing ? '<i class="ic ic-pause"></i> Pause' : '<i class="ic ic-play"></i> Play';
   });
 
   const tick = (now) => {
@@ -774,7 +784,7 @@ function drawTideTop(c, hour, phase) {
   const cx = w * 0.56, cy = h / 2;
   const E = Math.min(w * 0.15, h * 0.17);   // Earth's radius
   const orbit = Math.min(w * 0.34, h * 0.43); // the Moon's orbit, clear of both edges
-  const font = (px) => `700 ${px}px Inter, system-ui, sans-serif`;
+  const font = (px) => `700 ${px}px ui-rounded, -apple-system, system-ui, sans-serif`;
 
   // Sunlight from the left.
   ctx.strokeStyle = 'rgba(255,205,120,0.18)';
@@ -934,7 +944,7 @@ function drawBeach(c, level, t) {
   ctx.lineWidth = 1;
   for (const y of [highY, lowY]) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w * 0.42, y); ctx.stroke(); }
   ctx.setLineDash([]);
-  ctx.font = '700 12px Inter, system-ui, sans-serif';
+  ctx.font = '700 12px ui-rounded, -apple-system, system-ui, sans-serif';
   ctx.textAlign = 'left';
   ctx.fillStyle = 'rgba(255,255,255,0.85)';
   ctx.fillText('high tide', 6, highY - 6);

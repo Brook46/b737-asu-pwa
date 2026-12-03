@@ -11,7 +11,7 @@
 // Used twice: full detail on the Sun's info card, and a lighter version (fewer
 // spicules and prominences, smaller eruptions) in the orrery.
 
-import { Globe, loadTexture, makeNoiseMap } from './globe.js?v=28';
+import { Globe, loadTexture, makeNoiseMap } from './globe.js?v=32';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const TAU = Math.PI * 2;
@@ -146,7 +146,7 @@ export class SunFX {
     const px = Math.min(this.full ? 420 : 200, Math.max(24, Math.round(2 * r * dpr)));
     this.globe.resize(px);
     this.globe.setOrientation([1, 0, 0], [0.12, 0.99, 0], [0, 0, 1]);
-    const drawn = this.globe.render({ tex: this.tex, spin: t / 90, light: null, limb: 0.62, boil: { map: boilMap, t: t * 0.012 } });
+    const drawn = this.globe.render({ tex: this.tex, smooth: this.full, spin: t / 90, light: null, limb: 0.62, boil: { map: boilMap, t: t * 0.012 } });
     if (drawn) ctx.drawImage(this.globe.canvas, cx - r, cy - r, 2 * r, 2 * r);
     else {
       const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);

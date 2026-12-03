@@ -4,7 +4,8 @@
 // informative everywhere but don't have a badge card; a 100+ star catalog
 // isn't a "collect them all" checklist the way ten solar-system bodies are.
 
-import { SUN, MOON, PLANETS } from './catalog.js?v=28';
+import { SUN, MOON, PLANETS } from './catalog.js?v=32';
+import { bodyIcon } from './bodyicon.js?v=32';
 
 const BADGE_BODIES = [SUN, ...PLANETS, MOON];
 const STORAGE_KEY = 'skyclub.spotted';
@@ -89,15 +90,11 @@ export function initBadges() {
 
       const dot = document.createElement('div');
       dot.className = 'badge-dot';
-      if (unlocked) {
-        dot.style.backgroundImage = `url(${b.texture})`;
-      } else {
-        dot.textContent = '?';
-      }
+      dot.innerHTML = bodyIcon(b.id) + (unlocked ? '' : '<span class="badge-q">?</span>');
 
       const name = document.createElement('span');
       name.className = 'badge-name';
-      name.textContent = unlocked ? b.name : '???';
+      name.textContent = b.name;
 
       card.appendChild(dot);
       card.appendChild(name);

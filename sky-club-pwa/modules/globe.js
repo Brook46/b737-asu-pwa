@@ -92,6 +92,7 @@ export class Globe {
     if (key === this.winKey) return;
     this.winKey = key;
     this.size = w; // kept for callers that read it
+    this.w = w; this.h = h; this.pxPerR = 1 / step;
     this.canvas.width = w; this.canvas.height = h;
     this.image = this.ctx.createImageData(w, h);
     const n = w * h, pr = 1 / step; // pr = pixels per unit radius
@@ -126,6 +127,7 @@ export class Globe {
    */
   setOrientation(ex, ey, ez) {
     const key = [...ex, ...ey, ...ez].map((v) => v.toFixed(4)).join(',');
+    this.pole = [ey[0], ey[1], ey[2]];
     if (key === this.orientKey) return;
     this.orientKey = key;
     const { nx, ny, nz, uTab, vTab, inside } = this;
@@ -155,6 +157,11 @@ export class Globe {
    *   boil         { map, t } Sun granulation shimmer
    */
   render(o) {
+    const relief = o.relief && o.relief.ready ? o.relief : null;
+    const rocky = o.rocky || !!relief;
+    const ringShadow = o.ringShadow;
+    const night = o.night; // [r,g,b] share of the daytime colour still seen at night
+    const pole = this.pole || [0, 1, 0];
     const tex = o.tex;
     if (!tex || !tex.ready) return false;
     const { nx, ny, nz, uTab, vTab, cover, inside } = this;
@@ -201,6 +208,7 @@ export class Globe {
       }
       const z = nz[k];
 
+      const td0r = r, td0g = g, td0b = b;
       if (wash) {
         r += (wash[0] - r) * wash[3]; g += (wash[1] - g) * wash[3]; b += (wash[2] - b) * wash[3];
       }
@@ -224,9 +232,65 @@ export class Globe {
       if (L) {
         const lam = nx[k] * L[0] + ny[k] * L[1] + z * L[2];
         // Soft terminator: the Sun is a disc, not a point, and air scatters.
-        let tt = (lam + 0.08) / 0.3;
+        let tt = (lam + (rocky ? 0.035 : 0.08)) / (rocky ? 0.09 : 0.3);
         tt = tt < 0 ? 0 : tt > 1 ? 1 : tt * tt * (3 - 2 * tt);
-        shade = amb + (1 - amb) * tt * (0.35 + 0.65 * (lam > 0 ? lam : 0));
+        if (rocky) {
+          // Bare rock and dust (Lommel–Seeliger, as on the Moon), with the ground
+          // leaning the way its mountains and craters do where we know their shape.
+          let mu0 = lam, seen = 1;
+          if (relief && tt > 0) {
+            const a = nx[k], b2 = ny[k];
+            const ex = pole[1] * z - pole[2] * b2, ey = pole[2] * a - pole[0] * z, ez = pole[0] * b2 - pole[1] * a;
+            const el = Math.hypot(ex, ey, ez) || 1;
+            const eL = (ex * L[0] + ey * L[1] + ez * L[2]) / el;
+            const nL = ((b2 * ez - z * ey) * L[0] + (z * ex - a * ez) * L[1] + (a * ey - b2 * ex) * L[2]) / el;
+            const rw = relief.w, rh = relief.h;
+            const ri = Math.min(rh - 1, (v * rh) | 0) * rw + Math.min(rw - 1, (u * rw) | 0);
+            let ease = (z - 0.06) / 0.34;
+            ease = ease < 0 ? 0 : ease > 1 ? 1 : ease;
+            const f = (relief.strength * ease) / relief.slopeK;
+            const se = (relief.se[ri] - 128) * f, sn = (relief.sn[ri] - 128) * f;
+            mu0 = (lam - se * eL - sn * nL) / Math.sqrt(1 + se * se + sn * sn);
+            const lh = Math.hypot(L[0], L[1]);
+            if (lam < 0.3 && lam > -0.03 && lh > 0.05) {
+              // Low Sun: look toward it for higher ground that would cast a shadow.
+              const W = this.w, H = this.h, col = k % W, row = (k - col) / W;
+              const stride = Math.max(1, Math.round(this.pxPerR / 240));
+              const dx = L[0] / lh, dy = -L[1] / lh, mPerPx = relief.radius / this.pxPerR;
+              const unit = relief.hSpan / 255, tanE = Math.max(0, lam) / Math.sqrt(1 - Math.min(0.9, lam * lam));
+              const h0 = relief.ht[ri] * unit;
+              for (let q2 = 1; q2 <= 12; q2++) {
+                const c2 = col + Math.round(dx * q2 * stride), r2 = row + Math.round(dy * q2 * stride);
+                if (c2 < 0 || r2 < 0 || c2 >= W || r2 >= H) break;
+                const k2 = r2 * W + c2;
+                if (cover[k2] <= 0) break;
+                let u2 = uTab[k2] + spin; u2 -= Math.floor(u2);
+                const h2 = relief.ht[Math.min(rh - 1, (vTab[k2] * rh) | 0) * rw + Math.min(rw - 1, (u2 * rw) | 0)] * unit;
+                const dist = (q2 * stride * mPerPx) / Math.max(0.3, z);
+                const over = h2 - (h0 + dist * tanE + (dist * dist) / (2 * relief.radius));
+                if (over > 250) { const vis = 1 - (over - 250) / 900; if (vis < seen) seen = vis < 0 ? 0 : vis; if (!seen) break; }
+              }
+              seen = 0.18 + 0.82 * seen;
+            }
+          }
+          const mu = z > 0.04 ? z : 0.04;
+          const l = mu0 > 0 ? 0.7 * Math.min(1.35, (2 * mu0) / (mu0 + mu)) + 0.34 * mu0 : 0;
+          shade = amb + (o.gain || 1.12) * l * tt * seen;
+        } else {
+          shade = amb + (1 - amb) * tt * (0.35 + 0.65 * (lam > 0 ? lam : 0));
+        }
+        if (ringShadow && lam > 0) {
+          // Does the ray from this point to the Sun pass through the rings?
+          const P = ringShadow.pole, lp = L[0] * P[0] + L[1] * P[1] + L[2] * P[2];
+          if (Math.abs(lp) > 1e-4) {
+            const s2 = -(nx[k] * P[0] + ny[k] * P[1] + z * P[2]) / lp;
+            if (s2 > 0) {
+              const r = Math.hypot(nx[k] + s2 * L[0], ny[k] + s2 * L[1], z + s2 * L[2]);
+              const q3 = ((r - ringShadow.inner) / (ringShadow.outer - ringShadow.inner)) * (ringShadow.alpha.length - 1);
+              if (q3 >= 0 && q3 < ringShadow.alpha.length) shade *= 1 - 0.78 * (ringShadow.alpha[q3 | 0] / 255);
+            }
+          }
+        }
         if (water && lam > 0) {
           const sp = nx[k] * hx + ny[k] * hy + z * hz;
           if (sp > 0.9) {
@@ -262,6 +326,16 @@ export class Globe {
         // The Sun's limb is not just darker but redder.
         g *= 0.82 + 0.18 * z; b *= 0.6 + 0.4 * z;
       }
+      if (night && L) {
+        // Moonlight on the night side, so land and sea can still be made out.
+        const d0 = nx[k] * L[0] + ny[k] * L[1] + z * L[2];
+        let n = (0.1 - d0) / 0.3;
+        if (n > 0) {
+          if (n > 1) n = 1;
+          const q = (water ? 0.8 : 1) * n / (shade || 1);
+          r += td0r * night[0] * q; g += td0g * night[1] * q; b += td0b * night[2] * q + 7 * n / (shade || 1);
+        }
+      }
       const o4 = k * 4;
       px[o4] = r * shade; px[o4 + 1] = g * shade; px[o4 + 2] = b * shade;
       px[o4 + 3] = 255 * cover[k];
@@ -291,38 +365,41 @@ export function frameFromPole(pole) {
 }
 
 // ---- Saturn's rings ----
-// A square texture of the ring's real radial profile, sampled from the
-// generated saturn-ring.png along its major axis, so it can be drawn through
-// any affine transform as a correctly projected ellipse in 3-D.
+// A square texture of Saturn's ring, built from the real radial profile (Solar
+// System Scope's strip, inner C ring to outer A ring), so it can be drawn through
+// any affine transform as a correctly projected ellipse in 3-D. `alpha` is the
+// same profile on its own, for the shadow the rings throw on the planet.
 let ringTex = null;
 export const RING_INNER = 1.24, RING_OUTER = 2.27; // in planet radii (C ring to A ring)
 export function saturnRingTexture() {
   if (ringTex) return ringTex;
   const img = new Image();
-  ringTex = { ready: false, canvas: null };
+  ringTex = { ready: false, canvas: null, alpha: null };
   img.onload = () => {
     const c = document.createElement('canvas');
     c.width = img.width; c.height = img.height;
     const x = c.getContext('2d', { willReadFrequently: true });
     x.drawImage(img, 0, 0);
     const row = x.getImageData(0, Math.floor(img.height / 2), img.width, 1).data;
-    const half = img.width / 2;
-    const S = 256, out = document.createElement('canvas');
+    const S = 1024, out = document.createElement('canvas');
     out.width = out.height = S;
     const ox = out.getContext('2d');
     const im = ox.createImageData(S, S);
     for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
-      const rho = Math.hypot(i + 0.5 - S / 2, j + 0.5 - S / 2) / (S / 2); // 0..1 = outer edge
-      if (rho > 1) continue;
-      const sx = Math.min(img.width - 1, Math.round(half + rho * (half - 1)));
-      const p = sx * 4, q = (j * S + i) * 4;
-      im.data[q] = row[p]; im.data[q + 1] = row[p + 1]; im.data[q + 2] = row[p + 2]; im.data[q + 3] = row[p + 3];
+      const r = (Math.hypot(i + 0.5 - S / 2, j + 0.5 - S / 2) / (S / 2)) * RING_OUTER; // planet radii
+      if (r < RING_INNER || r > RING_OUTER) continue;
+      const f = ((r - RING_INNER) / (RING_OUTER - RING_INNER)) * (img.width - 1);
+      const i0 = f | 0, i1 = Math.min(img.width - 1, i0 + 1), t = f - i0;
+      const q = (j * S + i) * 4;
+      for (let ch = 0; ch < 4; ch++) im.data[q + ch] = row[i0 * 4 + ch] * (1 - t) + row[i1 * 4 + ch] * t;
     }
     ox.putImageData(im, 0, 0);
     ringTex.canvas = out;
+    ringTex.alpha = new Uint8Array(img.width);
+    for (let i = 0; i < img.width; i++) ringTex.alpha[i] = row[i * 4 + 3];
     ringTex.ready = true;
   };
-  img.src = 'icons/textures/saturn-ring.png';
+  img.src = 'icons/textures/hd/saturn-ring-strip.png';
   return ringTex;
 }
 

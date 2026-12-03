@@ -5,8 +5,8 @@
 import {
   Body, Observer, Equator, Horizon, EclipticLongitude, MoonPhase, Libration,
   SearchMoonQuarter, NextMoonQuarter, SearchLunarEclipse, SearchLocalSolarEclipse,
-  Rotation_EQJ_HOR, Illumination, HelioVector, GeoMoon, SiderealTime,
-} from '../vendor/astronomy-engine.js?v=28';
+  Rotation_EQJ_HOR, Illumination, HelioVector, GeoMoon, SiderealTime, DefineStar, SearchRiseSet, SearchMoonPhase, GeoVector,
+} from '../vendor/astronomy-engine.js?v=32';
 
 const PLANET_BODIES = ['Sun', 'Moon', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune'];
 const ORBIT_BODIES = ['Mercury', 'Venus', 'Earth', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune'];
@@ -51,6 +51,111 @@ export function moonDistanceKm(date) {
 // in an entirely different part of the sky from the real one.
 
 const DEG = Math.PI / 180;
+
+/**
+ * When a body or star rises and sets, for this observer, during the local calendar
+ * day that contains `date`. `target` is { body: 'Moon' } (or Sun, Venus…) or a star's
+ * J2000 position { ra: hours, dec: degrees }. The engine allows for refraction and
+ * for the Sun's and Moon's size (it is the top edge that counts).
+ * Returns { rise, set } as Dates, each with a `next` flag when that event falls
+ * on the next day instead (the Moon often has no rise or no set on a given day),
+ * or { state: 'always' | 'never' } when it neither rises nor sets that day.
+ */
+export function riseSetToday(target, date, lat, lon) {
+  const observer = new Observer(lat, lon, 0);
+  let body;
+  if (target.body) body = Body[target.body];
+  else { DefineStar(Body.Star1, target.ra, target.dec, 1000); body = Body.Star1; }
+  const dayStart = new Date(date); dayStart.setHours(0, 0, 0, 0);
+  const dayEnd = dayStart.getTime() + 86400000;
+  const find = (dir) => {
+    const a = SearchRiseSet(body, observer, dir, dayStart, 1);
+    if (a && a.date.getTime() < dayEnd) return { date: a.date, next: false };
+    const b = SearchRiseSet(body, observer, dir, new Date(dayEnd), 1);
+    return b ? { date: b.date, next: true } : null;
+  };
+  const rise = find(1), set = find(-1);
+  if (!rise && !set) {
+    const eq = Equator(body, date, observer, true, true);
+    const alt = Horizon(date, observer, eq.ra, eq.dec, 'normal').altitude;
+    return { state: alt > 0 ? 'always' : 'never' };
+  }
+  return { rise, set };
+}
+
+/** The Moon's libration (the nod and wobble of the face we see) and distance. */
+export function moonLibration(date) {
+  const l = Libration(date);
+  return { elat: l.elat, elon: l.elon, distanceKm: l.dist_km };
+}
+
+/** The next moment after `from` when the Moon reaches a phase angle (0 new, 180 full). */
+export function nextMoonPhaseTime(angle, from) {
+  const t = SearchMoonPhase(angle, from, 40);
+  return t ? t.date : null;
+}
+
+// Where each planet's north pole points (RA/Dec, J2000) and where its prime
+// meridian is: W = w0 + rate × days since J2000 (IAU rotation models, main terms).
+const SPIN = {
+  Mercury: { ra: 281.01, dec: 61.41, w0: 329.5988, rate: 6.1385108 },
+  Venus: { ra: 272.76, dec: 67.16, w0: 160.20, rate: -1.4813688 },
+  Mars: { ra: 317.681, dec: 52.887, w0: 176.630, rate: 350.89198226 },
+  Jupiter: { ra: 268.057, dec: 64.495, w0: 284.95, rate: 870.536 },
+  Saturn: { ra: 40.589, dec: 83.537, w0: 38.90, rate: 810.7939024 },
+  Uranus: { ra: 257.311, dec: -15.175, w0: 203.81, rate: -501.1600928 },
+  Neptune: { ra: 299.36, dec: 43.46, w0: 249.978, rate: 541.1397757 },
+};
+const unit = (v) => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+
+/** A planet as seen from Earth: directions (EQJ unit vectors), distances, brightness. */
+export function planetFromEarth(name, date) {
+  const p = GeoVector(Body[name], date, true), s = GeoVector(Body.Sun, date, true);
+  const toSun = [s.x - p.x, s.y - p.y, s.z - p.z];
+  const light = Illumination(Body[name], date);
+  return {
+    toViewer: unit([-p.x, -p.y, -p.z]), toSun: unit(toSun),
+    au: Math.hypot(p.x, p.y, p.z), sunAu: Math.hypot(...toSun),
+    lit: light.phase_fraction, mag: light.mag,
+  };
+}
+
+/** A planet's pole and the direction of its prime meridian on this date (EQJ). */
+export function planetAxes(name, date) {
+  const m = SPIN[name];
+  const pole = raDecToVec(m.ra, m.dec);
+  const node = raDecToVec(m.ra + 90, 0);
+  const W = (m.w0 + m.rate * ((date.getTime() - Date.UTC(2000, 0, 1, 12)) / 86400000)) * DEG;
+  const east = [pole[1] * node[2] - pole[2] * node[1], pole[2] * node[0] - pole[0] * node[2], pole[0] * node[1] - pole[1] * node[0]];
+  return { pole, prime: unit([0, 1, 2].map((i) => Math.cos(W) * node[i] + Math.sin(W) * east[i])) };
+}
+
+/** Earth seen from straight above a place: which way is you, the Sun and Greenwich (EQJ). */
+export function earthFromAbove(date, lat, lon) {
+  const theta = SiderealTime(date) * 15;
+  const s = GeoVector(Body.Sun, date, true);
+  return {
+    toViewer: raDecToVec(theta + lon, lat), toSun: unit([s.x, s.y, s.z]),
+    pole: [0, 0, 1], prime: raDecToVec(theta, 0), sunAu: Math.hypot(s.x, s.y, s.z),
+  };
+}
+
+/** The next day (within ~2.3 years) on which a planet is closest to Earth. */
+export function nextClosestApproach(name, from) {
+  const dist = (t) => { const v = GeoVector(Body[name], new Date(t), true); return Math.hypot(v.x, v.y, v.z); };
+  const step = 4 * 86400000;
+  let a = dist(from.getTime()), b = dist(from.getTime() + step);
+  for (let t = from.getTime() + step; t < from.getTime() + 850 * 86400000; t += step) {
+    const c = dist(t + step);
+    if (b < a && b <= c) {
+      let best = t, bd = b;
+      for (let u = t - step; u <= t + step; u += 86400000) { const d = dist(u); if (d < bd) { bd = d; best = u; } }
+      return { date: new Date(best), au: bd };
+    }
+    a = b; b = c;
+  }
+  return null;
+}
 
 /** Unit vector in EQJ for an RA/Dec in degrees. */
 export function raDecToVec(raDeg, decDeg) {
