@@ -5444,3 +5444,10 @@ body.tb-editing .tab.is-lift { color: #ff3b30; opacity: .85; }
 #landing-overlay { align-items: center; }
 .overlay > .route-sheet.is-full { border-radius: 0; max-height: none; box-shadow: none; }
 #route-overlay.is-docked > .route-sheet { border-radius: 0; max-height: none; box-shadow: none; padding-bottom: 12px; animation: none; }
+/* Floating windows sit in the middle of the screen (a tall one fills the
+   height between the status bar and the bottom gap, so it looks the same). */
+.overlay,
+#pa-overlay, #mynotes-overlay, #settings-overlay, #pay-overlay,
+#logbook-overlay, #analytics-overlay, #crewnotes-overlay, #export-overlay, #wx-overlay { align-items: center; }
+#airport-overlay.notes-full, .embed-overlay { align-items: stretch; }
+@keyframes fc-float-in { from { transform: scale(.96); opacity: 0; } to { transform: none; opacity: 1; } }
