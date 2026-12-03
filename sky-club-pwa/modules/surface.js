@@ -14,12 +14,12 @@
 //     scatters red light away from the Sun's direction). A Mars day is 24 h 40 min.
 //   • The landscape (rocks, craters, hills) is invented scenery, not a real place.
 
-import { Globe, loadTexture, frameFromPole } from './globe.js?v=32';
-import { moonPhase } from './astro.js?v=32';
-import { earthClouds } from './orrery3d.js?v=32';
-import { SKY_BODIES } from './catalog.js?v=32';
-import { robotSVG } from './robot.js?v=32';
-import { liftPlay } from './lessonui.js?v=32';
+import { Globe, loadTexture, frameFromPole } from './globe.js?v=33';
+import { moonPhase } from './astro.js?v=33';
+import { earthClouds } from './orrery3d.js?v=33';
+import { SKY_BODIES } from './catalog.js?v=33';
+import { robotSVG } from './robot.js?v=33';
+import { liftPlay } from './lessonui.js?v=33';
 
 const DEG = Math.PI / 180;
 const SYNODIC = 29.530588;

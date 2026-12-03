@@ -4,12 +4,12 @@
 // planets are in the sky right now, how long until the next Full Moon.
 // Everything is computed from the same ephemeris as the rest of the app.
 
-import { skyBodies, moonPhase, moonLibration, nextMoonPhaseTime, riseSetToday } from './astro.js?v=32';
-import { drawMoonPhase, describePhase } from './moonphase.js?v=32';
-import { sensorState, primeLocation } from './sensors.js?v=32';
-import { openPlanetView } from './planetview.js?v=32';
-import { openMoonView } from './moonview.js?v=32';
-import { bodyIcon } from './bodyicon.js?v=32';
+import { skyBodies, moonPhase, moonLibration, nextMoonPhaseTime, riseSetToday } from './astro.js?v=33';
+import { drawMoonPhase, describePhase } from './moonphase.js?v=33';
+import { sensorState, primeLocation } from './sensors.js?v=33';
+import { openPlanetView } from './planetview.js?v=33';
+import { openMoonView } from './moonview.js?v=33';
+import { bodyIcon } from './bodyicon.js?v=33';
 
 const $ = (id) => document.getElementById(id);
 const SEEN_BY_EYE = ['mercury', 'venus', 'mars', 'jupiter', 'saturn'];

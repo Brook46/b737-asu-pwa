@@ -4,12 +4,13 @@
 // rises and sets, the next Full and New Moon, and how far away it is today.
 // Every value comes from the same ephemeris as the rest of the app.
 
-import { renderMoon, whenMoonReady, moonMapsReady } from './moonrender.js?v=32';
-import { describePhase } from './moonphase.js?v=32';
-import { moonPhase, moonLibration, nextMoonPhaseTime, riseSetToday } from './astro.js?v=32';
-import { sensorState, primeLocation } from './sensors.js?v=32';
-import { say, stop as stopSpeech } from './speech.js?v=32';
-import { robotSVG } from './robot.js?v=32';
+import { renderMoon, whenMoonReady, moonMapsReady } from './moonrender.js?v=33';
+import { describePhase } from './moonphase.js?v=33';
+import { moonPhase, moonLibration, nextMoonPhaseTime, riseSetToday } from './astro.js?v=33';
+import { sensorState, primeLocation } from './sensors.js?v=33';
+import { say, stop as stopSpeech } from './speech.js?v=33';
+import { robotSVG } from './robot.js?v=33';
+import { pairWithSide } from './lessonui.js?v=33';
 
 const DAY = 86400000;
 const PX_PER_DAY = 30;            // the ruler's scale
@@ -68,6 +69,7 @@ function build() {
       <p id="mv-note" class="mv-note"></p>
     </div>`;
   document.body.appendChild(el);
+  pairWithSide(el);
   moonCv = $('#mv-moon');
   rulerCv = $('#mv-ruler');
 

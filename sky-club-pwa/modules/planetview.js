@@ -10,16 +10,17 @@
 // What is a picture: the clouds on Earth, the size on screen (bigger when closer,
 // but not to scale), and Mars's mountains drawn a little steeper so they show.
 
-import { Globe, loadTexture, saturnRingTexture, drawRingHalf, RING_OUTER, RING_INNER, v3 } from './globe.js?v=32';
-import { hdTexture, marsRelief } from './hdmaps.js?v=32';
-import { LOOKS, WORLDS, earthClouds } from './orrery3d.js?v=32';
-import { SKY_BODIES } from './catalog.js?v=32';
-import { planetFromEarth, planetAxes, earthFromAbove, nextClosestApproach, riseSetToday, moonLibration } from './astro.js?v=32';
-import { sensorState, primeLocation } from './sensors.js?v=32';
-import { say, stop as stopSpeech } from './speech.js?v=32';
-import { robotSVG } from './robot.js?v=32';
-import { openMoonView } from './moonview.js?v=32';
-import { bodyIcon } from './bodyicon.js?v=32';
+import { Globe, loadTexture, saturnRingTexture, drawRingHalf, RING_OUTER, RING_INNER, v3 } from './globe.js?v=33';
+import { hdTexture, marsRelief } from './hdmaps.js?v=33';
+import { LOOKS, WORLDS, earthClouds } from './orrery3d.js?v=33';
+import { SKY_BODIES } from './catalog.js?v=33';
+import { planetFromEarth, planetAxes, earthFromAbove, nextClosestApproach, riseSetToday, moonLibration } from './astro.js?v=33';
+import { sensorState, primeLocation } from './sensors.js?v=33';
+import { say, stop as stopSpeech } from './speech.js?v=33';
+import { robotSVG } from './robot.js?v=33';
+import { pairWithSide } from './lessonui.js?v=33';
+import { openMoonView } from './moonview.js?v=33';
+import { bodyIcon } from './bodyicon.js?v=33';
 
 const DAY = 86400000, HOUR = 3600000, AU_KM = 149597871;
 const ORDER = ['mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune'];
@@ -69,6 +70,7 @@ function build() {
       <p id="pv-note" class="mv-note"></p>
     </div>`;
   document.body.appendChild(el);
+  pairWithSide(el);
   cv = $('#pv-canvas');
   rulerCv = $('#pv-ruler');
   globe = new Globe(64);

@@ -57,6 +57,30 @@ keeps one face to us). Older notes about the lune mask, limb darkening and
 - The card's Rises/Sets note now names the day when it is not today (the Explore orrery
   travels through time).
 
+## Landscape, and looking around the sky by hand
+
+- **There was no landscape layout** (and the manifest said `portrait`; now `any`).
+  The landscape rules sit at the END of `app.css` under
+  `@media (orientation: landscape) and (min-width: 560px)`, plus a short-phone block
+  (`max-height: 500px`): the tab bar becomes a left rail; Today and the Moon/planet
+  screens are two columns (`lessonui.js::pairWithSide`); cards sit beside the picture;
+  Explore's dock becomes one strip; the zoom's controls move right.
+- **Lessons split in JS** (`arrangeLesson`): pictures and controls (`PICTURES` selector)
+  go left, words right; upright restores the original order by `data-order`. The same
+  elements move, so handlers survive. Give a new picture caption the class `lesson-cap`.
+- **Rotation artifacts:** the Moon and Seasons lessons never redrew on resize (stretched
+  pictures); they do now, and an open planet card refits. `app.js::watchRotation` sends
+  extra resize events after a turn, because iOS reports it before layout settles. Test a
+  rotation mid-screen, not only a fresh load in each shape.
+- **No backdrop blur on scrolling cards, no CSS mask on scrolling pages**: Safari smears
+  both over the moving stars.
+- **Sky: Point or Drag** (`sensors.js::setManualLook/isManualLook/lookAt`). Drag holds the
+  view while the device moves; a clear swipe while pointing switches to Drag by itself;
+  N/E/S/W/Up and a button per world above the horizon swing there (eased, short way
+  round); edge arrows are tappable. With no sensor reading it is always Drag. In Drag the
+  reticle's auto-catch waits 60 s before repeating. Checked with synthetic orientation
+  events through `_feedOrientation`.
+
 ## Apple-style redesign, "Today", and the night-side fixes
 
 - **Look:** rounded system lettering (`ui-rounded` / SF Pro Rounded; no Google Fonts),

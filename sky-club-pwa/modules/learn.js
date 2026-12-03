@@ -7,17 +7,17 @@
 //   • Why the sea goes in and out — the Moon and the Sun pull the oceans into bumps.
 // Every number on these screens is computed, never typed in.
 
-import { moonPhase, sunDeclinationDeg, helioEcliptic } from './astro.js?v=32';
-import { drawMoonPhase, describePhase } from './moonphase.js?v=32';
-import { Globe, loadTexture, frameFromPole } from './globe.js?v=32';
-import { poleOf, LOOKS, earthClouds } from './orrery3d.js?v=32';
-import { SKY_BODIES } from './catalog.js?v=32';
-import { sensorState, primeLocation } from './sensors.js?v=32';
-import { mountZoom, unmountZoom } from './zoom.js?v=32';
-import { mountSurface } from './surface.js?v=32';
-import { liftPlay } from './lessonui.js?v=32';
-import { bodyIcon, drawBodyPicture } from './bodyicon.js?v=32';
-import { say } from './speech.js?v=32';
+import { moonPhase, sunDeclinationDeg, helioEcliptic } from './astro.js?v=33';
+import { drawMoonPhase, describePhase } from './moonphase.js?v=33';
+import { Globe, loadTexture, frameFromPole } from './globe.js?v=33';
+import { poleOf, LOOKS, earthClouds } from './orrery3d.js?v=33';
+import { SKY_BODIES } from './catalog.js?v=33';
+import { sensorState, primeLocation } from './sensors.js?v=33';
+import { mountZoom, unmountZoom } from './zoom.js?v=33';
+import { mountSurface } from './surface.js?v=33';
+import { liftPlay, arrangeLesson } from './lessonui.js?v=33';
+import { bodyIcon, drawBodyPicture } from './bodyicon.js?v=33';
+import { say } from './speech.js?v=33';
 
 const DEG = Math.PI / 180;
 const SYNODIC = 29.530588; // days from one New Moon to the next
@@ -136,7 +136,8 @@ function buildMoon(root) {
   };
   render();
   raf = requestAnimationFrame(tick);
-  return () => cancelAnimationFrame(raf);
+  window.addEventListener('resize', render);
+  return () => { cancelAnimationFrame(raf); window.removeEventListener('resize', render); };
 }
 
 // Top-down view: the Sun far to the left, Earth in the middle, the Moon on its
@@ -223,7 +224,7 @@ function buildSeasons(root) {
       <div><div class="lesson-small">Daylight where you are (${latTxt})</div><div id="season-hours" class="lesson-big"></div></div>
       <div><div class="lesson-small">Sun at midday</div><div id="season-noon" class="lesson-big"></div></div>
     </div>
-    <p class="lesson-small">Side view: how high the Sun is at midday, where you are</p>
+    <p class="lesson-small lesson-cap">Side view: how high the Sun is at midday, where you are</p>
     <canvas id="season-sun" class="lesson-canvas" style="height:130px"></canvas>
     <p id="season-now" class="lesson-sub"></p>
     <canvas id="season-chart" class="lesson-canvas" style="height:120px"></canvas>
@@ -490,7 +491,8 @@ function buildSeasons(root) {
   };
   render();
   raf = requestAnimationFrame(tick);
-  return () => cancelAnimationFrame(raf);
+  window.addEventListener('resize', render);
+  return () => { cancelAnimationFrame(raf); window.removeEventListener('resize', render); };
 }
 
 // ---------------------------------------------------------------------------
@@ -783,7 +785,7 @@ function drawTideTop(c, hour, phase) {
   const { ctx, w, h } = sizeCanvas(c);
   const cx = w * 0.56, cy = h / 2;
   const E = Math.min(w * 0.15, h * 0.17);   // Earth's radius
-  const orbit = Math.min(w * 0.34, h * 0.43); // the Moon's orbit, clear of both edges
+  const orbit = Math.min(w * 0.34, h * 0.43, h / 2 - 32); // the Moon's orbit, with room for its name
   const font = (px) => `700 ${px}px ui-rounded, -apple-system, system-ui, sans-serif`;
 
   // Sunlight from the left.
@@ -1005,6 +1007,9 @@ export function initLearn({ go }) {
   });
   document.getElementById('lesson-back').addEventListener('click', () => { stop(); go('discover'); });
 
+  // Registered first, so the columns are in place before each lesson redraws.
+  window.addEventListener('resize', () => { if (isLessonOpen()) arrangeLesson(document.getElementById('lesson-body')); });
+
   function openLesson(id) {
     stop();
     const root = document.getElementById('lesson-body');
@@ -1014,6 +1019,10 @@ export function initLearn({ go }) {
     const listen = document.getElementById('lesson-listen');
     listen.onclick = () => say(LESSONS[id].title, LESSONS[id].speak);
     go('lesson');
+    root.classList.remove('split');
     stopLesson = LESSONS[id].build(root) || null;
+    arrangeLesson(root);
+    // The pictures were drawn at the old width: draw them again.
+    if (root.classList.contains('split')) window.dispatchEvent(new Event('resize'));
   }
 }

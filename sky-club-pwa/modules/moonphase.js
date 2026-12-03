@@ -8,7 +8,7 @@
 // The real Moon always shows us the same face, so it no longer slowly spins: only
 // the light moves (and, if a libration is given, the face nods very slightly).
 
-import { renderMoon, whenMoonReady, moonMapsReady } from './moonrender.js?v=32';
+import { renderMoon, whenMoonReady, moonMapsReady } from './moonrender.js?v=33';
 
 // The latest request for each canvas, so a late-loading map paints only that one.
 const pending = new WeakMap();

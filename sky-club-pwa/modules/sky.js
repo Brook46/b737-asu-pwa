@@ -23,15 +23,16 @@
 // reticle on something to have it named and caught, edge arrows point the way
 // to Sun/Moon/planets that are up but off screen.
 
-import { skyBodies, eqjToEnu, raDecToVec, EQJ_TO_GAL, moonPhase } from './astro.js?v=32';
-import { SKY_BODIES } from './catalog.js?v=32';
-import { sensorState, geolocate, primeLocation, requestOrientationPermission, nudge, readView } from './sensors.js?v=32';
-import { say } from './speech.js?v=32';
-import { spot, isSpotted, isBadgeBody, showToast } from './badges.js?v=32';
-import { openCard, openStarCard } from './orbits.js?v=32';
-import { nextEventHeadline } from './events.js?v=32';
-import { drawMoonPhase, moonTextureReady } from './moonphase.js?v=32';
-import { playChime } from './sound.js?v=32';
+import { skyBodies, eqjToEnu, raDecToVec, EQJ_TO_GAL, moonPhase } from './astro.js?v=33';
+import { SKY_BODIES } from './catalog.js?v=33';
+import { sensorState, geolocate, primeLocation, requestOrientationPermission, nudge, readView, setManualLook, isManualLook, lookAt } from './sensors.js?v=33';
+import { say } from './speech.js?v=33';
+import { spot, isSpotted, isBadgeBody, showToast } from './badges.js?v=33';
+import { openCard, openStarCard } from './orbits.js?v=33';
+import { nextEventHeadline } from './events.js?v=33';
+import { drawMoonPhase, moonTextureReady } from './moonphase.js?v=33';
+import { playChime } from './sound.js?v=33';
+import { bodyIcon } from './bodyicon.js?v=33';
 
 const DEG = Math.PI / 180;
 
@@ -120,6 +121,7 @@ export async function initSky() {
   bgCtx = bgCanvas.getContext('2d');
   fgCtx = fgCanvas.getContext('2d');
   wirePointer();
+  wireLookControls();
   buildHills();
   buildSprites();
   try {
@@ -542,6 +544,8 @@ function loop() {
     recompute(skyNow());
     lastCalc = Date.now();
   }
+  stepTurn(t);
+  syncLookUi();
   render(readView(t), t);
 }
 
@@ -1171,9 +1175,93 @@ function buildArrows() {
     chevron.className = 'ic ic-caret-right arrow-chevron';
     div.appendChild(dot);
     div.appendChild(chevron);
+    // Tap an edge arrow and the sky turns to that world.
+    div.setAttribute('role', 'button');
+    div.setAttribute('aria-label', 'Turn to ' + body.name);
+    div.addEventListener('pointerdown', (e) => e.stopPropagation());
+    div.addEventListener('click', () => turnToBody(id));
     container.appendChild(div);
     arrowEls.set(id, div);
   }
+}
+
+// --------------------------------------------------------------------------
+// Looking around by hand
+// --------------------------------------------------------------------------
+
+let turn = null;            // an eased swing toward a bearing and height
+let lookUi = '';            // what the controls currently show
+let jumpsKey = '';
+
+function showLookToast(text) {
+  showToast(document.getElementById('sky-toast'), text);
+}
+
+function turnTo(heading, pitch) {
+  if (!isManualLook()) setManualLook(true);
+  const dh = ((heading - sensorState.heading + 540) % 360) - 180; // the short way round
+  turn = { h: sensorState.heading, p: sensorState.pitch, dh, dp: pitch - sensorState.pitch, start: performance.now() };
+}
+
+function turnToBody(id) {
+  const b = bodies.find((x) => x.id === id);
+  if (b) turnTo(b.az, b.alt);
+}
+
+function stepTurn(now) {
+  if (!turn) return;
+  const k = Math.min(1, Math.max(0, (now - turn.start) / 800));
+  const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+  lookAt(turn.h + turn.dh * e, turn.p + turn.dp * e);
+  if (k >= 1) turn = null;
+}
+
+// The worlds that are up right now, as buttons that swing the view to them.
+function buildJumps() {
+  const box = document.getElementById('sky-jump-worlds');
+  const up = bodies.filter((b) => b.alt > 0 && b.id !== 'uranus' && b.id !== 'neptune');
+  const key = up.map((b) => b.id).join();
+  if (key === jumpsKey) return;
+  jumpsKey = key;
+  box.innerHTML = up.map((b) => `<button class="sky-jump" data-body-jump="${b.id}">${bodyIcon(b.id)}${b.name}</button>`).join('');
+}
+
+function syncLookUi() {
+  const manual = isManualLook();
+  buildJumps();
+  const compass = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
+  const p = Math.round(sensorState.pitch / 5) * 5;
+  const where = `Looking ${compass[Math.round(sensorState.heading / 45) % 8]}, ${p > 75 ? 'straight up' : p >= 0 ? p + '° up' : -p + '° down'}.`;
+  const key = manual + '|' + (manual ? where : '');
+  if (key === lookUi) return;
+  lookUi = key;
+  document.getElementById('sky-mode-point').classList.toggle('is-on', !manual);
+  document.getElementById('sky-mode-drag').classList.toggle('is-on', manual);
+  document.getElementById('sky-jumps').classList.toggle('hidden', !manual);
+  document.querySelector('.sky-header .screen-title').textContent = manual ? 'Look around' : 'Point up';
+  document.querySelector('.sky-header .screen-subtitle').textContent = manual ? where + ' Drag the sky.' : "Move your phone to find what's glowing.";
+}
+
+function wireLookControls() {
+  const box = document.getElementById('sky-look');
+  // Presses on the controls are not drags or taps on the sky behind them.
+  box.addEventListener('pointerdown', (e) => e.stopPropagation());
+  box.addEventListener('pointerup', (e) => e.stopPropagation());
+  box.addEventListener('wheel', (e) => e.stopPropagation(), { passive: true });
+  document.getElementById('sky-mode-drag').addEventListener('click', () => setManualLook(true));
+  document.getElementById('sky-mode-point').addEventListener('click', () => {
+    turn = null;
+    const asked = requestOrientationPermission(); // must run inside the tap
+    setManualLook(false);
+    asked.catch(() => {});
+    setTimeout(() => { if (!sensorState.usingDevice) showLookToast('No motion sensor reading here, so drag the sky with your finger.'); }, 900);
+  });
+  box.addEventListener('click', (e) => {
+    const dir = e.target.closest('[data-look]');
+    if (dir) turnTo(dir.dataset.look === 'up' ? sensorState.heading : Number(dir.dataset.look), dir.dataset.look === 'up' ? 88 : 22);
+    const world = e.target.closest('[data-body-jump]');
+    if (world) turnToBody(world.dataset.bodyJump);
+  });
 }
 
 // Dwell targets: bodies and named stars (constellation labels are tap-only).
@@ -1200,7 +1288,8 @@ function updateLock(cam) {
   if (ret) ret.classList.add('locking');
   if (progress >= 1) {
     const last = lastAutoCatch.get(best.key) || 0;
-    if (now - last > LOCK_COOLDOWN_MS) {
+    // Dragging leaves the sky resting where you put it: do not keep announcing it.
+    if (now - last > (isManualLook() ? 60000 : LOCK_COOLDOWN_MS)) {
       lastAutoCatch.set(best.key, now);
       const entity = best.kind === 'body' ? best.entity : starEntity(best.idx);
       if (entity) catchBody(entity, false);
@@ -1272,7 +1361,10 @@ function wirePointer() {
       return;
     }
     if (tap && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > TAP_SLOP_PX) tap = null;
-    if (!sensorState.usingDevice && pointers.size === 1) {
+    // A clear swipe while pointing switches to dragging: it is what the finger meant.
+    if (!isManualLook() && pointers.size === 1 && !tap && Math.hypot(dx, dy) > 3) { setManualLook(true); showLookToast('Drag mode. Tap Point to follow your device again.'); }
+    if (isManualLook() && pointers.size === 1 && !tap) {
+      turn = null;
       // Drag the sky itself: the point under your finger stays under it.
       const degPerPx = fov / Math.min(W || 1, H || 1);
       nudge(-dx * degPerPx, dy * degPerPx);

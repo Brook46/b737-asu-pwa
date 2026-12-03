@@ -8,11 +8,11 @@
 // Saturn gets its rings, properly projected and wrapping round the globe. The
 // Sun gets the full sunfx.js treatment — fire, prominences and flares.
 
-import { Globe, loadTexture, frameFromPole, saturnRingTexture, drawRingHalf, RING_OUTER, RING_INNER, v3 } from './globe.js?v=32';
-import { SunFX } from './sunfx.js?v=32';
-import { WORLDS, LOOKS, earthClouds } from './orrery3d.js?v=32';
-import { SKY_BODIES } from './catalog.js?v=32';
-import { hdTexture, marsRelief } from './hdmaps.js?v=32';
+import { Globe, loadTexture, frameFromPole, saturnRingTexture, drawRingHalf, RING_OUTER, RING_INNER, v3 } from './globe.js?v=33';
+import { SunFX } from './sunfx.js?v=33';
+import { WORLDS, LOOKS, earthClouds } from './orrery3d.js?v=33';
+import { SKY_BODIES } from './catalog.js?v=33';
+import { hdTexture, marsRelief } from './hdmaps.js?v=33';
 
 // Real axial tilts (obliquity to the orbit), in degrees.
 const TILT = { mercury: 0.03, venus: 177.4, earth: 23.44, mars: 25.19, jupiter: 3.13, saturn: 26.73, uranus: 97.77, neptune: 28.32 };

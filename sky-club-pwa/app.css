@@ -1540,9 +1540,10 @@ body[data-sky="day"] { --glass: rgba(8,42,96,0.24); }
 .galaxy { opacity: 0.35; }
 
 /* glass */
+/* No backdrop blur on these: Safari smears it over moving stars and inside
+   scrolling, animating pages. A plain translucent fill looks the same here. */
 .module, .discover-card, .badge-card, .lesson-cards > div, .mv-rows, .card-stat, .zoom-caption {
   background: var(--glass);
-  -webkit-backdrop-filter: blur(22px) saturate(160%); backdrop-filter: blur(22px) saturate(160%);
   border: 0.5px solid var(--glass-border);
 }
 
@@ -1550,8 +1551,7 @@ body[data-sky="day"] { --glass: rgba(8,42,96,0.24); }
 .topbar { background: linear-gradient(180deg, rgba(4,8,24,0.42), rgba(4,8,24,0)); }
 .status-label { display: none; }
 .icon-btn, .badge-chip, .robot-mini {
-  background: rgba(255,255,255,0.16); border: 0.5px solid rgba(255,255,255,0.22); color: #fff;
-  -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
+  background: rgba(40,54,104,0.72); border: 0.5px solid rgba(255,255,255,0.24); color: #fff;
 }
 .badge-chip .ic { color: var(--yellow); }
 .robot-mini { width: 50px; height: 50px; }
@@ -1719,11 +1719,171 @@ button.module { cursor: pointer; transition: transform 0.12s; }
 .ic-sun-max { --g: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Ccircle%20fill%3D%22%23000%22%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%224.8%22%2F%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.1%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20d%3D%22M19.40%2012.00L21.80%2012.00M17.23%206.77L18.93%205.07M12.00%204.60L12.00%202.20M6.77%206.77L5.07%205.07M4.60%2012.00L2.20%2012.00M6.77%2017.23L5.07%2018.93M12.00%2019.40L12.00%2021.80M17.23%2017.23L18.93%2018.93%22%2F%3E%3C%2Fsvg%3E"); }
 .ic-map-pin { --g: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill%3D%22%23000%22%20fill-rule%3D%22evenodd%22%20d%3D%22M12%202.500a7.500%207.500%200%200%201%207.500%207.500c0%205.400-7.500%2011.500-7.500%2011.500S4.500%2015.400%204.500%2010A7.500%207.500%200%200%201%2012%202.500zm0%204.700a2.800%202.800%200%201%200%200%205.600%202.800%202.800%200%200%200%200-5.600z%22%2F%3E%3C%2Fsvg%3E"); }
 .ic-magnifying-glass-plus { --g: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Ccircle%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.1%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20cx%3D%2210.500%22%20cy%3D%2210.500%22%20r%3D%227%22%2F%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.1%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20d%3D%22M16%2016l4.800%204.800M10.500%207.500v6M7.500%2010.500h6%22%2F%3E%3C%2Fsvg%3E"); }
+.ic-move { --g: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.1%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20d%3D%22M12%203v18M3%2012h18M9%205.5%2012%202.800l3%202.700M9%2018.500l3%202.700%203-2.700M5.5%209%202.800%2012l2.700%203M18.500%209l2.700%203-2.700%203%22%2F%3E%3C%2Fsvg%3E"); }
 .ic-cube { --g: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.1%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20d%3D%22M12%202.800%2020%207.200v9.600l-8%204.400-8-4.400V7.200zM4.300%207.400%2012%2011.700l7.700-4.300M12%2011.700v9.200%22%2F%3E%3C%2Fsvg%3E"); }
 .ic-arrows-in { --g: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.1%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20d%3D%22M4%204l5.500%205.500M9.500%204.500v5h-5M20%2020l-5.500-5.500M14.500%2019.5v-5h5M20%204l-5.500%205.500M19.500%209.500h-5v-5M4%2020l5.500-5.500M4.500%2014.5h5v5%22%2F%3E%3C%2Fsvg%3E"); }
 .ic-seal-check { --g: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill%3D%22%23000%22%20fill-rule%3D%22evenodd%22%20d%3D%22M12%202.5a9.5%209.5%200%201%201%200%2019%209.5%209.5%200%200%201%200-19zm4.5%206.2-6%206-3-3-1.600%201.600%204.600%204.600%207.600-7.600z%22%2F%3E%3C%2Fsvg%3E"); }
 /* icons:end */
-/* The page fades out under the top buttons instead of running through them. */
-.home-scroll { -webkit-mask-image: linear-gradient(180deg, transparent calc(var(--safe-top) + 34px), #000 calc(var(--safe-top) + 78px)); mask-image: linear-gradient(180deg, transparent calc(var(--safe-top) + 34px), #000 calc(var(--safe-top) + 78px)); }
 .up-item { flex: 1 0 70px; }
 .up-item .bicon { width: 54px; height: 54px; }
+
+/* The pages scroll inside the space below the top buttons, so nothing runs
+   through them (this replaced a fading mask, which Safari drew with seams). */
+.home-scroll { top: calc(var(--safe-top) + 66px); padding-top: 4px; }
+
+/* Words, words and controls: one column upright. */
+.home-lead, .home-main { display: contents; }
+.mv-body { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.mv-side { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+
+/* ---------- Sky: point the device, or drag ---------- */
+.sky-look { position: absolute; left: 10px; right: 10px; bottom: calc(var(--safe-bottom) + 80px); z-index: 5; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
+.sky-look > * { pointer-events: auto; max-width: 100%; }
+.sky-modes { display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: rgba(14,20,46,0.86); border: 0.5px solid rgba(255,255,255,0.22); }
+.sky-mode { display: inline-flex; align-items: center; gap: 7px; min-height: 46px; padding: 8px 20px; border: 0; border-radius: 999px; background: none; color: #fff; font-family: var(--font); font-size: 16px; font-weight: 800; cursor: pointer; }
+.sky-mode.is-on { background: #fff; color: var(--ink); }
+.sky-jumps { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px; }
+.sky-jumps::-webkit-scrollbar { display: none; }
+.sky-jump-worlds { display: contents; }
+.sky-jump { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 48px; min-height: 44px; padding: 6px 13px; border-radius: 999px; border: 0.5px solid rgba(255,255,255,0.24); background: rgba(14,20,46,0.86); color: #fff; font-family: var(--font); font-size: 15px; font-weight: 800; cursor: pointer; }
+.sky-jump:active, .sky-mode:active { transform: scale(0.94); }
+.sky-jump .bicon { width: 26px; height: 26px; }
+.sky-daynote { bottom: calc(var(--safe-bottom) + 196px); }
+.sky-arrow { pointer-events: auto; cursor: pointer; width: 52px; height: 52px; margin: -6px 0 0 -6px; }
+
+/* ==========================================================================
+   Landscape: the tab bar moves to a rail on the left, and screens use the width.
+   ========================================================================== */
+@media (orientation: landscape) and (min-width: 560px) {
+  :root { --rail: calc(84px + env(safe-area-inset-left, 0px)); --right: env(safe-area-inset-right, 0px); }
+  .bottom-nav { top: 0; bottom: 0; left: 0; right: auto; width: var(--rail); flex-direction: column; justify-content: center; gap: 4px; padding: 6px 6px var(--safe-bottom) calc(env(safe-area-inset-left, 0px) + 6px); border-top: 0; border-right: 0.5px solid rgba(255,255,255,0.14); }
+  .nav-tab { flex: 0 0 auto; margin: 0; padding: 6px 2px; min-height: 52px; }
+  #screens { left: var(--rail); }
+  .topbar { left: var(--rail); padding: calc(var(--safe-top) + 10px) calc(var(--right) + 14px) 8px 14px; background: none; pointer-events: none; }
+  body.clean-view .bottom-nav { opacity: 0; pointer-events: none; }
+
+  /* Today: greeting and spaceship on the left, cards on the right */
+  .home-scroll { top: 0; flex-direction: row; align-items: stretch; gap: 16px; overflow: hidden; padding: 0 calc(var(--right) + 14px) 0 14px; }
+  .home-scroll > .home-lead { display: flex; flex-direction: column; justify-content: center; gap: 10px; width: 42%; max-width: 440px; min-width: 0; padding: calc(var(--safe-top) + 62px) 0 calc(var(--safe-bottom) + 10px); overflow-y: auto; scrollbar-width: none; }
+  .home-scroll > .home-main { display: flex; flex-direction: column; gap: 12px; flex: 1; width: auto; max-width: none; min-width: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: calc(var(--safe-top) + 68px) 0 calc(var(--safe-bottom) + 16px); }
+  .home-lead > * { flex: none; }
+  .home-lead .home-rocket-stage { align-self: center; }
+
+  /* Discover and Badges use the whole width */
+  .discover-header { padding: calc(var(--safe-top) + 14px) 20px 0 76px; }
+  .discover-grid { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); padding-right: calc(var(--right) + 16px); padding-bottom: calc(var(--safe-bottom) + 16px); max-width: none; }
+  .discover-card.wide { grid-column: span 2; }
+  #badges-screen { padding: calc(var(--safe-top) + 66px) calc(var(--right) + 20px) calc(var(--safe-bottom) + 16px) 20px; }
+  .badges-grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+
+  /* Explore: the controls become one low strip, the view buttons a row on top */
+  #explore-screen .screen-header { top: calc(var(--safe-top) + 12px); left: 76px; right: 300px; }
+  .view-controls { flex-direction: row; top: calc(var(--safe-top) + 66px); right: calc(var(--right) + 12px); }
+  .view-flash { top: calc(var(--safe-top) + 126px); right: calc(var(--right) + 12px); }
+  .explore-dock { flex-direction: row; align-items: center; gap: 12px; bottom: calc(var(--safe-bottom) + 10px); right: calc(var(--right) + 12px); padding: 8px 12px; }
+  .explore-dock .dock-row { flex: 1 1 0; min-width: 0; gap: 8px; }
+  .explore-dock .ctrl-btn { width: 46px; height: 46px; min-width: 46px; }
+  .explore-dock .date-input { min-width: 0; }
+  .em-chip { bottom: calc(var(--safe-bottom) + 86px); }
+  .clean-hint { bottom: calc(var(--safe-bottom) + 16px); }
+
+  /* Sky */
+  .sky-header { top: calc(var(--safe-top) + 12px); left: 76px; right: 190px; }
+  .sky-look { bottom: calc(var(--safe-bottom) + 10px); right: calc(var(--right) + 10px); }
+  .sky-daynote { bottom: calc(var(--safe-bottom) + 136px); left: auto; right: calc(var(--right) + 12px); max-width: 320px; }
+  .sky-toast { top: calc(var(--safe-top) + 72px); }
+
+  /* Lessons: pictures and controls left, words right */
+  .lesson-top { padding-top: calc(var(--safe-top) + 10px); padding-left: 70px; padding-right: calc(var(--right) + 170px); }
+  .lesson-body.split { flex-direction: row; gap: 16px; overflow: hidden; padding: 8px calc(var(--right) + 14px) 0 14px; }
+  .lesson-body.split > .lesson-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-bottom: calc(var(--safe-bottom) + 18px); }
+  .lesson-body.split > .lesson-pics { flex: 1.15 1 0; }
+  .lesson-body.split > .lesson-words { flex: 1 1 0; }
+  .lesson-body.split .lesson-col > * { flex: none; }
+  .lesson-body.split canvas.lesson-canvas { max-height: max(180px, calc(100vh - 170px)); }
+  .lesson-body.split .surface-stage canvas.lesson-canvas { height: max(190px, calc(100vh - 190px)) !important; }
+
+  /* The zoom: picture everywhere, controls in a panel on the right */
+  .lesson-body.zoom-mode .zoom-top { top: calc(var(--safe-top) + 64px); right: 50%; }
+  .lesson-body.zoom-mode .zoom-bottom { left: auto; width: min(48%, 420px); right: calc(var(--right) + 12px); bottom: calc(var(--safe-bottom) + 10px); gap: 8px; }
+  .lesson-body.zoom-mode .zoom-caption { max-height: calc(100vh - 250px); overflow-y: auto; font-size: 15px; }
+
+  /* Planet and star cards: the picture beside the sheet */
+  .planet-card { flex-direction: row; justify-content: flex-end; }
+  .card-hero { justify-content: center; padding: 10px; min-width: 0; }
+  .planet-card .sheet { width: min(52%, 460px); max-width: none; max-height: 100%; height: 100%; border-radius: 28px 0 0 28px; padding: calc(var(--safe-top) + 14px) calc(var(--right) + 18px) calc(var(--safe-bottom) + 14px) 18px; gap: 12px; }
+  .planet-card .sheet > * { flex: none; }
+  .planet-card .sheet-handle { display: none; }
+
+  /* The Moon and planet screens: big picture left, everything else right */
+  .moonview .mv-scroll { overflow: hidden; padding: calc(var(--safe-top) + 8px) calc(var(--right) + 14px) 0 calc(env(safe-area-inset-left, 0px) + 14px); gap: 8px; }
+  .moonview .mv-scroll > * { max-width: 1100px; }
+  .moonview .mv-body { flex: 1 1 0; min-height: 0; flex-direction: row; align-items: stretch; gap: 18px; width: 100%; max-width: 1100px; }
+  .moonview .mv-body .mv-stage { flex: none; align-self: center; margin: 0; width: min(48vw, calc(100vh - 96px)) !important; }
+  .planetview .mv-body .mv-stage { width: min(48vw, calc(100vh - 150px)) !important; }
+  .moonview .mv-side { flex: 1 1 0; width: auto; min-width: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-bottom: calc(var(--safe-bottom) + 18px); }
+  .moonview .mv-side > * { flex: none; }
+  .moonview .mv-phase { font-size: 24px; }
+}
+
+/* A phone on its side is short: tighten the tall things. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .nav-tab { min-height: 46px; padding: 3px 2px; gap: 1px; }
+  .nav-tab .nav-icon { font-size: 23px; }
+  .today-hello { font-size: 28px; }
+  .home-lead .home-rocket-stage { height: 116px; width: 130px; }
+  .home-lead .home-rocket .ship-svg { width: 84px; }
+  .home-lead .home-robot { width: 56px; }
+  .home-lead .home-actions .home-btn { min-height: 48px; font-size: 16px; }
+  .card-hero .spin-wrap { width: min(34vh, 160px); height: min(34vh, 160px); }
+  .planet-card .card-fact { font-size: 15px; }
+  .card-name { font-size: 22px; }
+  .discover-header .screen-title { font-size: 24px; }
+  .discover-header .screen-subtitle { display: none; }
+  .discover-card, .discover-card.wide { height: 128px; }
+  #explore-screen .screen-subtitle { display: none; }
+  .sky-header .sky-event-note { display: none; }
+  .lesson-lead { font-size: 15px; }
+}
+@media (orientation: landscape) and (min-width: 560px) { .home-lead .home-actions .home-btn { white-space: nowrap; padding: 8px 6px; font-size: 16px; gap: 6px; } }
+/* The daytime note says its piece, then gets out of the way of the sky. */
+.sky-daynote { animation: daynote 9s ease forwards; pointer-events: none; }
+@keyframes daynote { 0%, 80% { opacity: 1; visibility: visible; } 100% { opacity: 0; visibility: hidden; } }
+@media (orientation: landscape) and (min-width: 560px) {
+  .discover-grid { grid-auto-flow: row dense; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .lesson-body.split .play-row .lesson-pill { min-height: 40px; padding: 6px 12px; font-size: 14px; }
+}
+@media (orientation: landscape) and (min-width: 560px) {
+  .lesson-body.zoom-mode .zoom-bottom { width: min(40%, 400px); }
+  .moonview .mv-buttons { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); }
+  .moonview .mv-buttons .pv-wide { grid-column: auto; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .lesson-body.split .surface-tabs .lesson-pill { min-height: 40px; padding: 6px 14px; font-size: 14px; }
+  .lesson-body.split .lesson-pics { gap: 8px; }
+  .lesson-body.split .surface-stage canvas.lesson-canvas { height: max(180px, calc(100vh - 182px)) !important; }
+  .lesson-body.zoom-mode .zoom-caption { font-size: 13px; line-height: 1.4; padding: 9px 12px; max-height: calc(100vh - 222px); }
+  .lesson-body.zoom-mode .zoom-controls .ctrl-btn { width: 44px; height: 44px; }
+  .lesson-body.zoom-mode .zoom-presets .lesson-pill { min-height: 42px; font-size: 13px; padding: 6px 8px; white-space: nowrap; }
+  .moonview .mv-top .icon-btn, .moonview .mv-top .lesson-listen.robot-listen { width: 44px; height: 44px; }
+  .moonview .lesson-listen.robot-listen .robot-svg { height: 38px; }
+  .pv-chip { min-height: 40px; padding: 5px 12px; font-size: 14px; }
+  .planetview .mv-body .mv-stage { width: min(48vw, calc(100vh - 118px)) !important; }
+  .moonview .mv-body .mv-stage { width: min(48vw, calc(100vh - 72px)) !important; }
+  .planetview .mv-body .mv-stage { width: min(48vw, calc(100vh - 118px)) !important; }
+  .moonview .mv-side { gap: 8px; }
+  .moonview .mv-buttons .lesson-pill { min-height: 44px; font-size: 14px; padding: 6px 8px; }
+  #mv-ruler, #pv-ruler { height: 72px; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .planet-card .sheet { gap: 8px; padding-top: calc(var(--safe-top) + 10px); padding-bottom: calc(var(--safe-bottom) + 8px); }
+  .planet-card .card-stat { padding: 6px 12px; }
+  .planet-card .card-stat-val { font-size: 16px; }
+  .planet-card .card-times-note { font-size: 11px; }
+  .planet-card .mv-open { min-height: 42px; font-size: 15px; padding: 6px 12px; }
+  .planet-card .card-actions button { height: 44px; min-height: 44px; }
+  .moonview .mv-body .mv-stage { width: min(48vw, calc(100vh - 82px)) !important; }
+  .planetview .mv-body .mv-stage { width: min(48vw, calc(100vh - 118px)) !important; }
+}

@@ -7,17 +7,17 @@
 // it on the selected date. A date picker jumps to any date; Play advances that
 // date over time instead of looping a fixed animation.
 
-import { SUN, MOON, PLANETS } from './catalog.js?v=32';
-import { moonPhase, moonDistanceKm, riseSetToday, moonLibration } from './astro.js?v=32';
-import { openMoonView } from './moonview.js?v=32';
-import { openPlanetView } from './planetview.js?v=32';
-import { bodyIcon } from './bodyicon.js?v=32';
-import { sensorState, primeLocation } from './sensors.js?v=32';
-import { drawMoonPhase, describePhase } from './moonphase.js?v=32';
-import { say } from './speech.js?v=32';
-import { spot, isSpotted, isBadgeBody } from './badges.js?v=32';
-import { initOrrery, setOrreryDate, zoomOrrery, cycleView, toggleTrueScale, toggleEarthMoon, setAutoRotate } from './orrery3d.js?v=32';
-import { startCardGlobe, stopCardGlobe } from './cardglobe.js?v=32';
+import { SUN, MOON, PLANETS } from './catalog.js?v=33';
+import { moonPhase, moonDistanceKm, riseSetToday, moonLibration } from './astro.js?v=33';
+import { openMoonView } from './moonview.js?v=33';
+import { openPlanetView } from './planetview.js?v=33';
+import { bodyIcon } from './bodyicon.js?v=33';
+import { sensorState, primeLocation } from './sensors.js?v=33';
+import { drawMoonPhase, describePhase } from './moonphase.js?v=33';
+import { say } from './speech.js?v=33';
+import { spot, isSpotted, isBadgeBody } from './badges.js?v=33';
+import { initOrrery, setOrreryDate, zoomOrrery, cycleView, toggleTrueScale, toggleEarthMoon, setAutoRotate } from './orrery3d.js?v=33';
+import { startCardGlobe, stopCardGlobe } from './cardglobe.js?v=33';
 
 const NAV_ORDER = [SUN, ...PLANETS.slice(0, 3), MOON, ...PLANETS.slice(3)]; // Sun, Mercury, Venus, Earth, Moon, Mars..Neptune
 const DAYS_PER_SEC = 6; // simulated days advanced per real second while playing
@@ -223,11 +223,27 @@ let cardIndex = 0;
 
 // Exported so the Sky screen can open the same sheet when you tap a body up
 // there — the card DOM lives here, and one detail sheet beats two.
+// Turning the screen changes the picture's size: draw an open card again.
+let refitTimer = 0;
+function refitCard() {
+  const card = document.getElementById('planet-card');
+  if (card.classList.contains('hidden') || card.classList.contains('is-star')) return;
+  const body = NAV_ORDER[cardIndex];
+  if (body.id === 'moon') {
+    const cv = document.getElementById('moon-phase-canvas');
+    const box = cv.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
+    cv.width = Math.max(1, Math.round(box.width * dpr));
+    cv.height = Math.max(1, Math.round(box.height * dpr));
+    drawMoonPhase(cv, moonPhase(currentDate), moonLibration(currentDate));
+  } else startCardGlobe(body.id, document.querySelector('.spin-wrap'));
+}
+
 // Wired once, the first time a card opens.
 let moonLinks = false;
 function wireMoonLinks() {
   if (moonLinks) return;
   moonLinks = true;
+  window.addEventListener('resize', () => { clearTimeout(refitTimer); refitTimer = setTimeout(refitCard, 120); });
   const open = () => {
     const b = NAV_ORDER[cardIndex];
     if (b.id === 'moon') openMoonView(currentDate); else if (b.id !== 'sun') openPlanetView(b.id, currentDate);

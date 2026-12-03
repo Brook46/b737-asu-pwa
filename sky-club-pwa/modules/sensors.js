@@ -3,7 +3,7 @@
 // DeviceOrientationEvent.requestPermission() is only ever called inside a real tap,
 // and iOS remembers "granted" per-origin so later launches need no dialog at all.
 
-import { declination } from './geomag.js?v=32';
+import { declination } from './geomag.js?v=33';
 
 const ORIENT_PERM_KEY = 'skyclub.orientPerm';
 const LAST_FIX_KEY = 'skyclub.lastFix';
@@ -20,6 +20,7 @@ export const sensorState = {
   heading: 0,     // TRUE bearing the view points at, 0 = north, clockwise (derived)
   pitch: 0,       // degrees above the horizon the view is looking, + up (derived)
   usingDevice: false, // true once real device-orientation events are flowing
+  manual: false, // the user chose to drag the sky instead of pointing the device
   compassNeedsCalibration: false, // iOS reports a poor heading accuracy
 };
 
@@ -322,7 +323,25 @@ function declinationDeg() {
 let dragHeading = null, dragPitch = 25;
 let smoothQ = null, lastViewT = 0;
 
-/** Drag-to-look fallback — same view, touch-fed. */
+/** Manual look-around: on, the sky stays where you drag it, even on a phone with
+ * sensors; off, it follows where the device points again. Switching on starts
+ * from wherever you were looking, so the picture does not jump. */
+export function setManualLook(on) {
+  if (on && sensorState.usingDevice && !sensorState.manual) lookAt(sensorState.heading, sensorState.pitch);
+  sensorState.manual = !!on;
+  if (!on) smoothQ = null;
+}
+
+/** True while the view is steered by finger: chosen, or there are no sensors. */
+export const isManualLook = () => sensorState.manual || !sensorState.usingDevice;
+
+/** Points the manual view at a bearing and height, in degrees. */
+export function lookAt(heading, pitch) {
+  dragHeading = ((heading % 360) + 360) % 360;
+  dragPitch = Math.max(-85, Math.min(88, pitch));
+}
+
+/** Drag-to-look — same view, touch-fed. */
 export function nudge(dHeading, dPitch) {
   if (dragHeading === null) dragHeading = (sensorState.lat ?? 1) >= 0 ? 180 : 0;
   dragHeading = (dragHeading + dHeading + 360) % 360;
@@ -336,7 +355,7 @@ export function nudge(dHeading, dPitch) {
  */
 export function readView(now = performance.now()) {
   let right, up, fwd;
-  if (sensorState.usingDevice && rawQ) {
+  if (sensorState.usingDevice && rawQ && !sensorState.manual) {
     let turn = declinationDeg() * DEG;                 // magnetic → true
     if (headingRef === 'ios') turn += Math.atan2(offS, offC); // raw alpha → magnetic
     let target = qMul(qAxis(0, 0, 1, -turn), rawQ);     // a bearing +θ is a turn of −θ about up

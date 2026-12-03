@@ -1,16 +1,16 @@
-import { initExplore } from './modules/orbits.js?v=32';
-import { initSky } from './modules/sky.js?v=32';
-import { initStarfield } from './modules/starfield.js?v=32';
-import { initBadges } from './modules/badges.js?v=32';
-import { initLearn } from './modules/learn.js?v=32';
-import { installResumeHardening } from './modules/resume.js?v=32';
-import { isMuted, setMuted, stop as stopSpeech } from './modules/speech.js?v=32';
-import { initRobot, hopRobot } from './modules/robot.js?v=32';
-import { initSound, syncMute } from './modules/sound.js?v=32';
-import { initMoonView } from './modules/moonview.js?v=32';
-import { initPlanetView } from './modules/planetview.js?v=32';
-import { initHome } from './modules/home.js?v=32';
-import { initBodyIcons } from './modules/bodyicon.js?v=32';
+import { initExplore } from './modules/orbits.js?v=33';
+import { initSky } from './modules/sky.js?v=33';
+import { initStarfield } from './modules/starfield.js?v=33';
+import { initBadges } from './modules/badges.js?v=33';
+import { initLearn } from './modules/learn.js?v=33';
+import { installResumeHardening } from './modules/resume.js?v=33';
+import { isMuted, setMuted, stop as stopSpeech } from './modules/speech.js?v=33';
+import { initRobot, hopRobot } from './modules/robot.js?v=33';
+import { initSound, syncMute } from './modules/sound.js?v=33';
+import { initMoonView } from './modules/moonview.js?v=33';
+import { initPlanetView } from './modules/planetview.js?v=33';
+import { initHome } from './modules/home.js?v=33';
+import { initBodyIcons } from './modules/bodyicon.js?v=33';
 
 const NAV_SCREENS = ['home', 'explore', 'sky', 'discover', 'badges'];
 
@@ -48,7 +48,16 @@ function initMute() {
   });
 }
 
+// iPad and iPhone report a turn before the new layout has settled, so every screen
+// is told to measure again a moment later.
+function watchRotation() {
+  const again = () => [80, 360].forEach((ms) => setTimeout(() => window.dispatchEvent(new Event('resize')), ms));
+  window.matchMedia('(orientation: landscape)').addEventListener?.('change', again);
+  window.addEventListener('orientationchange', again);
+}
+
 function init() {
+  watchRotation();
   initRobot();
   initSound();
   initExplore();

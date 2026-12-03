@@ -4,9 +4,9 @@
 // Write `bodyIcon('mars')` into any markup: it returns an <img> that is filled in
 // as soon as the picture has been drawn (each one once, then reused).
 
-import { Globe, loadTexture, frameFromPole, saturnRingTexture, drawRingHalf, RING_OUTER, v3 } from './globe.js?v=32';
-import { SKY_BODIES } from './catalog.js?v=32';
-import { earthClouds } from './orrery3d.js?v=32';
+import { Globe, loadTexture, frameFromPole, saturnRingTexture, drawRingHalf, RING_OUTER, v3 } from './globe.js?v=33';
+import { SKY_BODIES } from './catalog.js?v=33';
+import { earthClouds } from './orrery3d.js?v=33';
 
 const SIZE = 340; // enough for the big Discover pictures on a 3× screen
 const LIGHT = v3.norm([-0.55, 0.35, 0.75]);

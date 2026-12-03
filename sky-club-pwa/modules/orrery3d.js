@@ -19,12 +19,12 @@
 //     and each spins about its real pole (Uranus on its side, Venus backwards).
 //   • The Sun is alive (sunfx.js).
 
-import { helioEcliptic, moonEcliptic, moonOrbitSamples, moonPhase, moonDistanceKm, orbitPath, eqjVecToEcl, raDecToVec } from './astro.js?v=32';
-import { SUN, MOON, PLANETS } from './catalog.js?v=32';
-import { Globe, loadTexture, makeNoiseMap, v3, frameFromPole, saturnRingTexture, drawRingHalf, RING_OUTER } from './globe.js?v=32';
-import { SunFX } from './sunfx.js?v=32';
-import { isSpotted } from './badges.js?v=32';
-import { describePhase } from './moonphase.js?v=32';
+import { helioEcliptic, moonEcliptic, moonOrbitSamples, moonPhase, moonDistanceKm, orbitPath, eqjVecToEcl, raDecToVec } from './astro.js?v=33';
+import { SUN, MOON, PLANETS } from './catalog.js?v=33';
+import { Globe, loadTexture, makeNoiseMap, v3, frameFromPole, saturnRingTexture, drawRingHalf, RING_OUTER } from './globe.js?v=33';
+import { SunFX } from './sunfx.js?v=33';
+import { isSpotted } from './badges.js?v=33';
+import { describePhase } from './moonphase.js?v=33';
 
 const DEG = Math.PI / 180;
 
@@ -204,7 +204,8 @@ function resize() {
   canvas.width = Math.round(w * dpr);
   canvas.height = Math.round(h * dpr);
   // Fit the whole system across the narrower usable dimension.
-  fit = Math.min(W / 2 - 6, H * 0.4) / (outerExtent() * PERSPECTIVE_SPREAD);
+  // Sideways there is less height to spare for controls, so the system may use more of it.
+  fit = Math.min(W / 2 - 6, H * (W > H ? 0.6 : 0.4)) / (outerExtent() * PERSPECTIVE_SPREAD);
 }
 
 // ---- public controls ----
