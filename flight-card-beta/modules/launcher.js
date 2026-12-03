@@ -12,12 +12,12 @@
 const KEY = 'fc.apps';
 export const MAX = 16;
 
-// Apps offered when adding. Only ForeFlight publishes a link to open it;
+// Apps offered when adding: ForeFlight and FliteDeck Pro by their own links;
 // the others go through a Shortcut named after them.
 export const PRESETS = [
   { name: 'ForeFlight', kind: 'url', value: 'foreflightmobile://' },
   { name: 'Navigraph Charts', kind: 'shortcut', value: 'Navigraph Charts' },
-  { name: 'FliteDeck Pro', kind: 'shortcut', value: 'FliteDeck Pro' },
+  { name: 'FliteDeck Pro', kind: 'url', value: 'flitedeckx.jeppesen://' },   // tried on the pilot's iPad
   { name: 'Company EFB', kind: 'shortcut', value: 'Company EFB' },
 ];
 
