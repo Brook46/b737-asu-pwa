@@ -76,3 +76,43 @@ export function moveTo(id, to) {
   rest.splice(Math.max(0, Math.min(to, rest.length)), 0, a);
   write(rest);
 }
+
+// ---- The two launch buttons: one for the Brief, one for in flight ----
+// Each holds some of the apps above. One app: it opens directly. Two or
+// more: a single Shortcut opens them together (iOS can't open two apps from
+// a web page, but a Shortcut's "Split Screen Apps" puts two side by side).
+const GKEY = 'fc.appGroups';
+export const GROUPS = [
+  { key: 'brief', label: 'Brief', shortcut: 'Flight Card Brief' },
+  { key: 'air', label: 'In flight', shortcut: 'Flight Card In flight' },
+];
+function readGroups() {
+  try { const v = JSON.parse(localStorage.getItem(GKEY) || '{}'); return v && typeof v === 'object' ? v : {}; } catch { return {}; }
+}
+export function group(key) {
+  const g = readGroups()[key] || {}, def = GROUPS.find(x => x.key === key);
+  const ids = new Set(list().map(a => a.id));
+  return { apps: (Array.isArray(g.apps) ? g.apps : []).filter(id => ids.has(id)), shortcut: String(g.shortcut || def?.shortcut || '').trim() };
+}
+function writeGroup(key, g) {
+  const all = readGroups(); all[key] = g;
+  try { localStorage.setItem(GKEY, JSON.stringify(all)); } catch {}
+  try { window.dispatchEvent(new CustomEvent('fc:apps-changed')); } catch {}
+}
+// Put an app on a button or take it off (in the order picked: first = left).
+export function toggleInGroup(key, id) {
+  const g = group(key);
+  g.apps = g.apps.includes(id) ? g.apps.filter(x => x !== id) : [...g.apps, id];
+  writeGroup(key, g);
+}
+export function setGroupShortcut(key, name) {
+  const g = group(key); g.shortcut = String(name || '').trim().slice(0, 60) || GROUPS.find(x => x.key === key)?.shortcut;
+  writeGroup(key, g);
+}
+// What the button does: { link, title, apps } — or null when it holds none.
+export function groupLaunch(key) {
+  const g = group(key), apps = g.apps.map(id => list().find(a => a.id === id)).filter(Boolean);
+  if (!apps.length) return null;
+  if (apps.length === 1) return { link: linkOf(apps[0]), title: apps[0].name, apps, single: true, app: apps[0] };
+  return { link: 'shortcuts://run-shortcut?name=' + encodeURIComponent(g.shortcut), title: apps.map(a => a.name).join(' + '), apps, shortcut: g.shortcut };
+}

@@ -240,3 +240,24 @@ test('apps launcher: safe links, shortcuts, no duplicates', async () => {
   la.remove(nav.id);
   assert.equal(la.list().length, 1);
 });
+
+// v331 — the Brief / In-flight buttons: one app opens directly; two go
+// through one Shortcut (Split Screen Apps); removed apps drop out.
+test('apps launcher: Brief and In-flight buttons', async () => {
+  localStorage.clear();
+  const la = await import(M + 'launcher.js?groups');
+  const ff = la.add(la.PRESETS[0]);
+  const nav = la.add({ name: 'Navigraph Charts', kind: 'shortcut', value: 'Navigraph Charts' });
+  const fd = la.add({ name: 'FliteDeck Pro', kind: 'shortcut', value: 'FliteDeck Pro' });
+  assert.equal(la.groupLaunch('brief'), null);
+  la.toggleInGroup('air', fd.id);
+  assert.equal(la.groupLaunch('air').link, 'shortcuts://run-shortcut?name=FliteDeck%20Pro');
+  la.toggleInGroup('brief', ff.id); la.toggleInGroup('brief', nav.id);
+  const b = la.groupLaunch('brief');
+  assert.equal(b.link, 'shortcuts://run-shortcut?name=Flight%20Card%20Brief');
+  assert.deepEqual(b.apps.map(a => a.name), ['ForeFlight', 'Navigraph Charts']);
+  la.setGroupShortcut('brief', 'My brief');
+  assert.match(la.groupLaunch('brief').link, /name=My%20brief$/);
+  la.remove(nav.id);
+  assert.ok(la.groupLaunch('brief').single, 'one app left: opens directly');
+});
