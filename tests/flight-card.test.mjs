@@ -220,3 +220,23 @@ test('bottom bar: hide from the ••• menu', async () => {
   tb.reset();
   assert.ok(tb.isDefault() && tb.where('pay') === 'menu');
 });
+
+// v330 — Apps panel: only an app's own link or a web page (never a script
+// link), a Shortcut by name, no duplicates.
+test('apps launcher: safe links, shortcuts, no duplicates', async () => {
+  localStorage.clear();
+  const la = await import(M + 'launcher.js');
+  assert.equal(la.cleanUrl('javascript:alert(1)'), '');
+  assert.equal(la.cleanUrl(' data:text/html,x'), '');
+  assert.equal(la.cleanUrl('foreflightmobile://'), 'foreflightmobile://');
+  assert.equal(la.cleanUrl('windy.com'), 'https://windy.com');
+  assert.ok(la.add(la.PRESETS[0]));
+  assert.ok(!la.add({ name: 'foreflight', kind: 'url', value: 'foreflightmobile://' }), 'same name twice');
+  assert.ok(!la.add({ name: 'Bad', kind: 'url', value: 'javascript:void 0' }));
+  const nav = la.add({ name: 'Navigraph Charts', kind: 'shortcut', value: 'Navigraph Charts' });
+  assert.equal(la.linkOf(nav), 'shortcuts://run-shortcut?name=Navigraph%20Charts');
+  la.moveTo(nav.id, 0);
+  assert.deepEqual(la.list().map(a => a.name), ['Navigraph Charts', 'ForeFlight']);
+  la.remove(nav.id);
+  assert.equal(la.list().length, 1);
+});

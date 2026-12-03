@@ -21,7 +21,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./app.css?v=329" />
+  <link rel="stylesheet" href="./app.css?v=330" />
 </head>
 <body>
   <!-- Pinned as one block, so the flight strip never slides behind the bar. -->
@@ -45,6 +45,7 @@
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
           </summary>
           <div class="more-pop" role="menu">
+            <button id="apps-btn" data-action="apps" class="more-item" role="menuitem"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg><span>Apps</span></button>
             <button id="new-flight" data-action="new-flight" class="more-item" role="menuitem"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
             <path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 1 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z" fill="currentColor"/>
           </svg><span>New flight</span></button>
@@ -472,6 +473,18 @@
 
   <!-- "Clear this flight": the one place the main screen erases anything.
        Rows are filled by openClearSheet in app.js. -->
+  <!-- Apps: the pilot's flying apps, one tap each (modules/launcher.js). -->
+  <div id="apps-overlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="apps-label">
+    <div class="ocr-sheet apps-sheet">
+      <div class="pad-head">
+        <span id="apps-label" class="pad-label">Apps</span>
+        <button id="apps-edit" class="btn ghost-btn" type="button">Edit</button>
+        <button id="apps-close" class="btn icon-btn" aria-label="Close">✕</button>
+      </div>
+      <div id="apps-body"></div>
+    </div>
+  </div>
+
   <div id="clear-overlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="clear-label">
     <div class="ocr-sheet">
       <div class="pad-head">
@@ -1131,7 +1144,7 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./app.js?v=329"></script>
-  <div class="beta-badge" aria-label="Beta version 329" style="position:fixed;top:calc(env(safe-area-inset-top,0px) + 2px);left:50%;transform:translateX(-50%);z-index:9999;padding:1px 8px;border-radius:999px;background:#c2410c;color:#fff;font:700 11px/16px -apple-system,system-ui,sans-serif;pointer-events:none;opacity:.9">β v329</div>
+  <script type="module" src="./app.js?v=330"></script>
+  <div class="beta-badge" aria-label="Beta version 330" style="position:fixed;top:calc(env(safe-area-inset-top,0px) + 2px);left:50%;transform:translateX(-50%);z-index:9999;padding:1px 8px;border-radius:999px;background:#c2410c;color:#fff;font:700 11px/16px -apple-system,system-ui,sans-serif;pointer-events:none;opacity:.9">β v330</div>
 </body>
 </html>

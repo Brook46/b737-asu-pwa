@@ -17,6 +17,7 @@ export const ITEMS = [
   { id: 'pa',        label: 'PA',        bar: true },
   { id: 'asu',       label: 'ASU',       bar: true, title: 'Airspeed Unreliable' },
   { id: 'notes',     label: 'Notes',     bar: true },
+  { id: 'apps',      label: 'Apps',      menu: 'apps-btn',    action: 'apps', title: 'Apps — open your flying apps' },
   { id: 'logbook',   label: 'Logbook',   menu: 'logbook-btn', action: 'logbook' },
   { id: 'ftl',       label: 'Limits',    menu: 'ftl-btn',     action: 'ftl', title: 'Flight time limits' },
   { id: 'pay',       label: 'Pay',       menu: 'pay-btn',     action: 'pay', title: 'Pay check' },

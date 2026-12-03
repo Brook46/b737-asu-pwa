@@ -5451,3 +5451,32 @@ body.tb-editing .tab.is-lift { color: #ff3b30; opacity: .85; }
 #logbook-overlay, #analytics-overlay, #crewnotes-overlay, #export-overlay, #wx-overlay { align-items: center; }
 #airport-overlay.notes-full, .embed-overlay { align-items: stretch; }
 @keyframes fc-float-in { from { transform: scale(.96); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* ---------- Apps panel ---------- */
+.apps-sheet { max-width: 560px; }
+.apps-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 16px 8px; padding: 6px 2px 4px; }
+.app-tile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
+.app-ico {
+  -webkit-appearance: none; appearance: none; cursor: pointer;
+  width: 62px; height: 62px; border: 0; border-radius: 15px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--c) 80%, #fff), var(--c));
+  color: #fff; font: 700 22px/1 -apple-system, system-ui, sans-serif; letter-spacing: .02em;
+  box-shadow: 0 2px 6px rgba(0,0,0,.18);
+}
+.app-ico:active { transform: scale(.94); }
+.app-name { max-width: 100%; font-size: 12px; color: var(--fg); text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-rm {
+  position: absolute; top: -6px; left: calc(50% - 38px); width: 22px; height: 22px; border-radius: 50%; border: 0; padding: 0;
+  background: #ff3b30; color: #fff; font: 700 16px/22px -apple-system, system-ui, sans-serif; cursor: pointer;
+}
+.app-move { display: flex; gap: 14px; }
+.app-move button, .app-move i { width: 26px; height: 22px; border: 0; border-radius: 6px; background: var(--bg-sunk); color: var(--fg); font: 600 16px/22px inherit; cursor: pointer; }
+.app-move i { visibility: hidden; }
+.apps-add { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; padding-top: 10px; border-top: 0.5px solid var(--line); }
+.apps-sub { font-size: 12px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; color: var(--fg-mute); }
+.apps-presets { display: flex; flex-wrap: wrap; gap: 8px; }
+.apps-add input { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--fg); font: inherit; font-size: 16px; }
+.apps-kind { display: flex; gap: 6px; }
+.apps-kind button { flex: 1; border: 0; border-radius: 999px; padding: 7px 12px; font: inherit; font-size: 14px; background: var(--bg-sunk); color: var(--fg); cursor: pointer; }
+.apps-kind button.is-on { background: var(--accent); color: #fff; font-weight: 600; }
+.apps-form-btns { display: flex; gap: 8px; justify-content: flex-end; }
