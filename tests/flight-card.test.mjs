@@ -384,3 +384,17 @@ test('apps: the two FliteDecks have their own colours', async () => {
   assert.equal(la.iconOf({ name: 'FliteDeck Pro', kind: 'url', value: 'flitedeck.jeppesen://', icon: 'flitedeck' }), './icons/apps/flitedeck-blue.png');
   assert.equal(la.iconOf({ name: 'FD Pro (company)', kind: 'shortcut', value: 'FD Pro company' }), './icons/apps/flitedeck.png');
 });
+
+// v351 — What's new: the newest unseen tour shows once; a fresh install
+// counts them all as seen.
+test('what’s new shows once, not on a fresh install', async () => {
+  localStorage.clear();
+  const wn = await import(M + 'whatsnew.js?v351');
+  assert.ok(wn.pending(), 'an existing user has a tour to see');
+  wn.markSeen(wn.pending().id);
+  assert.equal(wn.pending(), null, 'seen once is enough');
+  localStorage.clear();
+  wn.seedFresh();
+  assert.equal(wn.pending(), null, 'a fresh install skips it');
+  assert.ok(wn.TOURS[0].steps.length <= 3, 'quick: three steps at most');
+});

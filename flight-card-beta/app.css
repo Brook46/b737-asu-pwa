@@ -5639,3 +5639,27 @@ body.tb-editing .tab.is-lift { color: #ff3b30; opacity: .85; }
 .apps-grid img { pointer-events: none; -webkit-user-drag: none; }
 .apps-grid.is-editing, .apps-grid.is-editing * { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .apps-grid.is-editing .app-tile { touch-action: none; }
+
+/* What's new: dim, a lit ring round the thing, a card with an arrow */
+.wn { position: fixed; inset: 0; z-index: 130; opacity: 0; transition: opacity .2s ease; }
+.wn.is-in { opacity: 1; }
+.wn-ring { position: fixed; border-radius: 14px; box-shadow: 0 0 0 9999px rgba(0,0,0,.6), 0 0 0 3px var(--accent); transition: all .3s cubic-bezier(.2,.8,.3,1); pointer-events: auto; }
+.wn.no-target .wn-ring { box-shadow: 0 0 0 9999px rgba(0,0,0,.6); width: 0 !important; height: 0 !important; }
+.wn-card { position: fixed; width: min(300px, calc(100vw - 24px)); box-sizing: border-box; padding: 14px 16px 12px; border-radius: 16px;
+  background: var(--bg-elev); color: var(--fg); box-shadow: 0 12px 36px rgba(0,0,0,.35); transition: left .3s cubic-bezier(.2,.8,.3,1), top .3s cubic-bezier(.2,.8,.3,1); }
+.wn-arrow { position: absolute; width: 14px; height: 14px; background: var(--bg-elev); transform: rotate(45deg); margin: -7px; }
+.wn-card[data-side="below"] .wn-arrow { top: 0; }
+.wn-card[data-side="above"] .wn-arrow { top: 100%; }
+.wn-card[data-side="right"] .wn-arrow { left: 0; }
+.wn-card[data-side="left"] .wn-arrow { left: 100%; }
+.wn.no-target .wn-arrow { display: none; }
+.wn-step { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--accent); }
+.wn-title { margin: 3px 0 4px; font-size: 17px; }
+.wn-text { margin: 0; font-size: 14px; line-height: 1.4; color: var(--fg-mute); }
+.wn-row { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+.wn-skip { border: 0; background: none; color: var(--fg-mute); font: inherit; font-size: 14px; cursor: pointer; padding: 6px 2px; }
+.wn-dots { flex: 1; display: flex; justify-content: center; gap: 6px; }
+.wn-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--line); }
+.wn-dots i.is-on { background: var(--accent); }
+.wn-next { min-width: 84px; }
+@media (prefers-reduced-motion: reduce) { .wn, .wn-ring, .wn-card { transition: none; } }
