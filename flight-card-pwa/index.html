@@ -20,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./app.css?v=327" />
+  <link rel="stylesheet" href="./app.css?v=353" />
 </head>
 <body>
   <!-- Pinned as one block, so the flight strip never slides behind the bar. -->
@@ -39,11 +39,14 @@
         <!-- "•••": a native <details>, so it opens even if the page's script
              is frozen — Reload in it must keep working then (it's a plain
              link for exactly that reason). -->
+        <!-- This phase's apps (Brief / In flight), one tap; ••• → Apps chooses them. -->
+        <button id="app-launch" class="app-launch" type="button" hidden><i class="al-icons"></i><span></span></button>
         <details id="more-menu" class="more-menu">
           <summary class="btn icon-btn" title="More" aria-label="More">
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
           </summary>
           <div class="more-pop" role="menu">
+            <button id="apps-btn" data-action="apps" class="more-item" role="menuitem"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg><span>Apps</span></button>
             <button id="new-flight" data-action="new-flight" class="more-item" role="menuitem"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
             <path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 1 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z" fill="currentColor"/>
           </svg><span>New flight</span></button>
@@ -66,6 +69,7 @@
             <path d="M3 16.5l9 5 9-5"/>
           </svg><span>737 NG Inside</span></button>
             <button id="report-btn" data-action="report" class="more-item" role="menuitem"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></svg><span>Report an issue</span></button>
+            <button id="whatsnew-btn" data-action="whatsnew" class="more-item" role="menuitem"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.4 5.2L20 9l-4 3.9.9 5.6L12 15.8 7.1 18.5 8 12.9 4 9l5.6-.8z"/></svg><span>What’s new</span></button>
             <a id="guide-link" class="more-item" href="./menu.html" role="menuitem"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.4"/><circle cx="12" cy="16.8" r=".6" fill="currentColor"/></svg><span>How to use</span></a>
             <!-- Not a .more-item: choosing a theme keeps the menu open, so the
                  pilot sees the change and can pick again. -->
@@ -258,6 +262,8 @@
       </div>
     </div>
   </div>
+  <!-- The apps button's panel (openAppPop): opens by the button, down / up / sideways. -->
+  <div id="app-pop" class="app-pop" role="menu" aria-label="Apps" hidden></div>
   <nav class="tabbar" aria-label="Main">
     <button id="tab-before" data-tb="brief" data-phase-set="before" class="tab" type="button">
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 1 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z" fill="currentColor"/></svg><span>Brief</span>
@@ -471,6 +477,18 @@
 
   <!-- "Clear this flight": the one place the main screen erases anything.
        Rows are filled by openClearSheet in app.js. -->
+  <!-- Apps: the pilot's flying apps, one tap each (modules/launcher.js). -->
+  <div id="apps-overlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="apps-label">
+    <div class="ocr-sheet apps-sheet">
+      <div class="pad-head">
+        <span id="apps-label" class="pad-label">Apps</span>
+        <button id="apps-edit" class="btn ghost-btn" type="button">Edit</button>
+        <button id="apps-close" class="btn icon-btn" aria-label="Close">✕</button>
+      </div>
+      <div id="apps-body"></div>
+    </div>
+  </div>
+
   <div id="clear-overlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="clear-label">
     <div class="ocr-sheet">
       <div class="pad-head">
@@ -844,6 +862,7 @@
         <button type="button" class="apt-fmt-btn" data-brush-undo title="Undo" aria-label="Undo the last highlight" disabled>↶</button>
         <button type="button" class="apt-fmt-btn" data-brush-redo title="Redo" aria-label="Redo" disabled>↷</button>
       </div>
+      <div id="mynote-date" class="note-date note-date-top" hidden></div>
       <div id="mynote-body" class="airport-notes mynote-body" contenteditable="true"
            role="textbox" aria-multiline="true" aria-label="Note"
            data-placeholder="Write anything you want to keep — frequencies, what to do in LVP, MEL items, diversion plans…"></div>
@@ -961,6 +980,7 @@
           <div id="airport-notes" class="airport-notes" contenteditable="true"
                role="textbox" aria-multiline="true" aria-label="Personal note"
                data-placeholder="Parking, customs, handling, good coffee — anything you want to remember about this station."></div>
+          <div id="airport-notes-date" class="note-date" hidden></div>
           <!-- Social note — synced from the Apple Notes folder via the Mac.
                A rendered div, not a textarea: the feed carries formatting
                (bold, underline, colours, bullets) and a textarea showed it as
@@ -970,6 +990,7 @@
           <div id="airport-social" class="airport-notes hidden" contenteditable="true"
                role="textbox" aria-multiline="true" aria-label="Social note"
                data-placeholder="Shared / crew-sourced notes for this station. Set a feed URL in Settings → Social notes to sync them from your Apple Notes."></div>
+          <div id="airport-social-date" class="note-date" hidden></div>
           <div id="airport-social-hint" class="airport-social-hint muted small hidden"></div>
         </div>
       </div>
@@ -1130,6 +1151,6 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./app.js?v=327"></script>
+  <script type="module" src="./app.js?v=353"></script>
 </body>
 </html>

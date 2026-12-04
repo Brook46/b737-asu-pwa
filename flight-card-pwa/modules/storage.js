@@ -9,9 +9,9 @@
 //   history:  [ same shape as current, latest first, capped to HISTORY_MAX ]
 // }
 
-import { flipName } from './roster.js?v=327';
-import { dateTs, legTs } from './dates.js?v=327';
-import { CREW_KEYS, CREW_FIELDS, EXTRA_CPT_KEYS, EXTRA_FO_KEYS, CABIN_KEYS, intoSlots } from './crew.js?v=327';
+import { flipName } from './roster.js?v=353';
+import { dateTs, legTs } from './dates.js?v=353';
+import { CREW_KEYS, CREW_FIELDS, EXTRA_CPT_KEYS, EXTRA_FO_KEYS, CABIN_KEYS, intoSlots } from './crew.js?v=353';
 // The relief-pilot slots before v18 (see the v18 migration).
 const RELIEF_KEYS = ['rp1', 'rp2', 'rp3'];
 
@@ -290,8 +290,10 @@ function read() {
   if (cache) return cache;
   let raw;
   try { raw = localStorage.getItem(KEY); } catch { raw = null; }
-  if (!raw) { cache = freshState(); return cache; }
-  try {
+  // A fresh install goes through the same defaults below (it used to return
+  // here, without the Notes tab's starter notes — Notes then failed to open).
+  if (!raw) cache = freshState();
+  else try {
     const parsed = JSON.parse(raw);
     cache = migrate(parsed);
   } catch {
@@ -554,6 +556,10 @@ function migrate(s) {
     //                 external feed (see the social-feed sync in app.js).
     airportNotes:  (s.airportNotes  && typeof s.airportNotes  === 'object') ? s.airportNotes  : {},
     airportSocial: (s.airportSocial && typeof s.airportSocial === 'object') ? s.airportSocial : {},
+    // When each was last updated (ms): the personal note when edited here,
+    // the social note from Apple Notes' own modification date (the feed).
+    airportNotesAt:  (s.airportNotesAt  && typeof s.airportNotesAt  === 'object') ? s.airportNotesAt  : {},
+    airportSocialAt: (s.airportSocialAt && typeof s.airportSocialAt === 'object') ? s.airportSocialAt : {},
     // The Notes tab's named notes (read() seeds them when absent).
     ...(Array.isArray(s.myNotes) ? { myNotes: s.myNotes } : {}),
   };
@@ -878,8 +884,23 @@ export function setAirportNote(icao, text) {
   const s = read();
   if (!s.airportNotes || typeof s.airportNotes !== 'object') s.airportNotes = {};
   const t = String(text || '');
+  if (!s.airportNotesAt || typeof s.airportNotesAt !== 'object') s.airportNotesAt = {};
+  if (t !== (s.airportNotes[k] || '')) { if (t) s.airportNotesAt[k] = Date.now(); else delete s.airportNotesAt[k]; }
   if (t) s.airportNotes[k] = t;
   else delete s.airportNotes[k];
+  scheduleWrite();
+}
+// When a note was last updated (ms, or 0 when unknown).
+export function airportNoteAt(icao) { return Number((read().airportNotesAt || {})[String(icao || '').trim().toUpperCase()]) || 0; }
+export function airportSocialAt(icao) { return Number((read().airportSocialAt || {})[String(icao || '').trim().toUpperCase()]) || 0; }
+// The feed's dates (Apple Notes' modification time), replacing the old set.
+export function setAirportSocialDates(map) {
+  const out = {};
+  for (const [code, v] of Object.entries(map || {})) {
+    const t = typeof v === 'number' ? v : Date.parse(v);
+    if (code && t > 0) out[String(code).trim().toUpperCase()] = t;
+  }
+  read().airportSocialAt = out;
   scheduleWrite();
 }
 
@@ -1638,7 +1659,7 @@ export function addBlankLeg() {
 export function getMyNotes() { return read().myNotes; }
 export function getMyNote(id) { return read().myNotes.find(n => n.id === id) || null; }
 export function addMyNote(name) {
-  const n = { id: 'n' + Date.now().toString(36), name: String(name || 'Note').trim() || 'Note', html: '' };
+  const n = { id: 'n' + Date.now().toString(36), name: String(name || 'Note').trim() || 'Note', html: '', updatedAt: Date.now() };
   read().myNotes.push(n);
   scheduleWrite();
   return n;
@@ -1657,7 +1678,10 @@ export function setMyNoteMeta(id, { color, group } = {}) {
 }
 export function setMyNoteHtml(id, html) {
   const n = getMyNote(id);
-  if (n) { n.html = String(html || ''); scheduleWrite(); }
+  if (!n) return;
+  const h = String(html || '');
+  if (h !== n.html) n.updatedAt = Date.now();
+  n.html = h; scheduleWrite();
 }
 export function deleteMyNote(id) {
   const s = read();

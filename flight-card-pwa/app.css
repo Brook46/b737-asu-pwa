@@ -5419,3 +5419,275 @@ body.tb-editing .tab.is-lift { color: #ff3b30; opacity: .85; }
 .tb-eye svg { width: 15px; height: 15px; }
 .tb-eye:not(.is-hid) { color: var(--accent); }
 .tb-where { cursor: default; background: none; }
+
+/* ---------- Every window floats (like PA) ----------
+   No window is stuck to the bottom edge any more: each is a rounded card
+   below the status bar, with a gap at the bottom; a short one is only as
+   tall as it needs. Full-screen and docked windows keep their own rules. */
+.overlay {
+  align-items: flex-start;
+  padding: var(--top-clear) 8px max(env(safe-area-inset-bottom, 0px), 12px);
+}
+.overlay > .ocr-sheet {
+  border-radius: 18px;
+  max-height: calc(100vh - var(--top-clear) - max(env(safe-area-inset-bottom, 0px), 12px));
+  max-height: calc(100dvh - var(--top-clear) - max(env(safe-area-inset-bottom, 0px), 12px));
+  padding-bottom: 14px;
+  box-shadow: 0 12px 40px rgba(0,0,0,.28);
+}
+@keyframes fc-float-in { from { transform: translateY(-10px) scale(.98); opacity: 0; } to { transform: none; opacity: 1; } }
+.overlay:not(.hidden) > .ocr-sheet { animation: fc-float-in .28s var(--ease-sheet); }
+@media (prefers-reduced-motion: reduce) { .overlay:not(.hidden) > .ocr-sheet { animation: none; } }
+/* Keep as they were: full screen, docked, centred. */
+.embed-overlay, #airport-overlay.notes-full, #mynotes-overlay.is-full, .overlay:has(> .route-sheet.is-full) { padding: 0; }
+#route-overlay.is-docked { padding: 0; }
+#landing-overlay { align-items: center; }
+.overlay > .route-sheet.is-full { border-radius: 0; max-height: none; box-shadow: none; }
+#route-overlay.is-docked > .route-sheet { border-radius: 0; max-height: none; box-shadow: none; padding-bottom: 12px; animation: none; }
+/* Floating windows sit in the middle of the screen (a tall one fills the
+   height between the status bar and the bottom gap, so it looks the same). */
+.overlay,
+#pa-overlay, #mynotes-overlay, #settings-overlay, #pay-overlay,
+#logbook-overlay, #analytics-overlay, #crewnotes-overlay, #export-overlay, #wx-overlay { align-items: center; }
+#airport-overlay.notes-full, .embed-overlay { align-items: stretch; }
+@keyframes fc-float-in { from { transform: scale(.96); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* ---------- Apps panel ---------- */
+.apps-sheet { max-width: 560px; }
+.apps-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 16px 8px; padding: 6px 2px 4px; }
+.app-tile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
+.app-ico {
+  -webkit-appearance: none; appearance: none; cursor: pointer;
+  width: 62px; height: 62px; border: 0; border-radius: 15px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--c) 80%, #fff), var(--c));
+  color: #fff; font: 700 22px/1 -apple-system, system-ui, sans-serif; letter-spacing: .02em;
+  box-shadow: 0 2px 6px rgba(0,0,0,.18);
+}
+.app-ico:active { transform: scale(.94); }
+.app-name { max-width: 100%; font-size: 12px; color: var(--fg); text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-rm {
+  position: absolute; top: -6px; left: calc(50% - 38px); width: 22px; height: 22px; border-radius: 50%; border: 0; padding: 0;
+  background: #ff3b30; color: #fff; font: 700 16px/22px -apple-system, system-ui, sans-serif; cursor: pointer;
+}
+.app-move { display: flex; gap: 14px; }
+.app-move button, .app-move i { width: 26px; height: 22px; border: 0; border-radius: 6px; background: var(--bg-sunk); color: var(--fg); font: 600 16px/22px inherit; cursor: pointer; }
+.app-move i { visibility: hidden; }
+.apps-add { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; padding-top: 10px; border-top: 0.5px solid var(--line); }
+.apps-sub { font-size: 12px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; color: var(--fg-mute); }
+.apps-presets { display: flex; flex-wrap: wrap; gap: 8px; }
+.apps-add input { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--fg); font: inherit; font-size: 16px; }
+.apps-kind { display: flex; gap: 6px; }
+.apps-kind button { flex: 1; border: 0; border-radius: 999px; padding: 7px 12px; font: inherit; font-size: 14px; background: var(--bg-sunk); color: var(--fg); cursor: pointer; }
+.apps-kind button.is-on { background: var(--accent); color: #fff; font-weight: 600; }
+.apps-form-btns { display: flex; gap: 8px; justify-content: flex-end; }
+
+/* The launch pill above the bar, and the button settings in Apps. */
+.app-launch {
+  -webkit-appearance: none; appearance: none; position: fixed; z-index: 45;
+  right: max(12px, env(safe-area-inset-right, 0px)); bottom: calc(env(safe-area-inset-bottom, 0px) + var(--tabbar-h) + 10px);
+  display: inline-flex; align-items: center; gap: 7px; max-width: min(70vw, 360px);
+  padding: 9px 14px; border: 0; border-radius: 999px; cursor: pointer;
+  background: var(--accent); color: var(--on-accent, #fff); font: inherit; font-size: 14px; font-weight: 600;
+  box-shadow: 0 6px 18px rgba(0,0,0,.25);
+}
+.app-launch[hidden], body.tb-editing .app-launch { display: none; }
+.app-launch span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-launch:active { transform: scale(.96); }
+.apps-group { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; padding-top: 10px; border-top: 0.5px solid var(--line); }
+.apps-group-head { display: flex; align-items: center; gap: 8px; }
+.apps-group-head .apps-sub { flex: 1; }
+.apps-try { padding: 5px 12px; font-size: 13px; }
+.apps-picks { display: flex; flex-wrap: wrap; gap: 6px; }
+.apps-pick {
+  -webkit-appearance: none; appearance: none; display: inline-flex; align-items: center; gap: 6px;
+  border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; background: transparent;
+  color: var(--fg); font: inherit; font-size: 14px; cursor: pointer;
+}
+.apps-pick.is-on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.apps-pick b { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; background: rgba(255,255,255,.3); font-size: 11px; }
+.apps-sc { width: 100%; box-sizing: border-box; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--fg); font: inherit; font-size: 16px; }
+.apps-group p { margin: 0; }
+
+/* App icons (Apps window, bar, launch pill, tray, lists) */
+.app-ico.has-img { background: none; box-shadow: 0 2px 6px rgba(0,0,0,.18); overflow: hidden; padding: 0; }
+.app-img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.app-ini { display: inline-flex; align-items: center; justify-content: center; font-style: normal; font-weight: 700; color: #fff;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--c) 80%, #fff), var(--c)); }
+.tab .tb-appimg { width: 26px; height: 26px; border-radius: 7px; flex: none; font-size: 11px; object-fit: cover; }
+.tb-chip .tb-appimg, .tb-ico .tb-appimg, .tb-preview .tb-appimg { width: 22px; height: 22px; border-radius: 6px; font-size: 9px; object-fit: cover; }
+.app-bar { border: 0; border-radius: 999px; padding: 3px 9px; font: inherit; font-size: 11px; font-weight: 600; background: var(--bg-sunk); color: var(--accent); cursor: pointer; }
+.app-bar.is-on { background: var(--accent); color: #fff; }
+.pick-img { width: 20px; height: 20px; border-radius: 5px; font-size: 8px; object-fit: cover; }
+.apps-pick.is-on .pick-img { box-shadow: 0 0 0 1.5px rgba(255,255,255,.8); }
+.apps-mode { display: flex; gap: 6px; }
+.apps-mode button { flex: 1; border: 0; border-radius: 999px; padding: 7px 10px; font: inherit; font-size: 13px; background: var(--bg-sunk); color: var(--fg); cursor: pointer; }
+.apps-mode button.is-on { background: var(--accent); color: #fff; font-weight: 600; }
+.apps-recipe { margin: 0; padding-left: 18px; font-size: 13px; color: var(--fg-mute); display: flex; flex-direction: column; gap: 4px; }
+.app-launch .al-icons { display: inline-flex; }
+.app-launch .al-img { width: 24px; height: 24px; border-radius: 6px; font-size: 9px; object-fit: cover; box-shadow: 0 0 0 1.5px rgba(255,255,255,.85); }
+.app-launch .al-img + .al-img { margin-left: -6px; }
+.app-launch { padding: 7px 14px 7px 8px; }
+
+/* The phase's apps button in the top bar (was a floating pill). */
+.app-launch {
+  position: static; right: auto; bottom: auto; z-index: auto; box-shadow: none;
+  display: inline-flex; align-items: center; gap: 6px; flex: none; max-width: 42vw;
+  height: 34px; padding: 0 10px 0 5px; border: 0; border-radius: 999px; cursor: pointer;
+  background: var(--accent); color: var(--on-accent, #fff); font: inherit; font-size: 13px; font-weight: 600;
+  margin-right: 6px;
+}
+.app-launch.is-setup { background: var(--bg-sunk); color: var(--accent); padding-left: 8px; }
+.app-launch[hidden] { display: none; }
+.app-launch .al-img { width: 24px; height: 24px; }
+.app-launch .al-grid { width: 18px; height: 18px; }
+@media (max-width: 560px) { .app-launch span { display: none; } .app-launch { padding: 0 5px; } .app-launch.is-setup { padding: 0 8px; } }
+
+/* Apps → Edit: jiggle and drag, like the bottom bar */
+.apps-grid.is-editing { touch-action: none; -webkit-user-select: none; user-select: none; }
+.apps-grid.is-editing .app-tile { cursor: grab; }
+.apps-grid.is-editing .app-ico { animation: tb-jiggle .26s ease-in-out infinite alternate; }
+.apps-grid.is-editing .app-tile:nth-child(even) .app-ico { animation-delay: -.13s; animation-direction: alternate-reverse; }
+.apps-grid .app-tile.is-drag { z-index: 3; }
+.apps-grid .app-tile.is-drag .app-ico { animation: none; transform: scale(1.15); box-shadow: 0 10px 24px rgba(0,0,0,.3); }
+.apps-grid .app-ico img, .apps-grid .app-ico { -webkit-user-drag: none; }
+.app-rm { z-index: 2; }
+@media (prefers-reduced-motion: reduce) { .apps-grid.is-editing .app-ico { animation: none; } }
+.apps-hint { margin: 4px 2px 0; text-align: center; }
+.app-dup { font-size: 10px; color: var(--warn, #ff9500); text-align: center; line-height: 1.2; max-width: 100%; }
+
+/* Top-bar apps button: an icon only — the app's, or a folder of several. */
+.app-launch, .app-launch.is-setup { width: 36px; height: 36px; padding: 0; justify-content: center; gap: 0; border-radius: 10px; background: transparent; margin-right: 6px; }
+.app-launch.is-setup { background: var(--bg-sunk); color: var(--accent); }
+.app-launch span { display: none; }
+.app-launch .al-img { width: 32px; height: 32px; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,.25); font-size: 11px; }
+.al-folder {
+  display: grid; grid-template-columns: repeat(2, 13px); grid-auto-rows: 13px; gap: 2px; padding: 2px;
+  width: 32px; height: 32px; box-sizing: border-box; place-content: center;
+  border-radius: 9px; background: color-mix(in srgb, var(--fg) 14%, transparent);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+}
+.al-mini { width: 13px; height: 13px; border-radius: 3.5px; object-fit: cover; font-size: 5px; }
+.app-launch.is-next .al-img { box-shadow: 0 0 0 2px var(--accent); }
+.app-launch:active { transform: scale(.92); }
+
+/* The apps panel by the button */
+.app-pop {
+  position: fixed; z-index: 70; width: min(340px, calc(100vw - 16px)); box-sizing: border-box;
+  max-height: calc(100vh - 16px); overflow-y: auto;
+  padding: 10px 10px 12px; border-radius: 18px;
+  background: var(--glass-bg-strong); border: 0.5px solid var(--line);
+  backdrop-filter: saturate(180%) blur(var(--glass-blur)); -webkit-backdrop-filter: saturate(180%) blur(var(--glass-blur));
+  box-shadow: 0 14px 40px rgba(0,0,0,.32);
+}
+.app-pop[hidden] { display: none; }
+.app-pop.is-in { animation: ap-in .2s cubic-bezier(.2,.9,.3,1.15); }
+@keyframes ap-in { from { transform: scale(.85); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .app-pop.is-in { animation: none; } }
+.ap-head { display: flex; align-items: center; justify-content: space-between; margin: 0 4px 8px; font-size: 12px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; color: var(--fg-mute); }
+.ap-edit { border: 0; background: none; color: var(--accent); font: inherit; font-size: 13px; font-weight: 600; text-transform: none; letter-spacing: 0; cursor: pointer; padding: 2px 4px; }
+.ap-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 10px 4px; }
+.ap-app { -webkit-appearance: none; appearance: none; border: 0; background: none; padding: 4px 0; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; gap: 5px; color: var(--fg); font: inherit; min-width: 0; position: relative; }
+.ap-ico { width: 54px; height: 54px; border-radius: 13px; overflow: hidden; box-shadow: 0 2px 6px rgba(0,0,0,.2); display: flex; }
+.ap-ico .app-ini { width: 100%; height: 100%; font-size: 19px; }
+.ap-name { font-size: 11px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ap-app:active .ap-ico { transform: scale(.92); }
+.ap-app.is-done .ap-ico { opacity: .45; }
+.ap-app.is-done::after { content: '✓'; position: absolute; top: 0; right: calc(50% - 32px); width: 18px; height: 18px; border-radius: 50%; background: var(--good, #34c759); color: #fff; font-size: 11px; line-height: 18px; text-align: center; font-weight: 700; }
+.ap-app.is-next .ap-ico { box-shadow: 0 0 0 3px var(--accent), 0 2px 6px rgba(0,0,0,.2); }
+.ap-all { display: block; width: 100%; margin-top: 12px; padding: 11px 12px; border: 0; border-radius: 12px; cursor: pointer;
+  background: var(--accent); color: var(--on-accent, #fff); font: inherit; font-size: 15px; font-weight: 700; }
+.ap-all small { font-weight: 500; opacity: .85; }
+.ap-stop { display: block; margin: 8px auto 0; border: 0; background: none; color: var(--fg-mute); font: inherit; font-size: 13px; cursor: pointer; }
+
+/* Icons-only strip: a column (down from the top bar / up from the bottom bar)
+   or a row when a column won't fit. */
+.app-pop { width: auto; padding: 6px; border-radius: 20px; display: flex; gap: 6px; overflow: visible; max-height: none; }
+.app-pop[hidden] { display: none; }
+.app-pop.ap-col { flex-direction: column; }
+.app-pop.ap-row { flex-direction: row; }
+.app-pop .ap-app { padding: 0; }
+.app-pop .ap-ico { width: 50px; height: 50px; border-radius: 12px; }
+.ap-more { -webkit-appearance: none; appearance: none; width: 50px; height: 30px; border: 0; border-radius: 10px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; background: var(--bg-sunk); color: var(--fg-mute); }
+.app-pop.ap-row .ap-more { width: 30px; height: 50px; }
+
+/* "Updated …" under a note */
+.note-date { margin: 4px 2px 0; font-size: 12px; color: var(--fg-mute); text-align: end; }
+.note-date[hidden] { display: none; }
+.note-date-top { margin: 0 2px 6px; text-align: start; }
+.note-date.is-unknown { font-style: italic; opacity: .8; }
+
+/* Update all: the first tile in the panel, and its setting */
+.ap-update .ap-ico { align-items: center; justify-content: center; background: var(--accent); color: #fff; }
+.apps-switch { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--fg-mute); cursor: pointer; }
+.apps-switch input { width: 20px; height: 20px; accent-color: var(--accent); }
+.apps-lbl { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--fg-mute); }
+
+/* Apps window, simplified */
+.apps-offer .app-ico { opacity: .9; }
+.app-plus { position: absolute; top: -6px; left: -6px; width: 22px; height: 22px; border-radius: 50%; background: #34c759; color: #fff;
+  font: normal 700 16px/22px -apple-system, system-ui, sans-serif; text-align: center; }
+.apps-offer .app-ico { position: relative; overflow: visible; }
+.apps-offer .app-ico img { border-radius: 15px; }
+.apps-other { align-self: flex-start; }
+.sc-ico { width: 64px; height: 64px; border-radius: 15px; overflow: hidden; padding: 0; }
+.sc-ico .app-img { width: 100%; height: 100%; }
+
+/* Apps → Edit drag on iPadOS: the picture never takes the touch (no system
+   image drag or callout), and nothing gets text-selected. */
+.apps-grid img { pointer-events: none; -webkit-user-drag: none; }
+.apps-grid.is-editing, .apps-grid.is-editing * { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.apps-grid.is-editing .app-tile { touch-action: none; }
+
+/* What's new: dim, a lit ring round the thing, a card with an arrow */
+.wn { position: fixed; inset: 0; z-index: 130; opacity: 0; transition: opacity .2s ease; }
+.wn.is-in { opacity: 1; }
+.wn-ring { position: fixed; border-radius: 14px; box-shadow: 0 0 0 9999px rgba(0,0,0,.6), 0 0 0 3px var(--accent); transition: all .3s cubic-bezier(.2,.8,.3,1); pointer-events: auto; }
+.wn.no-target .wn-ring { box-shadow: 0 0 0 9999px rgba(0,0,0,.6); width: 0 !important; height: 0 !important; }
+.wn-card { position: fixed; width: min(300px, calc(100vw - 24px)); box-sizing: border-box; padding: 14px 16px 12px; border-radius: 16px;
+  background: var(--bg-elev); color: var(--fg); box-shadow: 0 12px 36px rgba(0,0,0,.35); transition: left .3s cubic-bezier(.2,.8,.3,1), top .3s cubic-bezier(.2,.8,.3,1); }
+.wn-arrow { position: absolute; width: 14px; height: 14px; background: var(--bg-elev); transform: rotate(45deg); margin: -7px; }
+.wn-card[data-side="below"] .wn-arrow { top: 0; }
+.wn-card[data-side="above"] .wn-arrow { top: 100%; }
+.wn-card[data-side="right"] .wn-arrow { left: 0; }
+.wn-card[data-side="left"] .wn-arrow { left: 100%; }
+.wn.no-target .wn-arrow { display: none; }
+.wn-step { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--accent); }
+.wn-title { margin: 3px 0 4px; font-size: 17px; }
+.wn-text { margin: 0; font-size: 14px; line-height: 1.4; color: var(--fg-mute); }
+.wn-row { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+.wn-skip { border: 0; background: none; color: var(--fg-mute); font: inherit; font-size: 14px; cursor: pointer; padding: 6px 2px; }
+.wn-dots { flex: 1; display: flex; justify-content: center; gap: 6px; }
+.wn-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--line); }
+.wn-dots i.is-on { background: var(--accent); }
+.wn-next { min-width: 84px; }
+@media (prefers-reduced-motion: reduce) { .wn, .wn-ring, .wn-card { transition: none; } }
+
+/* What's new, pencil style: red pencil loop and arrow, a handwritten note on
+   paper in a sketchy box. Noteworthy is built into iPadOS (works offline). */
+.wn-ring { box-shadow: 0 0 0 9999px rgba(0,0,0,.55); }
+.wn-ink { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; overflow: visible; }
+.wn-pen { fill: none; stroke: #e0302f; stroke-linecap: round; stroke-linejoin: round;
+  stroke-dasharray: 1; stroke-dashoffset: 1; animation: wn-draw .45s ease-out forwards; }
+.wn-faint { stroke-opacity: .55; }
+@keyframes wn-draw { to { stroke-dashoffset: 0; } }
+.wn-card {
+  width: min(290px, calc(100vw - 24px)); padding: 14px 16px 10px;
+  background: #fffdf5; color: #222; box-shadow: 0 10px 28px rgba(0,0,0,.35), inset 0 0 0 1px rgba(0,0,0,.04);
+  border: 2px solid #2b2b2b; border-radius: 255px 18px 225px 16px / 16px 225px 18px 255px;
+  font-family: "Noteworthy", "Bradley Hand", "Chalkboard SE", "Marker Felt", "Comic Sans MS", cursive;
+  transform: rotate(-1.2deg);
+}
+.wn-arrow { display: none; }
+.wn-step { font-family: inherit; font-size: 13px; font-weight: 700; letter-spacing: 0; text-transform: none; color: #e0302f; }
+.wn-title { font-family: inherit; margin: 2px 0 2px; font-size: 22px; font-weight: 700; color: #1d1d1d; }
+.wn-text { font-family: inherit; font-size: 16px; line-height: 1.35; color: #333; }
+.wn-row { margin-top: 8px; }
+.wn-skip { font-family: inherit; font-size: 15px; color: #888; }
+.wn-dots { gap: 10px; }
+.wn-dots i { width: auto; height: auto; background: none; font-style: normal; font-size: 15px; color: #aaa; }
+.wn-dots i.is-on { background: none; color: #1d1d1d; font-weight: 700; text-decoration: underline wavy #e0302f; text-underline-offset: 3px; }
+.wn-next { -webkit-appearance: none; appearance: none; border: 0; background: none; cursor: pointer; padding: 4px 2px; min-width: 0;
+  font-family: inherit; font-size: 19px; font-weight: 700; color: #e0302f; }
+@media (prefers-reduced-motion: reduce) { .wn-pen { animation: none; stroke-dashoffset: 0; } }

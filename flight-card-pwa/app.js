@@ -1,19 +1,21 @@
 // app.js — bootstrap: theme, header (clocks + tail/flt), sections, overlays, SW.
 
-import { DUTY_KINDS } from './modules/duties.js?v=327';
-import { CREW_KEYS, crewShort, crewLabel, slotsToShow } from './modules/crew.js?v=327';
-import * as storage from './modules/storage.js?v=327';
-import * as socialChanges from './modules/social-changes.js?v=327';
-import * as dataCard from './modules/data-card.js?v=327';
-import * as checklist from './modules/checklist.js?v=327';
-import * as speeches from './modules/speeches.js?v=327';
-import { lookupRoute, normaliseFlightNumber, displayFlight } from './modules/ly-routes.js?v=327';
-import * as strip from './modules/flight-strip.js?v=327';
-import * as al from './modules/altn.js?v=327';
-import * as tabbar from './modules/tabbar.js?v=327';
-import { autoPhase } from './modules/phase.js?v=327';
-import { initTheme, cycleTheme, setTheme, toast, showOverlay, hideOverlay, raiseOverlay } from './modules/ui.js?v=327';
-import { rollingTs, dateTs, yearOf, yearPast, legTs, legPlanActual } from './modules/dates.js?v=327';
+import { DUTY_KINDS } from './modules/duties.js?v=353';
+import { CREW_KEYS, crewShort, crewLabel, slotsToShow } from './modules/crew.js?v=353';
+import * as storage from './modules/storage.js?v=353';
+import * as socialChanges from './modules/social-changes.js?v=353';
+import * as dataCard from './modules/data-card.js?v=353';
+import * as checklist from './modules/checklist.js?v=353';
+import * as speeches from './modules/speeches.js?v=353';
+import { lookupRoute, normaliseFlightNumber, displayFlight } from './modules/ly-routes.js?v=353';
+import * as strip from './modules/flight-strip.js?v=353';
+import * as al from './modules/altn.js?v=353';
+import * as tabbar from './modules/tabbar.js?v=353';
+import * as launcher from './modules/launcher.js?v=353';
+import * as whatsnew from './modules/whatsnew.js?v=353';
+import { autoPhase } from './modules/phase.js?v=353';
+import { initTheme, cycleTheme, setTheme, toast, showOverlay, hideOverlay, raiseOverlay } from './modules/ui.js?v=353';
+import { rollingTs, dateTs, yearOf, yearPast, legTs, legPlanActual } from './modules/dates.js?v=353';
 
 const $ = (id) => document.getElementById(id);
 
@@ -26,7 +28,7 @@ window.fcToast = toast;  // expose for modules that don't import ui
 // silently in the console and the tapped button just does nothing.
 // Throttled: an offline burst shows ONE toast, not ten.
 // Errors kept for "Report an issue" (modules/report.js), from the first moment.
-import('./modules/report.js?v=327').then(m => m.watch()).catch(() => {});
+import('./modules/report.js?v=353').then(m => m.watch()).catch(() => {});
 let lastRejToastAt = 0;
 window.addEventListener('unhandledrejection', (e) => {
   console.warn('[fc] unhandled rejection', e.reason);
@@ -334,7 +336,7 @@ queueMicrotask(() => { try {
 // Logbook auto-push (hosted .ics the calendar apps subscribe to) — wired
 // off the critical path; the module further defers its first push by 8s
 // and only hits the network when the calendar content actually changed.
-import('./modules/logbook-push.js?v=327').then(m => m.init())
+import('./modules/logbook-push.js?v=353').then(m => m.init())
   .catch(err => console.warn('logbook-push init failed', err));
 // If this load came from tapping the header ↻, refresh every remote source
 // too. Deferred so it never competes with first paint (and so the functions
@@ -351,7 +353,7 @@ async function consumeRosterFromUrl() {
   const raw = q.get('roster');
   if (!raw) return;
   try {
-    const { parseRoster } = await import('./modules/roster.js?v=327');
+    const { parseRoster } = await import('./modules/roster.js?v=353');
     const parsed = parseRoster(raw);
     if (parsed) {
       await applyRoster(parsed);
@@ -474,6 +476,7 @@ function paintTabs() {
   const page = open && !floatPref.on;   // a floating checklist leaves the screen under it the current tab
   const phase = document.body.dataset.phase;
   $('tab-checklist').classList.toggle('is-on', open);
+  try { paintLaunch(); } catch {}
   document.querySelectorAll('.tabbar [data-phase-set]').forEach(b => {
     b.classList.toggle('is-on', !page && b.dataset.phaseSet === phase);
   });
@@ -483,7 +486,7 @@ async function syncRouteDock(key, focus) {
   const was = dockedKey;
   dockedKey = key;
   try {
-    const ru = await import('./modules/route-ui.js?v=327');
+    const ru = await import('./modules/route-ui.js?v=353');
     ru.wire();
     if (key && key === was) ru.focusAirport(focus);
     else if (key) await ru.dock({ focus });
@@ -539,7 +542,7 @@ async function wxTimeFor(end, leg = storage.getLegs()[storage.getLegIndex()] || 
   const alt = code || altnFor(arr);
   if (!Number.isFinite(base) || !alt) return { ms: NaN };
   try {
-    const [ri, pr] = await Promise.all([import('./modules/route-info.js?v=327'), import('./modules/plan-route.js?v=327')]);
+    const [ri, pr] = await Promise.all([import('./modules/route-info.js?v=353'), import('./modules/plan-route.js?v=353')]);
     const db = await ri.loadDb();
     const a = ri.findAirport(db, arr), b = ri.findAirport(db, alt);
     if (!a || !b) return { ms: NaN };
@@ -568,9 +571,9 @@ async function paintBeforeWx(leg, force = false) {
     .map(([src, name, code]) => [src, name, String(code || '').toUpperCase()]).filter(e => e[2]);
   let wx, ru;
   try {
-    wx = await import('./modules/wx.js?v=327');
-    ru = await import('./modules/route-ui.js?v=327');
-    seenMod ||= await import('./modules/seen.js?v=327');
+    wx = await import('./modules/wx.js?v=353');
+    ru = await import('./modules/route-ui.js?v=353');
+    seenMod ||= await import('./modules/seen.js?v=353');
     await wx.codesReady();
   } catch { return; }
   // Coloured by the Route card's own rules, so the two always agree.
@@ -658,7 +661,7 @@ function atisAirports() {
 async function refreshAtisAll(force = false) {
   if (navigator.onLine === false || document.visibilityState === 'hidden') return;
   let wx;
-  try { wx = await import('./modules/wx.js?v=327'); await wx.codesReady(); } catch { return; }
+  try { wx = await import('./modules/wx.js?v=353'); await wx.codesReady(); } catch { return; }
   await Promise.all(atisAirports().map(c => wx.fetchWx(c, { force }).catch(() => null)));
   syncCardAtis(wx);
   try { window.dispatchEvent(new CustomEvent('fc:atis-updated')); } catch {}
@@ -719,7 +722,7 @@ $('before-wx').addEventListener('submit', async (e) => {
   if (code) {
     // An airport the app knows (either code), or any four letters.
     let known = /^[A-Z]{4}$/.test(code);
-    try { const ri = await import('./modules/route-info.js?v=327'); known = known || !!ri.findAirport(await ri.loadDb(), code); } catch {}
+    try { const ri = await import('./modules/route-info.js?v=353'); known = known || !!ri.findAirport(await ri.loadDb(), code); } catch {}
     if (!known) { toast(`${code} isn't an airport the app knows`); return; }
   }
   if (!code) { altnEditing = false; paintBeforeWx(leg); return; }
@@ -831,7 +834,7 @@ async function paintTlvBoard(force = false) {
   const seq = (paintTlvBoard.seq = (paintTlvBoard.seq || 0) + 1);
   const leg = storage.getLegs()[storage.getLegIndex()] || null;
   let tb = null;
-  try { tb = await import('./modules/tlv-board.js?v=327'); } catch {}
+  try { tb = await import('./modules/tlv-board.js?v=353'); } catch {}
   if (!leg || !tb || !tb.applies(leg)) { el.hidden = true; return; }
   const b = await tb.boardFor(leg, { force });
   if (seq !== paintTlvBoard.seq) return;          // the leg changed meanwhile
@@ -867,7 +870,7 @@ async function paintFdpChip() {
   if (!el) return;
   const seq = (paintFdpChip.seq = (paintFdpChip.seq || 0) + 1);
   try {
-    const ftl = await import('./modules/ftl.js?v=327');
+    const ftl = await import('./modules/ftl.js?v=353');
     if (seq !== paintFdpChip.seq) return;
     const now = Date.now();
     const r = ftl.evaluate({ legs: storage.everyLeg(), duties: [], activeLeg: storage.getLegs()[storage.getLegIndex()], opts: { extOf: ftlExtOf, etaOf: ftlEtaOf }, taxiOf: taxiMinutes, now });
@@ -1652,8 +1655,329 @@ const TOP_ACTIONS = {
   'mynotes':         () => openMyNotes(),
   'leg-next':        () => pickLeg(storage.getLegIndex() + 1),
   'report':          () => reportIssue(),
+  'whatsnew':        () => { const t = whatsnew.TOURS[0]; if (t) whatsnew.show(t); },
+  'apps':            (e, btn) => (btn?.closest('.tabbar') ? ($('app-pop').hidden ? openAppPop(btn) : closeAppPop()) : openApps()),
+  'open-app':        (e, btn) => openAppById(btn.dataset.app),
   'ctot-bell':       () => { try { onBellTap(); } catch (err) { console.warn('bell tap failed', err); } },
 };
+// ---------- Apps: the pilot's flying apps, one tap each ----------
+// Tap a tile → that app (its own link, or a Shortcut of that name). Edit →
+// add from the list or your own, rename, reorder, take off. iOS shows one
+// app at a time, so this is how a few are reached fast.
+let appsEditing = false, appsForm = null;   // appsForm: { id?, name, kind, value }
+const appColor = (name) => {
+  let h = 0; for (const ch of String(name)) h = (h * 31 + ch.charCodeAt(0)) % 360;
+  return `hsl(${h} 55% 45%)`;
+};
+const appInitials = (name) => String(name).split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
+// Open an app's link; if nothing happened after a moment, say why.
+function launchLink(link, name, why) {
+  if (!link) return;
+  toast(`Opening ${name}…`);
+  let left = false;
+  const gone = () => { if (document.hidden) left = true; };
+  document.addEventListener('visibilitychange', gone);
+  setTimeout(() => {
+    document.removeEventListener('visibilitychange', gone);
+    if (!left && !document.hidden) toast(why);
+  }, 2500);
+  if (/^https?:/i.test(link)) window.open(link, '_blank', 'noopener'); else location.href = link;
+}
+// Shortcut-type apps with an iCloud link (Update all): the first tap offers
+// to add the Shortcut to this iPad — iOS asks once ("Add Shortcut"); no app
+// can add one silently. After that, a tap runs it.
+const scKey = (a) => 'fc.sc.added.' + String(a.value || '').toLowerCase();
+const scAdded = (a) => { try { return !!localStorage.getItem(scKey(a)); } catch { return true; } };
+const scMark = (a) => { try { localStorage.setItem(scKey(a), '1'); } catch {} };
+let scPending = null;
+function installShortcut(a) {
+  const link = launcher.installOf(a); if (!link) return;
+  scPending = a;
+  window.open(link, '_blank', 'noopener');
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || !scPending) return;
+  const a = scPending; scPending = null; scMark(a);
+  $('sc-sheet')?.remove();
+  toast(`“${a.value}” added — tap ${a.name} to run it`);
+});
+function scSheet(a) {
+  $('sc-sheet')?.remove();
+  const box = document.createElement('div');
+  box.id = 'sc-sheet'; box.className = 'calm'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true');
+  box.innerHTML = `<div class="calm-card">
+    <div class="calm-ico sc-ico">${appIconHtml(a)}</div>
+    <h2 class="calm-title">${escapeHtml(a.name)} uses a Shortcut</h2>
+    <p class="calm-text">Add it to this iPad once: tap <b>Add the Shortcut</b>, then <b>Add Shortcut</b> in the Shortcuts app. Come back and tap ${escapeHtml(a.name)} — ${a.id === 'update' ? 'it opens all the apps together' : 'it opens the app'}.</p>
+    <button type="button" class="btn primary block" data-sc="add">Add the Shortcut</button>
+    <div class="calm-row"><button type="button" class="btn" data-sc="have">It’s already added</button><button type="button" class="btn" data-sc="later">Not now</button></div>
+  </div>`;
+  box.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-sc]');
+    if (!b && e.target !== box) return;
+    const what = b?.dataset.sc || 'later';
+    if (what === 'add') { installShortcut(a); return; }
+    box.remove();
+    if (what === 'have') { scMark(a); openApp(a); }
+  });
+  document.body.append(box);
+}
+function openApp(a) {
+  if (!a) return;
+  if (launcher.installOf(a) && !scAdded(a)) { scSheet(a); return; }
+  launchLink(launcher.linkOf(a), a.name, appWhy(a));
+}
+const appWhy = (a) => a.kind === 'shortcut' ? `Didn’t open — is there a Shortcut named “${a.value}”?` : `Didn’t open — is ${a.name} installed?`;
+function openAppById(id) { openApp(launcher.list().find(x => x.id === id)); }
+// The apps button's panel: the phase's apps (Brief / In flight — or every
+// app when none are chosen yet) as a strip of icons by the button: a column
+// down from the top bar or up from the bottom bar, a row when a column won't
+// fit. One tap opens an app. (iOS lets a web app open one app at a time.)
+const phaseKey = () => (document.body.dataset.phase === 'air' ? 'air' : 'brief');
+function phaseApps() { return { apps: launcher.list(), chosen: false }; }
+function openFromPop(a) { closeAppPop(); openApp(a); }
+const AP_EDIT = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
+function openAppPop(anchor) {
+  const pop = $('app-pop'); if (!pop || !anchor) return;
+  const { apps } = phaseApps(phaseKey());
+  if (!apps.length) { openApps(); return; }
+  pop.innerHTML = apps.map(a => `<button type="button" class="ap-app" data-ap-open="${a.id}" title="${escapeHtml(a.name)}" aria-label="Open ${escapeHtml(a.name)}"><span class="ap-ico">${appIconHtml(a)}</span></button>`).join('')
+    + `<button type="button" class="ap-more" data-ap-edit title="Edit apps" aria-label="Edit apps">${AP_EDIT}</button>`;
+  pop.hidden = false;
+  const r = anchor.getBoundingClientRect(), vw = innerWidth, vh = innerHeight, m = 8;
+  const place = (dir) => {
+    pop.classList.toggle('ap-row', dir === 'row'); pop.classList.toggle('ap-col', dir !== 'row');
+    return [pop.offsetWidth, pop.offsetHeight];
+  };
+  let [w, h] = place('col');
+  const below = vh - r.bottom - m, above = r.top - m;
+  let x, y, origin;
+  if (below >= h + 6) { y = r.bottom + 6; origin = 'top'; }
+  else if (above >= h + 6) { y = r.top - h - 6; origin = 'bottom'; }
+  else {                                     // a row, beside or past the button
+    [w, h] = place('row');
+    const right = vw - r.right - m, left = r.left - m;
+    if (right >= w + 6 || left >= w + 6) {
+      x = right >= w + 6 ? r.right + 6 : r.left - w - 6; origin = right >= w + 6 ? 'left' : 'right';
+      y = Math.min(Math.max(m, r.top + r.height / 2 - h / 2), vh - h - m);
+    } else {
+      const down = below >= above; y = down ? r.bottom + 6 : r.top - h - 6; origin = down ? 'top' : 'bottom';
+    }
+  }
+  if (x == null) x = Math.min(Math.max(m, r.left + r.width / 2 - w / 2), vw - w - m);
+  pop.style.left = x + 'px'; pop.style.top = y + 'px';
+  const cx = r.left + r.width / 2 - x;
+  pop.style.transformOrigin = origin === 'top' ? `${cx}px 0` : origin === 'bottom' ? `${cx}px 100%` : origin === 'left' ? '0 50%' : '100% 50%';
+  pop.classList.remove('is-in'); void pop.offsetWidth; pop.classList.add('is-in');
+  // Never left invisible on a paused first frame (a page iOS counts as hidden).
+  setTimeout(() => { try { pop.getAnimations().forEach(an => an.finish()); } catch {} }, 320);
+}
+function closeAppPop() { const p = $('app-pop'); if (p) p.hidden = true; }
+$('app-pop')?.addEventListener('click', (e) => {
+  const t = (sel) => e.target.closest(sel);
+  if (t('[data-ap-edit]')) { closeAppPop(); openApps(); return; }
+
+  const o = t('[data-ap-open]');
+  if (o) { const a = launcher.list().find(x => x.id === o.dataset.apOpen); if (a) openFromPop(a); }
+});
+document.addEventListener('pointerdown', (e) => {
+  const p = $('app-pop');
+  if (p && !p.hidden && !e.target.closest('#app-pop, #app-launch, .tabbar [data-tb="apps"]')) closeAppPop();
+}, true);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAppPop(); });
+addEventListener('resize', () => closeAppPop());
+document.addEventListener('visibilitychange', () => { if (!document.hidden) paintLaunch(); else closeAppPop(); });
+// The top-bar button: the phase's apps (one app opens straight away).
+const APPS_GRID = '<svg class="al-grid" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>';
+function paintLaunch() {
+  const b = $('app-launch'); if (!b) return;
+  const key = phaseKey(), { apps, chosen } = phaseApps(key);
+  b.dataset.group = key;
+  // The top-right button is off (the pilot asked); the bar's Apps button
+  // opens the same panel.
+  b.hidden = true;
+  b.querySelector('span').textContent = '';
+  const one = chosen && apps.length === 1 ? apps[0] : null;
+  b.classList.toggle('is-setup', !chosen && apps.length > 0 && false);
+  b.classList.toggle('is-folder', !one);
+  b.querySelector('.al-icons').innerHTML = one ? appIconHtml(one, 'al-img')
+    : `<i class="al-folder">${apps.slice(0, 4).map(a => appIconHtml(a, 'al-mini')).join('')}</i>`;
+  b.title = one ? `Open ${one.name}` : `${chosen ? (key === 'air' ? 'In-flight' : 'Brief') : 'Your'} apps`;
+  b.setAttribute('aria-label', b.title);
+}
+$('app-launch')?.addEventListener('click', (e) => {
+  e.preventDefault();
+  const b = $('app-launch'), { apps, chosen } = phaseApps(phaseKey());
+  if (!$('app-pop').hidden) { closeAppPop(); return; }
+  if (chosen && apps.length === 1) { openFromPop(apps[0]); return; }
+  openAppPop(b);
+});
+function openApps() {
+  appsEditing = !launcher.list().length; appsForm = null;
+  launcher.seed();
+  showOverlay('apps-overlay');
+  paintApps();
+}
+function paintApps() {
+  const box = $('apps-body'); if (!box) return;
+  const apps = launcher.list(), onBar = new Set(tabbar.get());
+  $('apps-edit').textContent = appsEditing ? 'Done' : 'Edit';
+  const tile = (a) => `<div class="app-tile" data-app="${a.id}">
+      <button type="button" class="app-ico${launcher.iconOf(a) ? ' has-img' : ''}" data-app-open="${a.id}" style="--c:${appColor(a.name)}" aria-label="${appsEditing ? 'Change' : 'Open'} ${escapeHtml(a.name)}">${launcher.iconOf(a) ? appIconHtml(a) : escapeHtml(appInitials(a.name))}</button>
+      <span class="app-name">${escapeHtml(a.name)}</span>
+      ${appsEditing ? `<button type="button" class="app-rm" data-app-rm="${a.id}" aria-label="Remove ${escapeHtml(a.name)}">−</button>
+        <button type="button" class="app-bar${onBar.has('app:' + a.id) ? ' is-on' : ''}" data-app-bar="${a.id}">${onBar.has('app:' + a.id) ? '✓ On bar' : '＋ Bar'}</button>` : ''}
+    </div>`;
+  let html = apps.length
+    ? `<div class="apps-grid${appsEditing ? ' is-editing' : ''}">${apps.map(tile).join('')}</div>
+       <p class="muted small apps-hint">${appsEditing ? 'Drag to move · − to remove · ＋ Bar for the bottom bar · tap an icon to rename it' : 'Tap an app to open it. Edit to add, remove or move apps.'}</p>`
+    : `<p class="muted small">No apps yet. Tap Edit to add the ones you use on the line.</p>`;
+  if (appsEditing) {
+    const have = new Set(apps.map(a => a.id === 'update' ? 'update' : a.name.toLowerCase()));
+    const presets = launcher.PRESETS.filter(p => !have.has(p.id === 'update' ? 'update' : p.name.toLowerCase()) && p.name !== 'Company EFB');
+    const f = appsForm;
+    html += `<div class="apps-add">
+      ${presets.length ? `<div class="apps-sub">Add</div>
+      <div class="apps-grid apps-offer">${presets.map(p => `<div class="app-tile"><button type="button" class="app-ico${launcher.iconOf(p) ? ' has-img' : ''}" data-app-preset="${escapeHtml(p.name)}" style="--c:${appColor(p.name)}" aria-label="Add ${escapeHtml(p.name)}">${launcher.iconOf(p) ? appIconHtml(p) : escapeHtml(appInitials(p.name))}<i class="app-plus">+</i></button><span class="app-name">${escapeHtml(p.name)}</span></div>`).join('')}</div>` : ''}
+      ${f ? `<div class="apps-sub">${f.id ? `Change ${escapeHtml(f.name || '')}` : 'Another app'}</div>
+        <input id="app-f-name" type="text" placeholder="Name" value="${escapeHtml(f.name || '')}" autocomplete="off" />
+        <input id="app-f-value" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"
+          placeholder="${f.kind === 'shortcut' ? 'The Shortcut’s exact name' : 'Its link, e.g. foreflightmobile://'}" value="${escapeHtml(f.value || '')}" />
+        <div class="seg apps-kind" role="group" aria-label="How it opens">
+          <button type="button" class="${f.kind !== 'shortcut' ? 'is-on' : ''}" data-app-kind="url">App link</button>
+          <button type="button" class="${f.kind === 'shortcut' ? 'is-on' : ''}" data-app-kind="shortcut">Shortcut</button>
+        </div>
+        ${f.id && launcher.installOf(f) ? '<button type="button" class="btn" data-app-install>Add its Shortcut to this iPad again</button>' : ''}
+        <div class="apps-form-btns"><button type="button" class="btn" data-app-cancel>Cancel</button><button type="button" class="btn primary" data-app-save>${f.id ? 'Save' : 'Add'}</button></div>`
+      : '<button type="button" class="btn apps-other" data-app-other>＋ Another app…</button>'}
+    </div>`;
+  }
+  box.innerHTML = html;
+}
+function appsReadForm() {
+  return { ...(appsForm || { kind: 'url' }), name: $('app-f-name')?.value || '', value: $('app-f-value')?.value || '' };
+}
+$('apps-close')?.addEventListener('click', () => hideOverlay('apps-overlay'));
+$('apps-edit')?.addEventListener('click', () => { appsEditing = !appsEditing; appsForm = null; paintApps(); });
+$('apps-overlay')?.addEventListener('click', (e) => {
+  if (e.target.id === 'apps-overlay') { hideOverlay('apps-overlay'); return; }
+  const t = (sel) => e.target.closest(sel);
+  if (t('[data-app-open]')) {
+    if (appsDragged) return;
+    const a = launcher.list().find(x => x.id === t('[data-app-open]').dataset.appOpen);
+    if (appsEditing) { appsForm = { ...a }; paintApps(); $('app-f-name')?.focus(); return; }
+    openApp(a);
+    return;
+  }
+  if (t('[data-app-other]')) { appsForm = { name: '', kind: 'url', value: '' }; paintApps(); $('app-f-name')?.focus(); return; }
+  if (t('[data-app-install]')) { const a = launcher.list().find(x => x.id === appsForm?.id); if (a) installShortcut(a); return; }
+  if (t('[data-app-bar]')) {
+    const id = 'app:' + t('[data-app-bar]').dataset.appBar;
+    if (!tabbar.toggle(id)) toast(`The bar holds ${tabbar.MAX} — take one off first (long-press the bar)`);
+    paintApps(); return;
+  }
+  if (t('[data-app-rm]')) { launcher.remove(t('[data-app-rm]').dataset.appRm); return; }
+  if (t('[data-app-mv]')) { const b = t('[data-app-mv]'); launcher.moveTo(b.dataset.appMv, +b.dataset.to); return; }
+  if (t('[data-app-preset]')) {
+    const p = launcher.PRESETS.find(x => x.name === t('[data-app-preset]').dataset.appPreset);
+    if (p && !launcher.add(p)) toast(`Up to ${launcher.MAX} apps`);
+    else if (p?.kind === 'shortcut' && !p.install) toast(`Opens through a Shortcut named “${p.value}” (Shortcuts → ＋ → Open App)`);
+    return;
+  }
+  if (t('[data-app-kind]')) { appsForm = { ...appsReadForm(), kind: t('[data-app-kind]').dataset.appKind }; paintApps(); return; }
+  if (t('[data-app-cancel]')) { appsForm = null; paintApps(); return; }
+  if (t('[data-app-save]')) {
+    const f = appsReadForm();
+    if (!f.name.trim()) { toast('Give it a name'); return; }
+    if (!f.value.trim()) { toast(f.kind === 'shortcut' ? 'Type the Shortcut’s name' : 'Type the app’s link'); return; }
+    const ok = f.id ? launcher.update(f.id, f) : launcher.add(f);
+    if (!ok) { toast(f.kind === 'url' ? 'That link won’t open an app, or another tile already uses it' : 'Already there, or the list is full'); return; }
+    appsForm = null; paintApps();
+  }
+});
+// Edit: drag an icon anywhere in the grid; the others glide out of its way
+// (the same feel as editing the bottom bar). Saved on release.
+let appsDragged = false;
+function appsFlip(grid, mutate, skip) {
+  const tiles = () => [...grid.querySelectorAll('.app-tile')];
+  const was = new Map(tiles().map(t => { const r = t.getBoundingClientRect(); return [t, [r.left, r.top]]; }));
+  mutate();
+  for (const t of tiles()) {
+    if (t === skip || !was.has(t)) continue;
+    t.style.transition = 'none'; t.style.translate = '';
+    const r = t.getBoundingClientRect(), [x, y] = was.get(t);
+    const dx = x - r.left, dy = y - r.top;
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
+    t.style.translate = `${dx}px ${dy}px`;
+    t.getBoundingClientRect();
+    t.style.transition = 'translate .22s cubic-bezier(.2,.8,.3,1)';
+    t.style.translate = '';
+  }
+}
+$('apps-overlay')?.addEventListener('pointerdown', (e) => {
+  if (!appsEditing || e.target.closest('.app-rm, .app-bar')) return;
+  const tile = e.target.closest('.apps-grid:not(.apps-offer) .app-tile'); if (!tile) return;
+  const grid = tile.parentElement, x0 = e.clientX, y0 = e.clientY;
+  let dragging = false, bx = 0, by = 0, lastX = x0, lastY = y0;
+  // Lift it: on a short hold (iPhone home-screen feel) or as soon as it moves.
+  const lift = () => {
+    if (dragging) return;
+    dragging = true; appsDragged = true;
+    bx = tile.offsetLeft; by = tile.offsetTop;
+    tile.classList.add('is-drag'); tile.style.transition = 'none';
+  };
+  const hold = setTimeout(lift, 220);
+  const move = (ev) => {
+    lastX = ev.clientX; lastY = ev.clientY;
+    if (!dragging) {
+      if (Math.hypot(lastX - x0, lastY - y0) < 6) return;
+      clearTimeout(hold); lift();
+    }
+    ev.preventDefault();
+    // The tile under the finger: go before it (left half) or after it.
+    const over = [...grid.querySelectorAll('.app-tile')].find(t => {
+      if (t === tile) return false;
+      const r = t.getBoundingClientRect();
+      return lastX >= r.left && lastX <= r.right && lastY >= r.top && lastY <= r.bottom;
+    });
+    if (over) {
+      const r = over.getBoundingClientRect();
+      const before = lastX < r.left + r.width / 2 ? over : over.nextElementSibling;
+      if (before !== tile && tile.nextElementSibling !== before) appsFlip(grid, () => grid.insertBefore(tile, before), tile);
+    }
+    tile.style.translate = `${lastX - x0 + bx - tile.offsetLeft}px ${lastY - y0 + by - tile.offsetTop}px`;
+  };
+  // iPadOS: no scrolling of the window while an app is being moved.
+  const noScroll = (ev) => { if (dragging) ev.preventDefault(); };
+  const up = () => {
+    clearTimeout(hold);
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', up);
+    window.removeEventListener('pointercancel', up);
+    document.removeEventListener('touchmove', noScroll);
+    if (!dragging) return;
+    tile.classList.remove('is-drag');
+    tile.style.transition = 'translate .18s ease-out'; tile.style.translate = '';
+    const order = [...grid.querySelectorAll('.app-tile')].map(t => t.dataset.app);
+    setTimeout(() => { launcher.setOrder(order); appsDragged = false; }, 200);
+  };
+  window.addEventListener('pointermove', move, { passive: false });
+  window.addEventListener('pointerup', up);
+  window.addEventListener('pointercancel', up);
+  document.addEventListener('touchmove', noScroll, { passive: false });
+});
+window.addEventListener('fc:apps-changed', () => { tbSyncApps(); buildTabbar(); paintTabbarPick(); paintLaunch(); if (!$('apps-overlay')?.classList.contains('hidden')) paintApps(); });
+$('apps-overlay')?.addEventListener('change', (e) => {
+  if (e.target.closest('[data-up-on]')) launcher.setUpdateShortcut({ on: e.target.checked });
+  if (e.target.closest('[data-up-name]')) launcher.setUpdateShortcut({ name: e.target.value });
+  if (e.target.closest('[data-up-link]')) {
+    const v = e.target.value.trim(), ok = launcher.cleanIcloud(v);
+    if (v && !ok) toast('That isn’t an iCloud Shortcuts link');
+    launcher.setUpdateShortcut({ link: ok });
+  }
+});
+paintLaunch();
+
 // ••• → Report an issue: what's wrong, then the share sheet with the file.
 // The report is built first, then this window: what's wrong, screenshots
 // (📎 or pasted), and Share — which opens the share sheet straight from the
@@ -1669,7 +1993,7 @@ async function reportIssue() {
   $('report-share').disabled = true;
   box.hidden = false;
   try {
-    const rp = await import('./modules/report.js?v=327');
+    const rp = await import('./modules/report.js?v=353');
     reportPack = await rp.build('');
     $('report-status').textContent = `Ready: ${reportPack.name} (${Math.round(reportPack.json.length / 1024)} KB)`;
     $('report-share').disabled = false;
@@ -1787,7 +2111,7 @@ $('clear-overlay').addEventListener('click', (e) => {
 let printMod = null;
 async function openPrintSheet() {
   try {
-    printMod = printMod || await import('./modules/print.js?v=327');
+    printMod = printMod || await import('./modules/print.js?v=353');
   } catch (err) {
     console.warn('print module failed to load', err);
     toast('Print unavailable — check connection');
@@ -2379,7 +2703,7 @@ $('print-pdf').addEventListener('click', async () => {
   btn.textContent = 'Preparing PDF\u2026';
   let pdfMod;
   try {
-    pdfMod = pdfModule = pdfModule || await import('./modules/print-pdf.js?v=327');
+    pdfMod = pdfModule = pdfModule || await import('./modules/print-pdf.js?v=353');
   } catch {
     resetPdfButton();
     toast('PDF unavailable \u2014 check connection');
@@ -2545,7 +2869,7 @@ let calPromptShown = false;
 async function maybeCalPrompt(lookingForFlights = false) {
   if (calPromptShown) return false;
   try {
-    const { isConfigured } = await import('./modules/calendar.js?v=327');
+    const { isConfigured } = await import('./modules/calendar.js?v=353');
     if (isConfigured()) return false;
   } catch { return false; }
   const hasFlights = storage.everyLeg().some(l => l && l.dep_date);
@@ -2600,8 +2924,18 @@ $('fs-side-pick')?.addEventListener('click', (e) => {
 const TB_EYE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 const TB_EYE_OFF = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A10.6 10.6 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4"/><path d="M6.6 6.6A17 17 0 0 0 2 12s3.6 7 10 7a10 10 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
 const tbBtn = (id) => document.querySelector(`.tabbar [data-tb="${id}"]`);
-const tbItem = (id) => tabbar.ITEMS.find(i => i.id === id);
+const tbItem = (id) => tabbar.items().find(i => i.id === id);
+// An app's own icon (or its initials on a colour), for the bar, tray and lists.
+function appIconHtml(a, cls = 'app-img') {
+  const src = launcher.iconOf(a);
+  return src ? `<img class="${cls}" src="${src}" alt="" draggable="false">`
+    : `<i class="${cls} app-ini" style="--c:${appColor(a.name)}">${escapeHtml(appInitials(a.name))}</i>`;
+}
+function tbSyncApps() {
+  tabbar.setExtra(launcher.list().map(a => ({ id: 'app:' + a.id, label: a.name, title: a.name, appId: a.id, action: 'open-app' })));
+}
 function tbIcon(it) {
+  if (it.appId) { const a = launcher.list().find(x => x.id === it.appId); return a ? appIconHtml(a, 'tb-appimg') : ''; }
   const src = it.bar ? tbBtn(it.id) : $(it.menu);
   return src?.querySelector('svg')?.outerHTML || '';
 }
@@ -2610,11 +2944,14 @@ function buildTabbar() {
   const pop = document.querySelector('#more-menu .more-pop');
   if (!nav) return;
   const on = tabbar.get(), hid = tabbar.hidden();
-  for (const it of tabbar.ITEMS) {
+  // App buttons are remade each time (an app may have been renamed or removed).
+  nav.querySelectorAll('[data-tb^="app:"]').forEach(b => b.remove());
+  for (const it of tabbar.items()) {
     // A bar button for each ••• item, made once.
     if (!it.bar && !tbBtn(it.id)) {
       const b = document.createElement('button');
       b.type = 'button'; b.className = 'tab'; b.dataset.tb = it.id; b.dataset.action = it.action;
+      if (it.appId) b.dataset.app = it.appId;
       if (it.title) { b.title = it.title; b.setAttribute('aria-label', it.title); }
       b.innerHTML = tbIcon(it) + `<span>${escapeHtml(it.label)}</span>`;
       nav.append(b);
@@ -2629,8 +2966,9 @@ function buildTabbar() {
       pop.insertBefore(m, $('new-flight'));
     }
   }
-  for (const it of tabbar.ITEMS) {
+  for (const it of tabbar.items()) {
     const b = tbBtn(it.id); if (b) b.hidden = !on.includes(it.id);
+    if (it.appId) continue;
     const m = it.bar ? pop?.querySelector(`[data-tb-menu="${it.id}"]`) : $(it.menu);
     if (m) m.hidden = on.includes(it.id) || hid.includes(it.id);
   }
@@ -2643,6 +2981,16 @@ function buildTabbar() {
   try { paintTabs(); } catch {}
 }
 let tbEditing = false;
+launcher.seed();
+tbSyncApps();
+// Once: Update all goes on the bottom bar too, when there's room.
+try {
+  if (!localStorage.getItem('fc.tabbar.update') && launcher.list().some(a => a.id === 'update')) {
+    localStorage.setItem('fc.tabbar.update', '1');
+    const cur = tabbar.get();
+    if (!cur.includes('app:update') && cur.length < tabbar.MAX) tabbar.set([...cur, 'app:update']);
+  }
+} catch {}
 buildTabbar();
 window.addEventListener('fc:tabbar-changed', () => { buildTabbar(); paintTabbarPick(); });
 
@@ -2657,12 +3005,13 @@ function paintTabbarPick() {
       <span class="tb-ico">${tbIcon(it)}</span>
       <span class="tb-name">${escapeHtml(it.title || it.label)}${locked ? ' <small>always there</small>' : ''}</span>
       ${isOn ? '<span class="tb-grip" aria-label="Drag to move"><i></i><i></i><i></i></span>'
+        : it.appId ? '<span class="tb-where">In Apps</span>'
         : it.id === tabbar.NEVER_HIDE ? '<span class="tb-where">In ••• menu</span>'
         : `<button type="button" class="tb-eye${hid.includes(it.id) ? ' is-hid' : ''}" data-tb-eye="${it.id}" aria-label="${hid.includes(it.id) ? 'Show in the ••• menu' : 'Hide from the ••• menu'}">${hid.includes(it.id) ? TB_EYE_OFF + '<span>Hidden</span>' : TB_EYE + '<span>In ••• menu</span>'}</button>`}
     </div>`;
   };
   box.innerHTML = on.map(id => row(tbItem(id), true)).join('');
-  const off = tabbar.ITEMS.filter(i => !on.includes(i.id));
+  const off = tabbar.items().filter(i => !on.includes(i.id));
   $('tb-off').innerHTML = off.map(i => row(i, false)).join('');
   $('tb-off').classList.toggle('is-full', full);
   $('tb-off-lbl').hidden = !off.length;
@@ -2730,7 +3079,8 @@ function setTbEdit(on) {
 function paintTbTray() {
   const tray = $('tb-tray'); if (!tray) return;
   const on = tabbar.get(), full = on.length >= tabbar.MAX, hid = tabbar.hidden();
-  const menu = tabbar.ITEMS.filter(i => !on.includes(i.id) && !hid.includes(i.id));
+  const menu = tabbar.items().filter(i => !i.appId && !on.includes(i.id) && !hid.includes(i.id));
+  const appsOff = tabbar.items().filter(i => i.appId && !on.includes(i.id));
   const chip = (i, isHid) => `<button type="button" class="tb-chip${isHid ? ' is-hid' : ''}" data-tb-add="${i.id}">
       <i class="tb-plus">+</i>${tbIcon(i)}<span>${escapeHtml(i.label)}</span>${i.id === tabbar.NEVER_HIDE ? ''
         : `<i class="tb-chip-eye" data-tb-${isHid ? 'show' : 'hide'}="${i.id}" aria-label="${isHid ? 'Show in the ••• menu' : 'Hide from the ••• menu'}">${isHid ? TB_EYE : TB_EYE_OFF}</i>`}</button>`;
@@ -2740,6 +3090,8 @@ function paintTbTray() {
     </div>
     <div class="tb-tray-sec"><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg> menu <small>— tap the eye to hide one</small></div>
     <div class="tb-chips${full ? ' is-full' : ''}">${menu.map(i => chip(i, false)).join('') || '<span class="tb-none">Nothing in the ••• menu but the basics.</span>'}</div>
+    ${appsOff.length ? `<div class="tb-tray-sec">Your apps <small>— from ••• → Apps</small></div>
+    <div class="tb-chips${full ? ' is-full' : ''}">${appsOff.map(i => `<button type="button" class="tb-chip tb-chip-app" data-tb-add="${i.id}"><i class="tb-plus">+</i>${tbIcon(i)}<span>${escapeHtml(i.label)}</span></button>`).join('')}</div>` : ''}
     ${hid.length ? `<div class="tb-tray-sec">Hidden <small>— not on the bar or in the menu</small></div>
     <div class="tb-chips${full ? ' is-full' : ''}">${hid.map(id => chip(tbItem(id), true)).join('')}</div>` : ''}
     ${tabbar.isDefault() ? '' : '<button type="button" class="tb-tray-reset" data-tb-reset>Back to the usual six</button>'}`;
@@ -2910,7 +3262,7 @@ async function paintSettingsStatus() {
     const m = Math.round((Date.now() - ms) / 60000);
     return m < 2 ? 'just now' : m < 90 ? `${m} min ago` : m < 2160 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`;
   };
-  const cal = await import('./modules/calendar.js?v=327');
+  const cal = await import('./modules/calendar.js?v=353');
   const at = cal.getLastSyncAt();
   put('calendar', !cal.isConfigured() ? 'Not set up' : at ? `Synced ${ago(at)}` : 'Not synced yet');
   await paintSensorsPanel();
@@ -2918,7 +3270,7 @@ async function paintSettingsStatus() {
   put('sensors', `GPS ${sensor('geolocation')} · Motion ${sensor('motion')}`);
   // A count, not the whole list — it's all inside.
   try {
-    const r = (await import('./modules/route-info.js?v=327')).getCountryRules();
+    const r = (await import('./modules/route-info.js?v=353')).getCountryRules();
     const n = r.exclude.length, f = Object.keys(r.penalty).length;
     put('route', `${n} excluded · ${f} factor${f === 1 ? '' : 's'}`);
   } catch { put('route', ''); }
@@ -2993,11 +3345,11 @@ $('roster-parse').addEventListener('click', async () => {
   const text = $('roster-text').value || '';
   if (!text.trim()) { toast('Paste your roster first'); return; }
   try {
-    const { parseRoster } = await import('./modules/roster.js?v=327');
+    const { parseRoster } = await import('./modules/roster.js?v=353');
     const parsed = parseRoster(text);
     if (!parsed || !parsed.flights?.length) {
       // Not a roster — maybe the slot message (ACARS SAM, dispatch text).
-      const { parseFmcText } = await import('./modules/ocr.js?v=327');
+      const { parseFmcText } = await import('./modules/ocr.js?v=353');
       const ctot = parseFmcText(text).ctot;
       if (ctot) {
         storage.setDataField('ctot', ctot);
@@ -3047,7 +3399,7 @@ $('settings-overlay').addEventListener('click', (e) => {
 // the calendar module's setCalendarUrl helper. paintCalendarSection
 // loads any previously-saved URL back into the field when the sheet opens.
 async function paintCalendarSection() {
-  const { getCalendarUrl, getLastSyncAt } = await import('./modules/calendar.js?v=327');
+  const { getCalendarUrl, getLastSyncAt } = await import('./modules/calendar.js?v=353');
   const input = $('cal-url');
   if (input && document.activeElement !== input) input.value = getCalendarUrl();
   const status = $('cal-status');
@@ -3060,7 +3412,7 @@ async function paintCalendarSection() {
   }
   // Logbook auto-push panel — URL + last-push status.
   try {
-    const lp = await import('./modules/logbook-push.js?v=327');
+    const lp = await import('./modules/logbook-push.js?v=353');
     const urlInput = $('lbpush-url');
     if (urlInput) urlInput.value = lp.subscribeUrls().https;
     paintLbPushStatus(lp.lastPushedAt());
@@ -3077,7 +3429,7 @@ function paintLbPushStatus(at, errText = '') {
 }
 $('lbpush-copy').addEventListener('click', async () => {
   try {
-    const lp = await import('./modules/logbook-push.js?v=327');
+    const lp = await import('./modules/logbook-push.js?v=353');
     // Copy the https form — iOS Settings' "Add Subscribed Calendar" wants
     // a URL it can paste; webcal:// only helps as a tappable link.
     await navigator.clipboard.writeText(lp.subscribeUrls().https);
@@ -3089,7 +3441,7 @@ $('lbpush-copy').addEventListener('click', async () => {
 });
 $('cal-url').addEventListener('input', async () => {
   try {
-    const { setCalendarUrl } = await import('./modules/calendar.js?v=327');
+    const { setCalendarUrl } = await import('./modules/calendar.js?v=353');
     setCalendarUrl($('cal-url').value);
   } catch (err) {
     console.warn('cal url save failed', err);
@@ -3112,7 +3464,7 @@ async function runCalendarSync(source) {
   }
   calSyncRunning = true;
   try {
-    const cal = await import('./modules/calendar.js?v=327');
+    const cal = await import('./modules/calendar.js?v=353');
     // Save current input first in case the user just edited but didn't blur.
     if (source === 'manual') cal.setCalendarUrl($('cal-url').value);
     // NOT `source` — this function's own parameter is called `source`, and a
@@ -3230,14 +3582,14 @@ async function runFullSync({ quiet = false } = {}) {
   if (!quiet) toast('Refreshing…');
   const done = [];
   try {
-    const { isConfigured } = await import('./modules/calendar.js?v=327');
+    const { isConfigured } = await import('./modules/calendar.js?v=353');
     if (isConfigured() && await runCalendarSync('auto')) done.push('calendar');
   } catch (err) { console.warn('refresh: calendar sync failed', err); }
   try {
     if (await maybeSyncSocialNotes(true)) done.push('notes');
   } catch (err) { console.warn('refresh: social sync failed', err); }
   try {
-    const lp = await import('./modules/logbook-push.js?v=327');
+    const lp = await import('./modules/logbook-push.js?v=353');
     const res = await lp.pushNow({ force: true });
     if (res?.ok && !res.skipped) done.push('logbook');
   } catch (err) { console.warn('refresh: logbook push failed', err); }
@@ -3249,7 +3601,7 @@ async function runFullSync({ quiet = false } = {}) {
     const leg = storage.getLegs()[storage.getLegIndex()] || null;
     const std = leg ? legTs(leg.dep_date, leg.dep_time, leg.dep_year) : NaN;
     if (leg && leg.dep && leg.arr && Number.isFinite(std) && Date.now() < std + 20 * 3600000) {
-      const ru = await import('./modules/route-ui.js?v=327');
+      const ru = await import('./modules/route-ui.js?v=353');
       ru.wire();
       await ru.ensureSaved();
       if (await ru.refresh(false)) done.push('route weather');
@@ -3363,7 +3715,7 @@ const AUTO_SYNC_WINDOW_MS   = 3 * 60 * 60 * 1000;   // 3h pre-departure
 const AUTO_SYNC_COOLDOWN_MS = 60 * 60 * 1000;       // at most once / hr
 async function maybeAutoSyncCalendar() {
   try {
-    const { isConfigured, getLastSyncAt } = await import('./modules/calendar.js?v=327');
+    const { isConfigured, getLastSyncAt } = await import('./modules/calendar.js?v=353');
     if (!isConfigured()) return;
     const now = Date.now();
     if (now - getLastSyncAt() < AUTO_SYNC_COOLDOWN_MS) return;
@@ -3418,7 +3770,7 @@ $('airport-route')?.addEventListener('click', async () => {
   const code = airportNoteFor;
   const leg = routeReturnLeg;
   try {
-    const ru = await import('./modules/route-ui.js?v=327');
+    const ru = await import('./modules/route-ui.js?v=353');
     ru.wire();
     if (!$('route-overlay').classList.contains('hidden')) {
       flushAirportNotes();
@@ -3463,7 +3815,7 @@ async function updateNearChip() {
   nearPrevFix = fix;
   const g = { lat: fix.lat, lon: fix.lon, altFt: (fix.altM || 0) * 3.28084, gs: (fix.speedMps || 0) * 1.94384, trk: trk ?? 0, airborne: true };
   try {
-    const ru = await import('./modules/route-ui.js?v=327');
+    const ru = await import('./modules/route-ui.js?v=353');
     const leg = storage.getLegs()[storage.getLegIndex()] || null;
     const n = await ru.nearestNow(leg, g);
     if (!n) return hide();
@@ -3479,7 +3831,7 @@ async function routeAutoUpdate() {
   const leg = storage.getLegs()[storage.getLegIndex()] || null;
   const std = leg ? legTs(leg.dep_date, leg.dep_time, leg.dep_year) : NaN;
   if (!Number.isFinite(std) || Date.now() < std - 12 * 3600000 || Date.now() > std + 20 * 3600000) return;
-  const ru = await import('./modules/route-ui.js?v=327');
+  const ru = await import('./modules/route-ui.js?v=353');
   ru.wire();
   await ru.autoUpdate();
   paintReadyLine();
@@ -3506,7 +3858,7 @@ async function paintReadyLine() {
   }
   let r = null;
   try {
-    const ru = await import('./modules/route-ui.js?v=327');
+    const ru = await import('./modules/route-ui.js?v=353');
     r = await ru.readiness(leg);
   } catch (err) { console.warn('readiness skipped', err); }
   if (seq !== paintReadyLine.seq) return;
@@ -3631,7 +3983,7 @@ async function paintGlance(leg, seq) {
   if (!el) return;
   let g = null;
   try {
-    const ru = await import('./modules/route-ui.js?v=327');
+    const ru = await import('./modules/route-ui.js?v=353');
     g = await ru.glance(leg);
   } catch (err) { console.warn('glance skipped', err); }
   if (seq !== paintReadyLine.seq) return;
@@ -3666,7 +4018,7 @@ setInterval(() => { try { paintReadyLine(); paintPhase(); paintFdpChip(); paintL
   if (!ex || !pen) return;
   let names = null;                              // code → country name
   const lib = async () => {
-    const ri = await import('./modules/route-info.js?v=327');
+    const ri = await import('./modules/route-info.js?v=353');
     if (!names) { try { names = (await ri.loadDb()).countries || {}; } catch { names = {}; } }
     return ri;
   };
@@ -3733,7 +4085,7 @@ function backupAgo(ms) {
   return d < 1 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago`;
 }
 async function paintBackupSection() {
-  const bk = await import('./modules/backup.js?v=327');
+  const bk = await import('./modules/backup.js?v=353');
   const l = bk.last();
   const txt = l ? `Last backup ${backupAgo(l.at)} · ${l.legs} legs` : 'Never backed up';
   $('backup-last').textContent = txt;
@@ -3741,12 +4093,12 @@ async function paintBackupSection() {
   $('backup-undo').hidden = !(await bk.safety());
 }
 async function backupNow() {
-  const bk = await import('./modules/backup.js?v=327');
+  const bk = await import('./modules/backup.js?v=353');
   const b = bk.snapshot();
   // The pictures the notes use go in the file too (they live in IndexedDB).
   try {
     const ids = [...new Set((b.keys['fc.state'] || '').match(/data-media=\\?"(m[a-z0-9]+)/g)?.map(x => x.match(/m[a-z0-9]+$/)[0]) || [])];
-    if (ids.length) { const media = await import('./modules/media.js?v=327'); b.media = await media.exportUsed(ids); }
+    if (ids.length) { const media = await import('./modules/media.js?v=353'); b.media = await media.exportUsed(ids); }
   } catch (err) { console.warn('backup pictures skipped', err); }
   const json = JSON.stringify(b);
   const file = new File([json], bk.filename(b), { type: 'application/json' });
@@ -3775,7 +4127,7 @@ $('backup-pick').addEventListener('change', async (e) => {
   const f = e.target.files?.[0];
   e.target.value = '';
   if (!f) return;
-  const bk = await import('./modules/backup.js?v=327');
+  const bk = await import('./modules/backup.js?v=353');
   try { backupPicked = bk.parse(await f.text()); }
   catch (err) { toast(err.message || 'Not a backup file'); return; }
   if (backupPicked.exp) { paintExportImport(f.name); return; }
@@ -3804,11 +4156,11 @@ $('backup-preview').addEventListener('click', async (e) => {
   const mode = b.dataset.restore;
   if (mode === 'cancel') { $('backup-preview').hidden = true; backupPicked = null; return; }
   if (mode === 'add-export') {
-    const bk = await import('./modules/backup.js?v=327');
+    const bk = await import('./modules/backup.js?v=353');
     try {
       await bk.saveSafety();
       const a = storage.mergeExport(backupPicked.parts);
-      const ex = await import('./modules/export.js?v=327');
+      const ex = await import('./modules/export.js?v=353');
       toast(`Added: ${ex.summary(a) || 'nothing new — all already here'} — reloading…`);
       hideOverlay('settings-overlay');
       setTimeout(() => location.reload(), 1200);
@@ -3816,10 +4168,10 @@ $('backup-preview').addEventListener('click', async (e) => {
     return;
   }
   if (mode === 'replace' && !confirm('Replace everything on this iPad with this backup?')) return;
-  const bk = await import('./modules/backup.js?v=327');
+  const bk = await import('./modules/backup.js?v=353');
   try {
     await bk.saveSafety();
-    if (backupPicked.media) { try { const media = await import('./modules/media.js?v=327'); await media.importAll(backupPicked.media); } catch {} }
+    if (backupPicked.media) { try { const media = await import('./modules/media.js?v=353'); await media.importAll(backupPicked.media); } catch {} }
     if (mode === 'replace') bk.restoreReplace(backupPicked);
     else {
       const a = bk.restoreMerge(backupPicked);
@@ -3834,7 +4186,7 @@ $('backup-preview').addEventListener('click', async (e) => {
 });
 // An Export file picked in Restore: what's in it, and one way in — added.
 async function paintExportImport(name) {
-  const ex = await import('./modules/export.js?v=327');
+  const ex = await import('./modules/export.js?v=353');
   const when = backupPicked.at ? new Date(backupPicked.at).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
   const box = $('backup-preview');
   box.innerHTML = `<b>${escapeHtml(name)}</b>
@@ -3851,7 +4203,7 @@ async function paintExportImport(name) {
 // ---------- Export: a file of just what's ticked ----------
 let exportSel = null, exportInv = null, exportQ = '', exportPickOpen = false;
 async function openExport() {
-  const ex = await import('./modules/export.js?v=327');
+  const ex = await import('./modules/export.js?v=353');
   exportInv = ex.inventory();
   exportSel = { notes: [], airportNotes: false, crew: false, phones: false, speeches: false, past: false, future: false, flights: [] };
   exportQ = ''; exportPickOpen = false;
@@ -3901,7 +4253,7 @@ function paintExport() {
   paintExportSum();
 }
 async function paintExportSum() {
-  const ex = await import('./modules/export.js?v=327');
+  const ex = await import('./modules/export.js?v=353');
   const x = ex.build(exportSel);
   const sum = ex.summary(x.counts);
   $('export-sum').textContent = sum || 'Tick what to export';
@@ -3933,7 +4285,7 @@ $('export-overlay')?.addEventListener('input', (e) => {
   if (e.target.id === 'export-q') { exportQ = e.target.value; $('export-flights').innerHTML = exportPickList(); }
 });
 $('export-go')?.addEventListener('click', async () => {
-  const ex = await import('./modules/export.js?v=327');
+  const ex = await import('./modules/export.js?v=353');
   const x = ex.build(exportSel);
   const file = new File([JSON.stringify(x)], ex.filename(x), { type: 'application/json' });
   try {
@@ -3955,7 +4307,7 @@ $('export-go')?.addEventListener('click', async () => {
 });
 
 $('backup-undo').addEventListener('click', async () => {
-  const bk = await import('./modules/backup.js?v=327');
+  const bk = await import('./modules/backup.js?v=353');
   const s = await bk.safety();
   if (!s || !confirm(`Put this iPad back as it was before the last restore (${s.counts.legs} legs)?`)) return;
   bk.restoreReplace(s);
@@ -3967,7 +4319,7 @@ async function paintBackupNudge() {
   const el = $('backup-nudge');
   if (!el) return;
   try {
-    const bk = await import('./modules/backup.js?v=327');
+    const bk = await import('./modules/backup.js?v=353');
     const d = bk.due();
     const busy = document.querySelector('.overlay:not(.hidden)') || legPhase().phase === 'air';
     if (!d || busy) { el.hidden = true; return; }
@@ -3979,7 +4331,7 @@ async function paintBackupNudge() {
 $('backup-nudge').addEventListener('click', async (e) => {
   if (e.target.closest('[data-backup-now]')) { backupNow(); return; }
   if (e.target.closest('[data-backup-later]')) {
-    const bk = await import('./modules/backup.js?v=327');
+    const bk = await import('./modules/backup.js?v=353');
     bk.snooze(3);
     $('backup-nudge').hidden = true;
   }
@@ -3997,7 +4349,7 @@ $('logbook-export-btn').addEventListener('click', () => {
   $('logbook-export-btn').setAttribute('aria-expanded', String(!row.hidden));
 });
 async function exportLogbook(ext, type, build) {
-  const lb = await import('./modules/logbook.js?v=327');
+  const lb = await import('./modules/logbook.js?v=353');
   const legs = lb.allStoredLegs();
   if (!legs.length) { toast('No flights to export yet'); return; }
   const ymd = new Date().toISOString().slice(0, 10).replace(/-/g, '');
@@ -4039,9 +4391,9 @@ async function paintAnalytics() {
   const keepScroll = body.closest('.ocr-sheet')?.scrollTop || 0;
   body.innerHTML = '<p class="muted small" style="padding:18px 4px;">Crunching…</p>';
   try {
-    const an = await import('./modules/analytics.js?v=327');
-    const airports = await import('./modules/airports.js?v=327');
-    const world = await import('./modules/worldmap.js?v=327');
+    const an = await import('./modules/analytics.js?v=353');
+    const airports = await import('./modules/airports.js?v=353');
+    const world = await import('./modules/worldmap.js?v=353');
     const data = an.snapshot(anYear, anFilters);
     data.routeLegs = an.flownRoutes(data.pool);
     data.heatFrom = an.heatFrom;
@@ -4172,7 +4524,7 @@ async function openLogbook(focusKey = '') {
   const body = $('logbook-body');
   body.innerHTML = '<p class="lb-empty">Loading…</p>';
   try {
-    const lb = await import('./modules/logbook.js?v=327');
+    const lb = await import('./modules/logbook.js?v=353');
     const legs = (lb.allStoredLegs() || []).slice().reverse(); // newest first
     await ensureLbAirports();
     // Past duties only: the logbook is what happened.
@@ -4265,7 +4617,7 @@ function paySetupHtml(rules, card, pay) {
 async function paintPay() {
   const body = $('pay-body');
   const setupOpen = body.querySelector('.pay-setup')?.open;
-  const pay = await import('./modules/pay.js?v=327');
+  const pay = await import('./modules/pay.js?v=353');
   const rules = payRules(), card = payCard();
   if (!rules) {
     body.innerHTML = `<div class="pay-intro">
@@ -4341,10 +4693,10 @@ $('pay-overlay').addEventListener('click', async (e) => {
     const rules = payRules(); if (!rules || !payYm) return;
     pdf.disabled = true; const was = pdf.textContent; pdf.textContent = 'Making the PDF…';
     try {
-      const pay = await import('./modules/pay.js?v=327');
+      const pay = await import('./modules/pay.js?v=353');
       const card = payCard();
       const r = pay.monthReport({ legs: storage.everyLeg(), duties: storage.getDuties(), rules, card, year: payYm.y, month: payYm.m });
-      const pp = await import('./modules/print-pdf.js?v=327');
+      const pp = await import('./modules/print-pdf.js?v=353');
       const bytes = await pp.buildReportPdf(payReportHtml(pay, r, rules, card));
       await pp.sharePdf(bytes, `pay-check-${payYm.y}-${String(payYm.m).padStart(2, '0')}.pdf`);
     } catch (err) {
@@ -4369,7 +4721,7 @@ $('pay-rules-pick').addEventListener('change', async (e) => {
   e.target.value = '';
   if (!f) return;
   try {
-    const pay = await import('./modules/pay.js?v=327');
+    const pay = await import('./modules/pay.js?v=353');
     const r = pay.parseRules(await f.text());
     localStorage.setItem(PAY_RULES, JSON.stringify(r));
     toast('Pay rules loaded: ' + pay.rulesLabel(r));
@@ -4390,11 +4742,11 @@ async function openFtl() {
 async function paintFtl() {
   const body = $('ftl-body');
   try {
-    const ftl = await import('./modules/ftl.js?v=327');
+    const ftl = await import('./modules/ftl.js?v=353');
     if (ftlMode === 'calc') { body.innerHTML = ftlModeSwitch() + renderFtlCalc(ftl); paintFtlCalcOut(ftl); return; }
     let lonOf = null;
     try {
-      const ri = await import('./modules/route-info.js?v=327');
+      const ri = await import('./modules/route-info.js?v=353');
       const db = await ri.loadDb();
       lonOf = (c) => ri.findAirport(db, c)?.lon;
     } catch {}
@@ -4428,7 +4780,7 @@ async function ftlEtaTick() {
   if (!st || st.phase !== 'airborne' || !fix || Date.now() - fix.ts > 90 * 1000) return;
   const leg = storage.getLeg();
   if (!leg || !leg.dep || !leg.arr) return;
-  const [ftl, ri, plan] = await Promise.all([import('./modules/ftl.js?v=327'), import('./modules/route-info.js?v=327'), import('./modules/plan-route.js?v=327')]);
+  const [ftl, ri, plan] = await Promise.all([import('./modules/ftl.js?v=353'), import('./modules/route-info.js?v=353'), import('./modules/plan-route.js?v=353')]);
   // Only a real GPS position — not a Wi-Fi guess kilometres out.
   if (!plan.goodFix(fix.accM)) return;
   const db = await ri.loadDb();
@@ -4824,7 +5176,7 @@ function ftlCalcInput(e) {
     } else if (dm) c.date = val('date');
   }
   ftlCalcSave(c);
-  import('./modules/ftl.js?v=327').then(paintFtlCalcOut).catch(() => {});
+  import('./modules/ftl.js?v=353').then(paintFtlCalcOut).catch(() => {});
   return true;
 }
 $('ftl-overlay').addEventListener('input', ftlCalcInput);
@@ -5028,8 +5380,8 @@ function lbKeyOf(o) {
 }
 async function ensureLbAirports() {
   try {
-    if (!lbAirports) lbAirports = await import('./modules/airports.js?v=327');
-    if (!lbWorld)    lbWorld    = await import('./modules/worldmap.js?v=327');
+    if (!lbAirports) lbAirports = await import('./modules/airports.js?v=353');
+    if (!lbWorld)    lbWorld    = await import('./modules/worldmap.js?v=353');
   } catch (err) { console.warn('map data unavailable', err); }
   return lbAirports;
 }
@@ -5358,7 +5710,7 @@ function wireLogbookRows(body) {
         (!id.dep_year || !l.dep_year || String(l.dep_year) === id.dep_year));
       if (!leg) { toast('Flight not found'); return; }
       hideOverlay('logbook-overlay');
-      import('./modules/route-ui.js?v=327').then(ru => { ru.wire(); return ru.open(leg); })
+      import('./modules/route-ui.js?v=353').then(ru => { ru.wire(); return ru.open(leg); })
         .catch(err => { console.warn('route info failed', err); toast('Route info failed to load'); });
       return;
     }
@@ -5657,7 +6009,7 @@ async function repaintAnMap() {
   }
   const inRange = legs.filter(r => r.ts >= fromTs && r.ts <= toTs);
   try {
-    const an = await import('./modules/analytics.js?v=327');
+    const an = await import('./modules/analytics.js?v=353');
     const heat = an.heatFrom(inRange);
     $('an-map').innerHTML = heatSvgInner(heat, airports, world, W, H);
     $('an-map-key').textContent = heat.length
@@ -5874,7 +6226,7 @@ $('sectors-csv').addEventListener('change', async (e) => {
   if (status) status.textContent = `Reading ${f.name}…`;
   try {
     const text = await f.text();
-    const { parseSectors } = await import('./modules/sectors-csv.js?v=327');
+    const { parseSectors } = await import('./modules/sectors-csv.js?v=353');
     const res = parseSectors(text);
     const span = (res.from && res.to) ? `\n${fmtDay(res.from)} → ${fmtDay(res.to)}` : '';
     const dh = res.skippedDeadhead
@@ -5945,8 +6297,8 @@ let gpsMod = null;  // lazily imported gps module
 let gMod   = null;  // lazily imported g module
 let gpsActive = false;
 async function loadSensorMods() {
-  if (!gpsMod) gpsMod = await import('./modules/gps.js?v=327');
-  if (!gMod)   gMod   = await import('./modules/g.js?v=327');
+  if (!gpsMod) gpsMod = await import('./modules/gps.js?v=353');
+  if (!gMod)   gMod   = await import('./modules/g.js?v=353');
   return { gps: gpsMod, g: gMod };
 }
 
@@ -6328,7 +6680,7 @@ async function loadWx(opts) {
   refreshBtn.disabled = true;
   refreshBtn.textContent = '…';
   try {
-    const { fetchWx, extractLetter, extractText, pickAtis } = await import('./modules/wx.js?v=327');
+    const { fetchWx, extractLetter, extractText, pickAtis } = await import('./modules/wx.js?v=353');
     const res = await fetchWx(code, opts);
     // Moved on to another airport meanwhile: this answer is old news.
     if (resolveWxCode() !== code) return;
@@ -6456,7 +6808,7 @@ async function colourWxPopup(icao, metar, taf, atis, atisLetter = '') {
   if ($('wx-icao').textContent !== icao) return;
   $('wx-when').textContent = wxTimeText(when);
   const items = [];
-  try { c = await (await import('./modules/route-ui.js?v=327')).colouredWx(icao, { metar: metar || '', taf: taf || '', atis: atis || '', eta: when.ms, letter: atisLetter, items }); }
+  try { c = await (await import('./modules/route-ui.js?v=353')).colouredWx(icao, { metar: metar || '', taf: taf || '', atis: atis || '', eta: when.ms, letter: atisLetter, items }); }
   catch { return; }
   if ($('wx-icao').textContent !== icao) return;      // moved on meanwhile
   if (metar) $('wx-metar-text').innerHTML = c.metar;
@@ -6477,7 +6829,7 @@ async function paintAdWind() {
   if (!wrap || !wxRwArgs) return;
   const a = wxRwArgs;
   let info = null, ru = null;
-  try { ru = await import('./modules/route-ui.js?v=327'); info = await ru.atisWindInfo(a.icao, a); } catch {}
+  try { ru = await import('./modules/route-ui.js?v=353'); info = await ru.atisWindInfo(a.icao, a); } catch {}
   if (wxRwArgs !== a || !info) return;
   const sel = wxRwSel.get(a.icao) || '';
   // The drawing: chosen runway lit, the ATIS's runway in use outlined.
@@ -6525,7 +6877,7 @@ async function paintAtisDiagram(icao, items) {
   box.innerHTML = '<div class="wx-ad-note">Drawing the airport… the first time at an airport can take up to a minute</div>';
   let geo = null, ad, nlines = [], nall = [], ru = null, ts = Date.now(), apRwys = null;
   try {
-    const [ri, ad0, nb, ru0] = await Promise.all([import('./modules/route-info.js?v=327'), import('./modules/atis-diagram.js?v=327'), import('./modules/notam-brief.js?v=327'), import('./modules/route-ui.js?v=327')]);
+    const [ri, ad0, nb, ru0] = await Promise.all([import('./modules/route-info.js?v=353'), import('./modules/atis-diagram.js?v=353'), import('./modules/notam-brief.js?v=353'), import('./modules/route-ui.js?v=353')]);
     ad = ad0; ru = ru0;
     const ap = ri.findAirport(await ri.loadDb(), icao);
     if (ap) {
@@ -6593,7 +6945,7 @@ async function adStartGps() {
   // Only when location is already allowed — never a prompt out of nowhere.
   let ok = false;
   try { ok = (await navigator.permissions.query({ name: 'geolocation' })).state === 'granted'; } catch {}
-  try { const g = await import('./modules/gps.js?v=327'); ok = ok || (await g.cachedPermission()) === 'granted'; } catch {}
+  try { const g = await import('./modules/gps.js?v=353'); ok = ok || (await g.cachedPermission()) === 'granted'; } catch {}
   if (!ok || adWatch != null) return;
   adWatch = navigator.geolocation.watchPosition((p) => {
     if (!(p.coords.accuracy <= 1000)) return;
@@ -6750,7 +7102,7 @@ $('wx-overlay').addEventListener('click', (e) => {
 // air — when the ATIS window is opened.
 async function prewarmAtisDiagrams(wx) {
   try {
-    const [ri, ad] = await Promise.all([import('./modules/route-info.js?v=327'), import('./modules/atis-diagram.js?v=327')]);
+    const [ri, ad] = await Promise.all([import('./modules/route-info.js?v=353'), import('./modules/atis-diagram.js?v=353')]);
     const db = await ri.loadDb();
     for (const code of atisAirports()) {
       const ap = ri.findAirport(db, code);
@@ -6951,7 +7303,7 @@ dataBody.addEventListener('click', (e) => {
   if (action === 'edit')        promptCrewEdit(name);
   else if (action === 'whatsapp') openWhatsApp(name);
   else if (action === 'lastflight') showLastFlightWith(name);
-  else if (action === 'note') import('./modules/crew-notes.js?v=327').then(m => m.open(name)).catch(err => console.warn('crew notes failed', err));
+  else if (action === 'note') import('./modules/crew-notes.js?v=353').then(m => m.open(name)).catch(err => console.warn('crew notes failed', err));
 });
 
 // A note or colour changed in the crew notes window: the Brief's names follow.
@@ -7060,7 +7412,7 @@ async function showAirportInfo(icao) {
   // Show BOTH codes — IATA · ICAO (e.g. "TLV · LLBG") — plus the city.
   let city = '', codes = k;
   try {
-    const { lookup } = await import('./modules/airports.js?v=327');
+    const { lookup } = await import('./modules/airports.js?v=353');
     const a = lookup(k);
     if (a) {
       city = a.city || '';
@@ -7207,7 +7559,7 @@ function setNoteHtml(stored) {
   el.innerHTML = noteToHtml(stored);
   setNoteDir(el);
   paintNoteEmpty();
-  if (el.querySelector('img[data-media]')) import('./modules/media.js?v=327').then(m => m.hydrate(el)).catch(() => {});
+  if (el.querySelector('img[data-media]')) import('./modules/media.js?v=353').then(m => m.hydrate(el)).catch(() => {});
 }
 // An "empty" contenteditable still holds <br> or an empty <div>, so :empty
 // can't drive the placeholder — drive it off the text content instead.
@@ -7248,6 +7600,7 @@ function setSocialHtml(stored, code = airportNoteFor) {
   el.classList.toggle('is-empty', !el.textContent.trim());
   setNoteDir(el);
   paintSocialChanged(code, s);
+  try { paintNoteDates(); } catch {}
 }
 
 // ---- Pictures in Social notes ----
@@ -7639,6 +7992,33 @@ function currentSocialHtml() {
   return sanitizeNoteHtml(el.innerHTML);
 }
 
+// ---- "Updated …" under each note ----
+function updatedLine(ms) {
+  if (!ms) return '';
+  const d = new Date(ms), now = new Date();
+  const hm = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+  const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((day(now) - day(d)) / 86400000);
+  const when = diff === 0 ? `today, ${hm}` : diff === 1 ? `yesterday, ${hm}`
+    : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: d.getFullYear() === now.getFullYear() ? undefined : 'numeric' }) + `, ${hm}`;
+  return `Updated ${when}`;
+}
+function paintNoteDates() {
+  const code = airportNoteFor, social = aptActiveTab === 'social';
+  const p = $('airport-notes-date'), so = $('airport-social-date');
+  if (p) { const t = code ? updatedLine(storage.airportNoteAt(code)) : ''; p.textContent = t; p.hidden = social || !t; }
+  if (so) { const t = code ? updatedLine(storage.airportSocialAt(code)) : ''; so.textContent = t ? `${t} (in Apple Notes)` : ''; so.hidden = !social || !t; }
+}
+function paintMyNoteDate() {
+  const el = $('mynote-date'); if (!el) return;
+  const n = storage.getMyNote(myNoteId);
+  const t = n ? (n.updatedAt ? updatedLine(n.updatedAt) : (n.html ? 'No edits since dates were added — shows from the next edit' : '')) : '';
+  el.textContent = t; el.hidden = !t || $('mynote-body').hidden;
+  el.classList.toggle('is-unknown', !!n && !n.updatedAt);
+}
+$('airport-notes')?.addEventListener('input', () => setTimeout(paintNoteDates, 300));
+$('mynote-body')?.addEventListener('input', () => setTimeout(paintMyNoteDate, 300));
+
 // ---- Personal / Social tabs ----
 let aptActiveTab = 'personal';
 function showAptTab(tab) {
@@ -7655,6 +8035,7 @@ function showAptTab(tab) {
   try { paintBrush(); } catch {}
   const hn = $('apt-hl').querySelector('.apt-hl-note');
   if (hn) hn.hidden = !socialFeedSet();   // synced notes: the marks stay on this iPad
+  paintNoteDates();
 }
 function paintSocialHint() {
   const hint = $('airport-social-hint');
@@ -7994,7 +8375,7 @@ function setMyNoteBody(html) {
   el.innerHTML = noteToHtml(html);
   setNoteDir(el);
   el.classList.toggle('is-empty', !noteHasContent(el));
-  if (el.querySelector('img[data-media]')) import('./modules/media.js?v=327').then(m => m.hydrate(el)).catch(() => {});
+  if (el.querySelector('img[data-media]')) import('./modules/media.js?v=353').then(m => m.hydrate(el)).catch(() => {});
 }
 // ---- Pictures in notes: paste a screenshot, or 📎 a photo / PDF ----
 // Each goes in where the cursor is, on its own line; a PDF becomes one
@@ -8015,7 +8396,7 @@ async function addNotePictures(blobs, at = null) {
   const tgt = picNote(), el = tgt.el;
   if (!el || !blobs.length) return 0;
   if (!tgt.ok()) { toast('Open or make a note first'); return 0; }
-  const media = await import('./modules/media.js?v=327');
+  const media = await import('./modules/media.js?v=353');
   const ids = [];
   for (const b of blobs) { try { ids.push(await media.put(await media.shrink(b))); } catch (err) { console.warn('picture not kept', err); } }
   if (!ids.length) { toast('The picture couldn’t be saved on this iPad'); return 0; }
@@ -8047,7 +8428,7 @@ async function addNoteFiles(files, at = noteCaret()) {
   if (imgs.length) await addNotePictures(imgs, at);
   for (const f of pdfs) {
     try {
-      const media = await import('./modules/media.js?v=327');
+      const media = await import('./modules/media.js?v=353');
       toast('Reading the PDF…', 4000);
       const { pages, total } = await media.pdfPages(f, { onPage: (i, n) => toast(`PDF page ${i} of ${n}…`, 2000) });
       await addNotePictures(pages, at);
@@ -8122,6 +8503,7 @@ function paintMyNotes() {
   setMyNoteBody(n ? n.html : '');
   paintMyNotesSearch();
   paintBrush();
+  paintMyNoteDate();
 }
 // ---- Search across the notes ----
 // Typing lists the notes that match, each with its matches in context; a
@@ -8308,7 +8690,7 @@ $('mynotes-file').addEventListener('change', async (e) => {
   if (!pack || pack.app !== 'flightcard-notes' || !Array.isArray(pack.notes)) { toast("That isn't a notes file"); return; }
   const names = pack.notes.map(n => n.name).join(', ');
   if (!confirm(`Add ${pack.notes.length} notes from "${pack.title || f.name}"?\n\n${names}\n\nTabs with the same name get the new text added below yours; nothing is replaced.`)) return;
-  try { const bk = await import('./modules/backup.js?v=327'); await bk.saveSafety(); } catch {}
+  try { const bk = await import('./modules/backup.js?v=353'); await bk.saveSafety(); } catch {}
   if (myNoteId) storage.setMyNoteHtml(myNoteId, noteHtmlOf($('mynote-body')));
   const r = storage.importMyNotes(pack.notes, pack.divider || `<b>— ${escapeHtml(pack.title || 'Imported')} —</b>`);
   myNotesEditing = false;
@@ -8458,7 +8840,7 @@ async function adoptPastedImages(el0 = null) {
   if (!loose.length || adopting) return;
   adopting = true;
   try {
-    const media = await import('./modules/media.js?v=327');
+    const media = await import('./modules/media.js?v=353');
     let failed = 0;
     for (const img of loose) {
       let blob = null;
@@ -8595,7 +8977,7 @@ async function applyCrop() {
   g.drawImage(img, Math.round(img.naturalWidth * c.x), Math.round(img.naturalHeight * c.y), sw, sh, 0, 0, cv.width, cv.height);
   const blob = await new Promise(res => cv.toBlob(res, 'image/jpeg', 0.85));
   if (!blob) { toast('Couldn’t crop the picture'); return; }
-  const media = await import('./modules/media.js?v=327');
+  const media = await import('./modules/media.js?v=353');
   const old = img.dataset.media, nid = await media.put(blob);
   const curPct = +(img.dataset.w || Math.round(img.getBoundingClientRect().width / (img.parentElement.clientWidth || 1) * 100));
   const pct = Math.max(10, Math.min(100, Math.round(curPct * c.w)));
@@ -8689,7 +9071,7 @@ document.addEventListener('pointerdown', (e) => {
       g.drawImage(img, 0, 0, cv.width, cv.height);
       const blob = await new Promise(res => cv.toBlob(res, 'image/jpeg', 0.82));
       if (blob) {
-        const media = await import('./modules/media.js?v=327');
+        const media = await import('./modules/media.js?v=353');
         const old = img.dataset.media, nid = await media.put(blob);
         img.dataset.media = nid; img.src = await media.urlOf(nid);
         media.del(old).catch(() => {});
@@ -8827,23 +9209,38 @@ async function maybeSyncSocialNotes(force = false) {
   try {
     const res = await fetch(url, { cache: 'no-store' });
     if (!res.ok) return false;
-    const data = await res.json();
+    let data = await res.json();
     if (data && typeof data === 'object') {
       // Notes may be titled by IATA (TLV) or ICAO (LLBG); legs look them up
       // by IATA. Store each note under BOTH codes so it matches whichever
       // the leg uses. airports.lookup resolves the pair.
-      let expanded = data;
+      // Apple Notes' modification dates ride along under "_dates" (a JSON
+      // string — the worker keeps only string values); not a note.
+      let dates = null;
+      try { const d = data._dates; dates = d ? (typeof d === 'string' ? JSON.parse(d) : d) : null; } catch {}
+      data = Object.fromEntries(Object.entries(data).filter(([k]) => !k.startsWith('_')));
+      let expanded = data, datesX = null;
       try {
-        const { lookup } = await import('./modules/airports.js?v=327');
-        expanded = {};
+        const { lookup } = await import('./modules/airports.js?v=353');
+        expanded = {}; datesX = dates ? {} : null;
         for (const [code, val] of Object.entries(data)) {
           const a = lookup(code);
           const keys = a ? [a.iata, a.icao, code] : [code];
-          for (const key of keys) if (key) expanded[String(key).toUpperCase()] = val;
+          for (const key of keys) if (key) {
+            expanded[String(key).toUpperCase()] = val;
+            if (datesX && dates[code]) datesX[String(key).toUpperCase()] = dates[code];
+          }
         }
-      } catch {}
+      } catch { datesX = dates; }
       const before = { ...(storage.getState().airportSocial || {}) };
       storage.setAirportSocialAll(expanded);
+      if (datesX) storage.setAirportSocialDates(datesX);
+      else {
+        // An older Mac sync without dates: date a note when it changes here.
+        const at = { ...(storage.getState().airportSocialAt || {}) }, after = storage.getState().airportSocial || {};
+        for (const k of Object.keys(after)) if (after[k] !== before[k]) at[k] = Date.now();
+        storage.setAirportSocialDates(at);
+      }
       try { prefetchSocialPictures(data); } catch {}
       socialChanges.record(before, storage.getState().airportSocial, t => NOTE_HTML_RE.test(t));
       paintSocialDots();
@@ -8935,7 +9332,7 @@ async function handleOcrFile(file) {
   $('ocr-progress').classList.remove('hidden');
   $('ocr-progress-text').textContent = 'Preparing image…';
   try {
-    const { ocrImage } = await import('./modules/ocr.js?v=327');
+    const { ocrImage } = await import('./modules/ocr.js?v=353');
     // 90s timeout — if Tesseract or its language data refuses to load (offline
     // first run, blocked CDN, weirdly large image) we bail with a clean error
     // instead of sitting on a spinner forever.
@@ -8962,7 +9359,7 @@ async function handleOcrFile(file) {
 
 async function runParse(text) {
   // Roster first — if the pasted text is a duty roster, take that branch.
-  const { parseRoster } = await import('./modules/roster.js?v=327');
+  const { parseRoster } = await import('./modules/roster.js?v=353');
   const roster = parseRoster(text);
   if (roster) {
     await applyRoster(roster);
@@ -8972,7 +9369,7 @@ async function runParse(text) {
     if (details) details.open = true;
     return;
   }
-  const { parseFmcText, buildReviewFields } = await import('./modules/ocr.js?v=327');
+  const { parseFmcText, buildReviewFields } = await import('./modules/ocr.js?v=353');
   const parsed = parseFmcText(text);
   $('ocr-progress').classList.add('hidden');
   // dep / arr deliberately excluded — the roster already sets them and a
@@ -9292,3 +9689,23 @@ function escapeAttr(s) { return String(s).replace(/"/g, '&quot;'); }
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[ch]);
 }
+
+// ---------- What's new: a quick 1 · 2 · 3 tour, once per release ----------
+// A brand-new install has nothing new to learn, so its tours count as seen.
+// Otherwise the newest unseen tour starts a moment after opening, when no
+// window or pop-up is on screen.
+(function whatsNewOnce() {
+  try {
+    const fresh = !storage.getLegs().length && !(storage.getState().history || []).length;
+    if (fresh) { whatsnew.seedFresh(); return; }
+  } catch { return; }
+  let tries = 0;
+  const attempt = () => {
+    const t = whatsnew.pending(); if (!t) return;
+    const busy = document.querySelector('.overlay:not(.hidden), .calm:not([hidden]), #app-pop:not([hidden]), #tb-tray.is-up')
+      || document.hidden || document.body.classList.contains('tb-editing');
+    if (busy) { if (++tries < 20) setTimeout(attempt, 3000); return; }
+    whatsnew.show(t);
+  };
+  setTimeout(attempt, 2200);
+})();
