@@ -5663,3 +5663,31 @@ body.tb-editing .tab.is-lift { color: #ff3b30; opacity: .85; }
 .wn-dots i.is-on { background: var(--accent); }
 .wn-next { min-width: 84px; }
 @media (prefers-reduced-motion: reduce) { .wn, .wn-ring, .wn-card { transition: none; } }
+
+/* What's new, pencil style: red pencil loop and arrow, a handwritten note on
+   paper in a sketchy box. Noteworthy is built into iPadOS (works offline). */
+.wn-ring { box-shadow: 0 0 0 9999px rgba(0,0,0,.55); }
+.wn-ink { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; overflow: visible; }
+.wn-pen { fill: none; stroke: #e0302f; stroke-linecap: round; stroke-linejoin: round;
+  stroke-dasharray: 1; stroke-dashoffset: 1; animation: wn-draw .45s ease-out forwards; }
+.wn-faint { stroke-opacity: .55; }
+@keyframes wn-draw { to { stroke-dashoffset: 0; } }
+.wn-card {
+  width: min(290px, calc(100vw - 24px)); padding: 14px 16px 10px;
+  background: #fffdf5; color: #222; box-shadow: 0 10px 28px rgba(0,0,0,.35), inset 0 0 0 1px rgba(0,0,0,.04);
+  border: 2px solid #2b2b2b; border-radius: 255px 18px 225px 16px / 16px 225px 18px 255px;
+  font-family: "Noteworthy", "Bradley Hand", "Chalkboard SE", "Marker Felt", "Comic Sans MS", cursive;
+  transform: rotate(-1.2deg);
+}
+.wn-arrow { display: none; }
+.wn-step { font-family: inherit; font-size: 13px; font-weight: 700; letter-spacing: 0; text-transform: none; color: #e0302f; }
+.wn-title { font-family: inherit; margin: 2px 0 2px; font-size: 22px; font-weight: 700; color: #1d1d1d; }
+.wn-text { font-family: inherit; font-size: 16px; line-height: 1.35; color: #333; }
+.wn-row { margin-top: 8px; }
+.wn-skip { font-family: inherit; font-size: 15px; color: #888; }
+.wn-dots { gap: 10px; }
+.wn-dots i { width: auto; height: auto; background: none; font-style: normal; font-size: 15px; color: #aaa; }
+.wn-dots i.is-on { background: none; color: #1d1d1d; font-weight: 700; text-decoration: underline wavy #e0302f; text-underline-offset: 3px; }
+.wn-next { -webkit-appearance: none; appearance: none; border: 0; background: none; cursor: pointer; padding: 4px 2px; min-width: 0;
+  font-family: inherit; font-size: 19px; font-weight: 700; color: #e0302f; }
+@media (prefers-reduced-motion: reduce) { .wn-pen { animation: none; stroke-dashoffset: 0; } }
