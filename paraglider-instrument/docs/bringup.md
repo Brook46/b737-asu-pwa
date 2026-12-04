@@ -10,25 +10,32 @@ the others.
 Serial console: `pio device monitor` (115200, USB CDC). `help` lists the
 commands, `health` shows what's alive.
 
-## 0. Before the hardware arrives, and once it's wired
+## 0. Toolchain (any time) and first flash (once wired)
 
 ```sh
-make test          # 46 cases, 0 failed
-pio run            # first real ESP32 build. Fix anything it finds now.
+make test          # 81 cases, 0 failed
+pio run            # real ESP32 build: SUCCESS, about 32 % RAM, 22 % flash
 ```
 
-After assembly.html's checks pass, flash once: `pio run -t upload`. Expect
-the boot banner, each sensor reported, `SX1262 ok (receive), IL918 918.5 MHz
-BW 125`, and `BLE advertising`.
+`pio run` only builds; it doesn't touch the board. It's been verified with
+the pinned toolchain (espressif32 6.9.0 / Arduino-ESP32 2.0.17, NimBLE 1.4.3,
+RadioLib 7.4.0), with no warnings from this code.
 
-## 1. Toolchain, repo, CLAUDE.md
+After assembly.html's checks pass, flash once: `pio run -t upload`. If it
+can't find the board, hold BOOT, tap RESET, release BOOT and retry. Then
+`pio device monitor`.
 
-Done in this folder. `pio run` must succeed.
+**Selftest.** Fifteen seconds after boot the firmware prints one PASS/FAIL
+line per part (baro, humidity, imu, gnss, lora, ble, files) with the likely
+cause of any FAIL, then beeps (three short beeps if all passed, the error sound if
+not). Type `selftest` to repeat it. Fix every FAIL before going on. GNSS
+passes as soon as NMEA arrives; a fix is step 3. The 1 Hz status line is off
+by default; `show fc` turns it on.
 
 ## 2. BME280: altitude, vario, temperature, humidity
 
 * `i2c` → `0x76 (BME280?)`
-* reboot → `BME280 ok at 0x76 (pressure, temperature, humidity)`
+* reboot → `BME280     ok at 0x76 (pressure, temperature, humidity)` (or `selftest`)
 * `show baro` → pressure about 1013 hPa less ~12 hPa per 100 m of
   elevation, steady to about ±3 Pa
 * `show fc` → `vario` within ±0.15 m/s on the desk. Lift the board 1 m:

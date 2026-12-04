@@ -245,6 +245,40 @@ svg text { font-family: var(--f-mono); fill: var(--ink); }
     </dl>
   </section>
 
+  <!-- ================= START HERE ================= -->
+  <section class="block" aria-labelledby="start">
+    <header><h2 class="section-h" id="start">Start here: the order, from a box of parts</h2></header>
+    <p>Five stages. Each one ends with a check, and you don't start the next until it passes. Flashing comes in stage 4, after everything is wired and meter-checked, as your brief requires. The firmware already builds with the real ESP32 toolchain (31.8 % of RAM, 22.4 % of flash).</p>
+    <ol class="steps">
+      <li><div class="body">
+        <h4>Tonight, no soldering (30 min)</h4>
+        <ul>
+          <li><b>Inventory and photos.</b> Check each board's chip, not just its name: the Grove barometer must say <b>BME280</b> (a BMP280 has no humidity sensor, so no cloud base), and the buzzer must be the <b>passive</b> one. Photograph both sides of every board.</li>
+          <li><b>Power the bare XIAO from USB</b> (Wio still attached, antennas on, nothing soldered). It should show up as a USB serial port (<code>/dev/cu.usbmodem…</code> on a Mac, a COM port on Windows). The red charge LED lights, then goes out after about 30 s with no battery. This is only a power test, not a flash.</li>
+          <li><b>Install the toolchain on your computer:</b> VS Code with the PlatformIO extension, or <code>pip install platformio</code>. In <code>paraglider-instrument/</code> run <code>pio run</code>. It downloads about 500 MB the first time and must end with <code>SUCCESS</code>. Nothing is sent to the board.</li>
+          <li><b>Measure with calipers</b> the XIAO-plus-Wio stack, the L76K and the battery. The case files mark these sizes <code>MEASURE</code>. Send me the numbers before you print.</li>
+        </ul>
+      </div></li>
+      <li><div class="body">
+        <h4>Wire it (one evening)</h4>
+        <p>Build sequence steps 1–8 below, in order: radio off the XIAO, distribution board, Grove cables, XIAO wires, L76K with its two pull-ups, modules onto the strips, battery leads and switch. Leave the battery <b>unplugged</b>.</p>
+      </div></li>
+      <li><div class="body">
+        <h4>Meter checks, unpowered</h4>
+        <p>Every net end to end (step 7's check), then 3V3 to GND with no short. Reassemble the Wio and the antennas (step 9). Then USB power with the battery unplugged: 3.3 V on the 3V3 pad and nothing warm (step 10).</p>
+      </div></li>
+      <li><div class="body">
+        <h4>First flash and self-test</h4>
+        <p><code>pio run -t upload</code>, then <code>pio device monitor</code>. If the upload can't find the board: hold <b>BOOT</b>, tap <b>RESET</b>, release BOOT, and upload again. Fifteen seconds after boot the unit prints a <b>selftest</b>, one PASS or FAIL line per part with the likely cause, and beeps: three short beeps if all passed, the error sound if not. Type <code>selftest</code> to run it again.</p>
+        <div class="check"><b>Pass</b>baro (BME280, about 1013 hPa less 12 hPa per 100 m of elevation), imu (|a| ≈ 9.8 at rest), gnss (sentences arriving; a fix needs open sky), lora (SX1262 receiving, TX compiled out), and you hear the beeps. Then walk through <code>docs/bringup.md</code> steps 2–6, one part at a time.</div>
+      </div></li>
+      <li><div class="body">
+        <h4>Battery, then the case</h4>
+        <p>Battery polarity check and plug-in (step 11 and the battery section), a shake test (12), then print and fit the case (13–15) with the measured sizes. LoRa transmit stays compiled out until the legal check in Israel.</p>
+      </div></li>
+    </ol>
+  </section>
+
   <!-- ================= WIRING DIAGRAM ================= -->
   <section class="plate" aria-labelledby="wd">
     <header>
@@ -568,7 +602,7 @@ svg text { font-family: var(--f-mono); fill: var(--ink); }
       <li><div class="body">
         <h4>First power: USB only, battery unplugged</h4>
         <p>Plug USB-C into a computer. Measure the XIAO's 3V3 pad: about 3.3 V. Touch-test each board for 10 seconds; nothing should get warm. The red charge LED lights, then goes off after about 30 s with no battery (per Seeed).</p>
-        <div class="check"><b>Now flash</b>Everything is wired and checked, so this is the point your brief allows flashing: <code>pio run -t upload</code>, then <code>pio device monitor</code>. Run <code>health</code> and <code>i2c</code>, then follow <code>docs/bringup.md</code> from step 2.</div>
+        <div class="check"><b>Now flash</b>Everything is wired and checked, so this is the point your brief allows flashing: <code>pio run -t upload</code>, then <code>pio device monitor</code>. If the upload fails, hold BOOT, tap RESET, release BOOT, and retry. Wait for the automatic <code>selftest</code> 15 s after boot, or type it. Fix every FAIL line, then follow <code>docs/bringup.md</code> from step 2.</div>
       </div></li>
       <li><div class="body">
         <h4>Battery in</h4>
@@ -652,6 +686,8 @@ svg text { font-family: var(--f-mono); fill: var(--ink); }
       <table>
         <thead><tr><th>Symptom</th><th>Usual cause</th><th>Fix</th></tr></thead>
         <tbody>
+          <tr><td>Upload: "no serial data" / port not found</td><td>The XIAO isn't in download mode, or it's a charge-only cable</td><td>Hold BOOT, tap RESET, release BOOT, upload again; try a known data cable</td></tr>
+          <tr><td>Monitor shows nothing after flashing</td><td>The boot report printed before the monitor opened</td><td>Type <code>selftest</code>, or tap RESET with the monitor open</td></tr>
           <tr><td><code>i2c</code> finds nothing</td><td>SDA/SCL swapped, or a strip shorted to its neighbour</td><td>Beep D4→white and D5→yellow; inspect the stripboard gaps</td></tr>
           <tr><td>Finds one Grove module, not the other</td><td>Loose Grove plug, or one wire not on its strip</td><td>Reseat the plug; beep that cable end to end</td></tr>
           <tr><td>GNSS silent in <code>health</code></td><td>D6/D7 wired to the wrong pads, or no 3V3</td><td>Same name to same name; measure 3.3 V at the L76K</td></tr>

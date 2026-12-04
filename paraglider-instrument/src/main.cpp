@@ -50,12 +50,13 @@ pg::Task task;  // optional: an XCTrack task file (*.xctsk) in data/
 char terrainName[32] = "none", packName[32] = "none", taskName[32] = "none";
 
 // Bring-up print toggles (console: `show baro|gnss|nmea|imu|xct|fc|off`).
-bool showBaro = false, showGnss = false, showImu = false, showFc = true;
+bool showBaro = false, showGnss = false, showImu = false, showFc = false;  // `show fc` for the 1 Hz status line
 uint32_t lastTick = 0, lastPrint = 0, lastStatusText = 0, lastTrack = 0;
 pg::BaroSample lastBaro;
 pg::GnssFix lastFix;
 pg::ImuSample lastImu;
 uint32_t baroCount = 0, gnssCount = 0, imuCount = 0;
+bool fsMounted = false;
 
 void loadSettings() {
   prefs.begin("pg", true);
@@ -221,6 +222,7 @@ void loadAreaData() {
     Serial.println("area data no file system (pio run -t uploadfs to add terrain / thermal pack)");
     return;
   }
+  fsMounted = true;
   auto endsWith = [](const char* s, const char* suf) {
     const size_t a = strlen(s), b = strlen(suf);
     return a >= b && !strcasecmp(s + a - b, suf);
@@ -315,6 +317,7 @@ void printTask() {
 void consoleHelp() {
   Serial.println(
       "commands:\n"
+      "  selftest                         PASS/FAIL per part (also runs 15 s after boot)\n"
       "  status | health | air | gps | xc | task | pack | i2c | help\n"
       "  base                             I'm at cloud base now (learns the case temperature offset)\n"
       "  toff <C>                         set the case temperature offset by hand\n"
@@ -326,6 +329,64 @@ void consoleHelp() {
       "  send <text>                      FANET message (needs TX compiled in + armed)\n"
       "  tx arm|disarm                    runtime TX gate (not saved)\n"
       "  rescan                           drop the XCTracer link and scan again");
+}
+
+// First-power check: one PASS/FAIL line per part, with the likely cause.
+// Runs once 15 s after boot (the monitor is rarely open in time for the boot
+// banner) and on `selftest`. Reads what the loop has already collected; the
+// only side effect is a short chirp so you can hear the buzzer.
+void selfTest() {
+  int fails = 0;
+  auto line = [&](bool ok, const char* part, const char* detail) {
+    if (!ok) ++fails;
+    Serial.printf("  %-4s %-9s %s\n", ok ? "PASS" : "FAIL", part, detail);
+  };
+  char d[112];
+  Serial.printf("selftest (%lu s after boot)\n", static_cast<unsigned long>(millis() / 1000));
+
+  if (!baro) {
+    line(false, "baro", "nothing at 0x76/0x77: check red/black/white/yellow on strips 3V3/GND/SDA/SCL, D4->SDA, D5->SCL");
+  } else {
+    const float hPa = lastBaro.pressurePa / 100.0f;
+    const bool plausible = lastBaro.valid && hPa > 300 && hPa < 1100;
+    snprintf(d, sizeof d, "%s at 0x%02X, %.1f hPa, %.1f C%s", baro->name(), baro == &bme ? bme.address() : dps.address(),
+             hPa, lastBaro.tempC, plausible ? "" : "  <- implausible reading");
+    line(plausible && baroCount > 10, "baro", d);
+    if (baro == &bme && !bme.hasHumidity())
+      line(false, "humidity", "this is a BMP280 (no humidity): cloud base and dew point need a BME280");
+  }
+
+  if (!imu.present()) {
+    line(false, "imu", "LSM6DS3 not at 0x6A/0x6B: check its Grove cable and the shared SDA/SCL strips");
+  } else {
+    const float g = sqrtf(lastImu.ax * lastImu.ax + lastImu.ay * lastImu.ay + lastImu.az * lastImu.az);
+    const float w = sqrtf(lastImu.gx * lastImu.gx + lastImu.gy * lastImu.gy + lastImu.gz * lastImu.gz) * pg::kRadToDeg;
+    snprintf(d, sizeof d, "WHO_AM_I 0x%02X, |a| %.2f m/s2 (expect ~9.8 at rest), gyro %.1f dps", imu.whoAmI(), g, w);
+    line(lastImu.valid && g > 8.3f && g < 11.3f, "imu", d);
+  }
+
+  if (!gnss.present()) {
+    line(false, "gnss", "no NMEA: check XIAO D6->L76K D6, D7->D7 (same names, not crossed), its 3V3/GND, the D0/D2 pull-ups");
+  } else {
+    snprintf(d, sizeof d, "%lu sentences, fix %d, %u sats%s", static_cast<unsigned long>(gnss.sentences()),
+             static_cast<int>(lastFix.fix), lastFix.sats,
+             lastFix.valid() ? "" : "  (talking; a fix needs open sky and up to a few minutes)");
+    line(true, "gnss", d);
+  }
+
+  if (lora.present()) {
+    snprintf(d, sizeof d, "SX1262 receiving, %s %.1f MHz, TX %s", lora.region().name, lora.region().freqMHz,
+             LoraFanet::txCompiledIn() ? "compiled in" : "compiled out");
+    line(true, "lora", d);
+  } else {
+    snprintf(d, sizeof d, "SX1262 not answering (RadioLib %d): reseat the Wio on the B2B connector", lora.lastError());
+    line(false, "lora", d);
+  }
+
+  line(true, "ble", ble.xctConnected() ? "XCTracer connected" : "up, scanning for the XCTracer (optional now)");
+  line(true, "files", fsMounted ? "LittleFS mounted" : "no LittleFS yet (optional: pio run -t uploadfs)");
+  Serial.printf("  %d failed. Listen: three short beeps = all passed, the error sound = something failed.\n", fails);
+  fc.notify(fails ? pg::Alert::Error : pg::Alert::Message, millis());
 }
 
 float benchVario = NAN;
@@ -363,6 +424,7 @@ void console() {
       saveSettings();
     }
     else if (!strcmp(line, "health")) printHealth();
+    else if (!strcmp(line, "selftest")) selfTest();
     else if (!strcmp(line, "i2c")) i2cScan();
     else if (!strcmp(line, "rescan")) ble.rescan();
     else if (!strcmp(line, "show") && arg) {
@@ -631,6 +693,12 @@ void loop() {
     if (s.air.lapseValid && n > 0 && n < static_cast<int>(sizeof txt))
       snprintf(txt + n, sizeof txt - n, " lapse%.1f", s.air.lapseRate);
     ble.setStatusText(txt);
+  }
+
+  static bool selfTested = false;
+  if (!selfTested && now > 15000) {
+    selfTested = true;
+    selfTest();
   }
 
   if (now - lastPrint >= 1000) {
