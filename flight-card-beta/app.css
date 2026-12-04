@@ -5633,3 +5633,9 @@ body.tb-editing .tab.is-lift { color: #ff3b30; opacity: .85; }
 .apps-other { align-self: flex-start; }
 .sc-ico { width: 64px; height: 64px; border-radius: 15px; overflow: hidden; padding: 0; }
 .sc-ico .app-img { width: 100%; height: 100%; }
+
+/* Apps → Edit drag on iPadOS: the picture never takes the touch (no system
+   image drag or callout), and nothing gets text-selected. */
+.apps-grid img { pointer-events: none; -webkit-user-drag: none; }
+.apps-grid.is-editing, .apps-grid.is-editing * { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.apps-grid.is-editing .app-tile { touch-action: none; }
