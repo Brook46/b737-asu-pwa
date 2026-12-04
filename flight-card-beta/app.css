@@ -5615,3 +5615,5 @@ body.tb-editing .tab.is-lift { color: #ff3b30; opacity: .85; }
 /* "Updated …" under a note */
 .note-date { margin: 4px 2px 0; font-size: 12px; color: var(--fg-mute); text-align: end; }
 .note-date[hidden] { display: none; }
+.note-date-top { margin: 0 2px 6px; text-align: start; }
+.note-date.is-unknown { font-style: italic; opacity: .8; }
