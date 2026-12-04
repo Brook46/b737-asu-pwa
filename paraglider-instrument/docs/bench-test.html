@@ -1,0 +1,259 @@
+<title>No-Solder Bench Test</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday workbench: a kit's instruction sheet, one test per card
+   IDEA the wiring card in an electronics kit: the real boards drawn flat, each wire colour going to its labelled pin
+   PICTURE per test, the XIAO from above with the module below and coloured wires to the exact pins
+   COLOUR white sheet / near-black ink, Grove blue for modules, wire colours as they really are, orange for "careful"
+   TYPE Barlow Condensed (as the assembly guide) + IBM Plex Sans, Plex Mono for console lines
+   LAYOUT header band with the order A to E; cards: drawing left, steps right; phone: drawing then steps */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111618);--ink:light-dark(#182124,#e3eae8);--soft:light-dark(#566468,#9fb0ad);--rule:light-dark(#d5dddb,#2c3739);--panel:light-dark(#f3f6f5,#182022);--blue:light-dark(#2f5f9e,#5b8fd6);--warn:light-dark(#b5481d,#f08a5d);--ok:light-dark(#2f7d4a,#6cc48a);--pcb:#262c30;--grove:#2f5f9e;--gold:#d4a52a;--metal:#b9c0c4;--sock:#f1efe8;--edge:light-dark(#3a3a3a,#a8b3b6)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans","Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1180px;margin:0 auto}
+h1,h2,h3{font-family:"Barlow Condensed","Arial Narrow",sans-serif;line-height:1.05;letter-spacing:-.01em;margin:0}
+h1{font-size:clamp(36px,6vw,52px)}
+h2{font-size:30px;margin-bottom:12px}
+h3{font-size:22px;margin:18px 0 6px}
+p{margin:0 0 12px;max-width:68ch}
+code,.con{font-family:"IBM Plex Mono",ui-monospace,Menlo,monospace;font-size:14px}
+code{background:var(--panel);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.top{background:var(--panel);border-bottom:1px solid var(--rule)}
+.lede{font-size:18px;margin-top:12px}
+.order{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 0;padding:0;list-style:none}
+.order li{background:var(--bg);border:1px solid var(--rule);border-radius:8px;padding:6px 12px;font-weight:600}
+.order b{font-family:"Barlow Condensed",sans-serif;font-size:20px;color:var(--blue);margin-right:6px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:20px}
+.box{border:1px solid var(--rule);border-radius:10px;padding:16px 18px;background:var(--bg)}
+.box ul,.steps{margin:6px 0 0;padding-left:20px}
+.box li,.steps li{margin-bottom:6px}
+.warn{border-left:4px solid var(--warn);background:var(--panel);padding:10px 14px;border-radius:0 8px 8px 0;margin:12px 0;max-width:68ch}
+.warn b{color:var(--warn)}
+.test{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:28px;align-items:start;padding-block:28px;border-top:1px solid var(--rule)}
+.test .fig{background:var(--panel);border-radius:12px;padding:6px}
+.test svg{display:block;width:100%;height:auto}
+.tag{display:inline-block;font-family:"Barlow Condensed",sans-serif;font-size:22px;font-weight:700;color:#fff;background:var(--blue);border-radius:6px;padding:0 9px;margin-right:8px}
+.wires{display:grid;grid-template-columns:max-content 1fr;gap:4px 12px;margin:10px 0 14px}
+.sw{display:inline-block;width:26px;height:10px;border-radius:5px;vertical-align:middle;margin-right:8px;border:1px solid #555}
+.con{display:block;background:#0f1517;color:#cfe3dc;border-radius:8px;padding:10px 12px;overflow-x:auto;white-space:pre;line-height:1.5;margin:8px 0 12px}
+.con .p{color:#7fd69a}.con .f{color:#ff9b7a}
+.extras td,.extras th{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--rule)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+a{color:var(--blue)}
+svg text{font-family:"IBM Plex Sans",Arial,sans-serif}
+@media(max-width:760px){.test{grid-template-columns:minmax(0,1fr)}}
+</style>
+
+<header class="band top">
+  <div class="wrap">
+    <h1>Bench test, no soldering</h1>
+    <p class="lede">Test every part on the desk, one at a time, before you solder anything. Each Grove module plugs into the XIAO with one of your Grove-to-female-jumper cables. You flash the firmware once, then just swap modules, with USB unplugged each time.</p>
+    <ol class="order">
+      <li><b>A</b>Barometer</li><li><b>B</b>Motion sensor</li><li><b>C</b>Buzzer</li><li><b>D</b>Radio + Bluetooth</li><li><b>E</b>GPS</li>
+    </ol>
+  </div>
+</header>
+
+<section class="band">
+  <div class="wrap grid2">
+    <div class="box">
+      <h3 style="margin-top:0">What you need</h3>
+      <ul>
+        <li>The XIAO ESP32S3 + Wio-SX1262 kit, with both antennas clipped on</li>
+        <li>The Grove-to-female-jumper cables (the bag of 5)</li>
+        <li>The three Grove modules: barometer, 6-axis, passive buzzer</li>
+        <li>A USB-C <b>data</b> cable (some cables only charge) and a computer with Chrome or Edge</li>
+        <li>For test E only: 6 female-to-female jumper wires, from any electronics shop</li>
+      </ul>
+    </div>
+    <div class="box">
+      <h3 style="margin-top:0">First, look at your XIAO</h3>
+      <p><b>Gold pins sticking out along both edges?</b> Then there's no soldering at all. Go straight to test A.</p>
+      <p><b>Only small holes along the edges?</b> Then this is the one soldering job: two 7-pin strips of 2.54 mm male header. Unclip the antennas, ease the Wio board off the XIAO's underside, put the pins in from the top with the long ends up, and solder the 14 joints underneath. Clip the short ends flush so the Wio sits flat again, then clip it and the antennas back on. These pins also make the final build easier.</p>
+    </div>
+  </div>
+  <div class="wrap">
+    <div class="warn"><b>Always:</b> unplug USB before you plug or unplug anything. The firmware looks for sensors when it starts, so plugging USB back in also restarts it.</div>
+  </div>
+</section>
+
+<section class="band" style="padding-top:0">
+  <div class="wrap">
+    <h2>How to read the drawings</h2>
+    <p>The XIAO is drawn from above, USB port at the top, with each pin's name printed beside it. Your board has the names on its underside: count from the USB end. Left column: D0, D1, D2, D3, D4, D5, D6. Right column: 5V, GND, 3V3, D10, D9, D8, D7. Each cable's white plug goes into the module (it only fits one way). Its four coloured sockets push onto the pins shown.</p>
+
+    <div class="test" id="a">
+      <div class="fig" data-test="a"></div>
+      <div>
+        <h2><span class="tag">A</span>Barometer (BME280), then flash</h2>
+        <div class="wires" data-wires="a"></div>
+        <p><b>Flash the firmware now</b>, with the barometer connected. It replaces the Meshtastic firmware the kit came with.</p>
+        <ol class="steps">
+          <li>Download <a href="https://github.com/brook46/b737-asu-pwa/raw/claude/paragliding-flight-instrument-23aujv/paraglider-instrument/firmware/pg-instrument-xiao-s3.bin">pg-instrument-xiao-s3.bin</a> (800 KB).</li>
+          <li>In Chrome or Edge, open <a href="https://espressif.github.io/esptool-js/">espressif.github.io/esptool-js</a>. Plug in the XIAO, press <b>Connect</b> and pick its port.</li>
+          <li>Set the flash address to <code>0x0</code>, choose the file, press <b>Program</b>. It takes about 30 s.</li>
+          <li>If it won't connect: hold the tiny <b>B</b> button by the USB port, tap <b>R</b>, let go of B, and try again.</li>
+          <li>Unplug and replug USB. In the page's <b>Console</b> section, connect at <code>115200</code>. Wait 15 s for the self-test.</li>
+        </ol>
+        <span class="con">selftest (15 s after boot)
+  <span class="p">PASS</span> baro      BME280 at 0x76, 1009.8 hPa, 24.1 C
+  <span class="f">FAIL</span> imu       LSM6DS3 not at 0x6A/0x6B ...
+  <span class="f">FAIL</span> gnss      no NMEA ...
+  <span class="p">PASS</span> lora      SX1262 receiving, IL918 918.5 MHz, TX compiled out
+  ...</span>
+        <p>Only the part that's plugged in has to pass. The FAIL lines for parts you haven't connected yet are expected. Then type <code>show baro</code>: the pressure should be steady. Lift the XIAO about a metre and the reading drops by about 12 Pa. <code>show off</code> stops the printing.</p>
+      </div>
+    </div>
+
+    <div class="test" id="b">
+      <div class="fig" data-test="b"></div>
+      <div>
+        <h2><span class="tag">B</span>Motion sensor (6-axis, LSM6DS3)</h2>
+        <div class="wires" data-wires="b"></div>
+        <p>The same four pins as test A: unplug USB, swap the module at the white plug end, replug.</p>
+        <span class="con">  <span class="p">PASS</span> imu       WHO_AM_I 0x69, |a| 9.81 m/s2 (expect ~9.8 at rest), gyro 0.4 dps</span>
+        <p><code>show imu</code>: flat on the desk, <code>a</code> is about (0, 0, +9.8). Turn it and the gyro numbers follow.</p>
+      </div>
+    </div>
+
+    <div class="test" id="c">
+      <div class="fig" data-test="c"></div>
+      <div>
+        <h2><span class="tag">C</span>Buzzer</h2>
+        <div class="wires" data-wires="c"></div>
+        <p>Three wires only. The white one isn't used: tape its socket so it can't touch a pin.</p>
+        <p>At the self-test you hear the result: three short beeps if everything connected passed, or the error sound if not. The baro and imu lines fail in this test because those modules are unplugged, so expect the error sound. That still proves the buzzer works. Then try <code>tone 2700</code> (loudest), <code>tone 0</code> (off), <code>beep stay</code> and <code>beep glide</code>.</p>
+      </div>
+    </div>
+
+    <div class="test" id="d">
+      <div class="fig" data-test="d"></div>
+      <div>
+        <h2><span class="tag">D</span>Radio and Bluetooth</h2>
+        <p>Nothing to plug in: the LoRa radio is the Wio board under the XIAO, and Bluetooth is built in. Check that both antennas are clipped on.</p>
+        <span class="con">  <span class="p">PASS</span> lora      SX1262 receiving, IL918 918.5 MHz, TX compiled out
+  <span class="p">PASS</span> ble       up, scanning for the XCTracer (optional now)</span>
+        <p>The radio only listens; transmitting stays switched off in the firmware until the legal check in Israel. Turn on the XCTracer with its BLE protocol set to XCTRC, then type <code>health</code>: within about 10 s it should say <code>xctracer: connected</code>.</p>
+      </div>
+    </div>
+
+    <div class="test" id="e">
+      <div class="fig" data-test="e"></div>
+      <div>
+        <h2><span class="tag">E</span>GPS (L76K)</h2>
+        <div class="wires" data-wires="e"></div>
+        <p>Six female-to-female jumpers. Match the names printed on the L76K. Four go same name to same name. The other two cross over on purpose: <b>L76K D0 → XIAO D1</b> and <b>L76K D2 → XIAO D3</b>. The firmware holds those two high, which the L76K needs. In the soldered build, two resistors do that job instead.</p>
+        <div class="warn"><b>Antenna first:</b> clip the GPS antenna onto the L76K before you plug in USB. Put the antenna at a window or outside.</div>
+        <span class="con">  <span class="p">PASS</span> gnss      412 sentences, fix 0, 0 sats  (talking; a fix needs open sky and up to a few minutes)</span>
+        <p>The self-test passes as soon as the GPS talks. For a position, type <code>show gnss</code> and wait for <code>fix 3</code> with 6 or more satellites. The first time can take a few minutes.</p>
+        <p>If your L76K came with <b>socket strips</b> (holes) rather than pins, use male-to-female jumpers instead: the male end goes into the L76K, the female end onto the XIAO.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" style="padding-top:0">
+  <div class="wrap">
+    <h2>From your photo</h2>
+    <div class="scroll"><table class="extras">
+      <thead><tr><th>Part</th><th>Verdict</th></tr></thead>
+      <tbody>
+        <tr><td>XIAO ESP32S3 + Wio-SX1262 kit, L76K, Grove BME280, 6-axis, passive buzzer, Grove-to-female cables</td><td>Exactly the parts the design uses.</td></tr>
+        <tr><td>Battery 503035, 3.7 V 500 mAh</td><td>The right cell: it's the size the case is drawn for. It isn't used in the bench test. The XIAO has no battery socket, so connecting it means soldering to the BAT+ / BAT− pads on the underside, with the switch. That's the next stage; check the plug's polarity (red to BAT+) before connecting.</td></tr>
+        <tr><td>Second Wio-SX1262 for XIAO (on its own)</td><td>Not needed: the kit already has its radio. Keep it in its bag as a spare. Don't plug it onto anything yet: one Wio version doesn't fit the ESP32S3.</td></tr>
+        <tr><td>0.96" OLED (SSD1306, I²C)</td><td>Not in the design: too dim in sunshine for flying. On the bench it could show live numbers on the same two I²C pins; tell me if you'd like that later.</td></tr>
+        <tr><td>5-way key board (5DirKey)</td><td>Fine for buttons. It suits the brake-handle remote best; it could also wire to D1/D3 on the unit itself. We'll choose after the bench test.</td></tr>
+        <tr><td>Not in the photo</td><td>The XIAO ESP32-C6 for the remote and two 10 kΩ resistors. Neither is needed for the bench test.</td></tr>
+      </tbody>
+    </table></div>
+    <p style="margin-top:16px">When A to E pass, paste the self-test output to me and we'll go on to soldering the permanent version (the <a href="assembly.html">assembly guide</a>).</p>
+  </div>
+</section>
+
+<script>
+{
+const C={red:"#d63333",black:"#1f2a2c",white:"#f4f4f2",yellow:"#e0a800",purple:"#7a52d6",green:"#2f9446",teal:"#0a8494"};
+const L=["D0","D1","D2","D3","D4","D5","D6"],R=["5V","GND","3V3","D10","D9","D8","D7"];
+const pinY=i=>48+i*19;
+const xiaoPin=n=>{let i=L.indexOf(n);if(i>=0)return{x:117,y:pinY(i),side:-1};i=R.indexOf(n);return{x:223,y:pinY(i),side:1}};
+const grove=[["GND","black"],["VCC","red"],["SDA","white"],["SCL","yellow"]];
+const T={
+ a:{mod:"grove",name:"Barometer BME280",sub:"Grove",socket:[["GND","black"],["VCC","red"],["SDA","white"],["SCL","yellow"]],to:{black:"GND",red:"3V3",white:"D4",yellow:"D5"}},
+ b:{mod:"grove",name:"6-Axis Accel & Gyro",sub:"Grove LSM6DS3",socket:[["GND","black"],["VCC","red"],["SDA","white"],["SCL","yellow"]],to:{black:"GND",red:"3V3",white:"D4",yellow:"D5"}},
+ c:{mod:"buzzer",name:"Passive Buzzer",sub:"Grove",socket:[["GND","black"],["VCC","red"],["NC","white"],["SIG","yellow"]],to:{black:"GND",red:"3V3",yellow:"D0"}},
+ d:{mod:"none"},
+ e:{mod:"l76k",links:[["3V3","3V3","red"],["GND","GND","black"],["D6","D6","green"],["D7","D7","teal"],["D0","D1","purple"],["D2","D3","yellow"]]}
+};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function board(x,y,title,col,labels){
+ let s=`<rect x="${x}" y="${y}" width="130" height="170" rx="12" fill="${col}"/><text x="${x+65}" y="${y+163}" font-size="13" text-anchor="middle" fill="#fff" font-weight="600">${title}</text>`;
+ L.forEach((n,i)=>{s+=`<circle cx="${x+12}" cy="${y+28+i*19}" r="5" fill="var(--gold)" stroke="#8a6a12"/>`+(labels?`<text x="${x+24}" y="${y+33+i*19}" font-size="13" fill="#fff">${n}</text>`:"")});
+ R.forEach((n,i)=>{s+=`<circle cx="${x+118}" cy="${y+28+i*19}" r="5" fill="var(--gold)" stroke="#8a6a12"/>`+(labels?`<text x="${x+106}" y="${y+33+i*19}" font-size="13" fill="#fff" text-anchor="end">${n}</text>`:"")});
+ return s;
+}
+function xiao(){
+ let s=`<rect x="146" y="6" width="48" height="22" rx="6" fill="var(--metal)" stroke="#7b858a"/>`;
+ s+=board(105,20,"XIAO ESP32S3","var(--pcb)",true);
+ s+=`<rect x="152" y="70" width="36" height="46" rx="3" fill="#9aa3a8"/><text x="170" y="90" font-size="9" text-anchor="middle" fill="#2a3134">ESP32</text><text x="170" y="102" font-size="9" text-anchor="middle" fill="#2a3134">S3</text>`;
+ s+=`<rect x="150" y="32" width="12" height="9" rx="2" fill="#555"/><text x="156" y="55" font-size="10" fill="#ddd" text-anchor="middle">B</text><rect x="178" y="32" width="12" height="9" rx="2" fill="#555"/><text x="184" y="55" font-size="10" fill="#ddd" text-anchor="middle">R</text>`;
+ return s;
+}
+function wire(pts,col){
+ const d="M"+pts.map(p=>p.join(",")).join(" L");
+ return `<path d="${d}" fill="none" stroke="var(--edge)" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/><path d="${d}" fill="none" stroke="${C[col]}" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round"/>`;
+}
+function head(p,col){return `<rect x="${p.x-6}" y="${p.y-8}" width="12" height="16" rx="2" fill="${C[col]}" stroke="#222" stroke-width="1.5"/>`}
+function route(list){
+ // list: {sx,sy,turn:boolean,to:{x,y,side},col}; outermost channel for the highest target pin
+ let out="",heads="";
+ [-1,1].forEach(side=>{
+  const ws=list.filter(w=>w.to.side===side).sort((a,b)=>a.to.y-b.to.y);
+  ws.forEach((w,i)=>{
+   const cx=side<0?14+i*12:326-i*12;
+   const yt=w.turn?272-i*10:w.sy;
+   const pts=[[w.sx,w.sy]];
+   if(w.turn)pts.push([w.sx,yt]);
+   pts.push([cx,yt],[cx,w.to.y],[w.to.x,w.to.y]);
+   out+=wire(pts,w.col);heads+=head(w.to,w.col);
+  });
+ });
+ return out+heads;
+}
+function module(t){
+ let s="",list=[];
+ if(t.mod==="grove"||t.mod==="buzzer"){
+  s+=`<rect x="95" y="300" width="150" height="100" rx="10" fill="var(--grove)"/>`;
+  s+=`<rect x="124" y="294" width="92" height="18" rx="3" fill="var(--sock)" stroke="#9c9a92"/>`;
+  t.socket.forEach(([lab,col],i)=>{const x=140+i*20;s+=`<text x="${x}" y="326" font-size="10" fill="#fff" text-anchor="middle">${lab}</text>`;if(t.to[col])list.push({sx:x,sy:296,turn:true,to:xiaoPin(t.to[col]),col});else s+=`<path d="M${x},296 l0,-16" stroke="var(--edge)" stroke-width="7" stroke-linecap="round"/><path d="M${x},296 l0,-16" stroke="${C[col]}" stroke-width="4.5" stroke-linecap="round"/><rect x="${x-6}" y="268" width="12" height="12" rx="2" fill="#c8c8c8" stroke="#555"/>`});
+  if(t.mod==="buzzer")s+=`<circle cx="170" cy="352" r="20" fill="#1d1d1d"/><circle cx="170" cy="352" r="4" fill="#555"/>`;
+  else s+=`<rect x="158" y="338" width="24" height="24" rx="2" fill="#1d2326"/>`;
+  s+=`<text x="170" y="392" font-size="13" text-anchor="middle" fill="#fff" font-weight="600">${esc(t.name)}</text>`;
+  return s+route(list);
+ }
+ if(t.mod==="l76k"){
+  s+=board(105,236,"L76K GNSS","#1f5e4c",true);
+  s+=`<rect x="152" y="282" width="36" height="36" rx="3" fill="#c9cfd2"/><text x="170" y="304" font-size="10" text-anchor="middle" fill="#222">L76K</text><circle cx="170" cy="342" r="7" fill="var(--gold)" stroke="#8a6a12"/><circle cx="170" cy="342" r="2.5" fill="#8a6a12"/><text x="170" y="368" font-size="10" text-anchor="middle" fill="#cfe">antenna</text>`;
+  t.links.forEach(([from,to,col])=>{let i=L.indexOf(from),x=117,side=-1;if(i<0){i=R.indexOf(from);x=223;side=1}list.push({sx:x,sy:264+i*19,turn:false,to:xiaoPin(to),col})});
+  return s+route(list);
+ }
+ return `<text x="170" y="300" font-size="14" text-anchor="middle" fill="var(--ink)">Wio-SX1262 underneath</text><text x="170" y="320" font-size="14" text-anchor="middle" fill="var(--soft)">LoRa + Wi-Fi/BLE antennas on</text>`;
+}
+document.querySelectorAll("[data-test]").forEach(el=>{
+ const t=T[el.dataset.test];
+ el.innerHTML=`<svg viewBox="0 0 340 412" role="img" aria-label="Wiring for test ${el.dataset.test.toUpperCase()}">${xiao()}${module(t)}</svg>`;
+});
+const names={black:"Black",red:"Red",white:"White",yellow:"Yellow",purple:"Jumper",green:"Jumper",teal:"Jumper"};
+document.querySelectorAll("[data-wires]").forEach(el=>{
+ const t=T[el.dataset.wires];let rows="";
+ if(t.socket)t.socket.forEach(([lab,col])=>{rows+=`<div><span class="sw" style="background:${C[col]}"></span>${names[col]}</div><div>${t.to[col]?`module ${lab} → XIAO <b>${t.to[col]}</b>`:`module ${lab}: <b>not connected</b>, tape it`}</div>`});
+ if(t.links)t.links.forEach(([f,to,col])=>{rows+=`<div><span class="sw" style="background:${C[col]}"></span>L76K ${f}</div><div>→ XIAO <b>${to}</b>${f!==to?" (crossed on purpose)":""}</div>`});
+ el.innerHTML=rows;
+});
+}
+</script>
