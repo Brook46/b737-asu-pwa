@@ -322,3 +322,19 @@ test('notes carry their updated date', async () => {
   assert.equal(st.airportSocialAt('AMS'), Date.parse('2026-11-13T10:03:10.000Z'));
   assert.equal(st.airportSocialAt('BAD'), 0);
 });
+
+// v345 — "Update all" runs the pilot's Shortcut by name; only an iCloud
+// Shortcuts link is kept (to install it), never anything else.
+test('apps: Update all shortcut', async () => {
+  localStorage.clear();
+  const la = await import(M + 'launcher.js?v345');
+  assert.equal(la.updateShortcut().on, false);
+  la.setUpdateShortcut({ on: true });
+  assert.equal(la.updateLink(la.updateShortcut().name), 'shortcuts://run-shortcut?name=Update%20All');
+  la.setUpdateShortcut({ link: 'javascript:alert(1)' });
+  assert.equal(la.updateShortcut().link, '');
+  la.setUpdateShortcut({ link: 'https://www.icloud.com/shortcuts/0123456789abcdef0123456789abcdef' });
+  assert.ok(la.updateShortcut().link);
+  la.setUpdateShortcut({ name: '' });
+  assert.equal(la.updateShortcut().name, 'Update All');
+});

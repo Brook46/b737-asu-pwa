@@ -160,3 +160,32 @@ export function groupLaunch(key) {
   if (g.mode === 'seq') return { link: linkOf(apps[0]), title: apps.map(a => a.name).join(', '), apps, seq: true, app: apps[0] };
   return { link: 'shortcuts://run-shortcut?name=' + encodeURIComponent(g.shortcut), title: apps.map(a => a.name).join(' + '), apps, shortcut: g.shortcut };
 }
+
+// ---- "Update all": one iOS Shortcut that opens every update app ----
+// A web page can open one app at a time; a Shortcut can open several (Split
+// Screen for two, Open App for the rest). The pilot names it here (and may
+// keep its iCloud link, to install it on another iPad). Kept on the device
+// only — the link names the pilot's apps, so it never goes in the code.
+const UKEY = 'fc.appUpdate';
+export const UPDATE_DEFAULT = 'Update All';
+export function updateShortcut() {
+  try {
+    const v = JSON.parse(localStorage.getItem(UKEY) || 'null');
+    if (v && typeof v === 'object') return { on: v.on !== false, name: String(v.name || UPDATE_DEFAULT).trim() || UPDATE_DEFAULT, link: cleanIcloud(v.link) };
+  } catch {}
+  return { on: false, name: UPDATE_DEFAULT, link: '' };
+}
+export function setUpdateShortcut(patch) {
+  const cur = updateShortcut(), next = { ...cur, ...patch };
+  next.name = String(next.name || '').trim().slice(0, 60) || UPDATE_DEFAULT;
+  next.link = cleanIcloud(next.link);
+  try { localStorage.setItem(UKEY, JSON.stringify(next)); } catch {}
+  try { window.dispatchEvent(new CustomEvent('fc:apps-changed')); } catch {}
+  return next;
+}
+// Only an iCloud Shortcuts share link is kept.
+export function cleanIcloud(v) {
+  const s = String(v || '').trim();
+  return /^https:\/\/www\.icloud\.com\/shortcuts\/[0-9a-f]{32}\/?$/i.test(s) ? s : '';
+}
+export const updateLink = (name) => 'shortcuts://run-shortcut?name=' + encodeURIComponent(String(name || UPDATE_DEFAULT).trim());

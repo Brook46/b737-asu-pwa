@@ -18,9 +18,9 @@
 // switcher uses, so a leg added in Dec stays in the right year when read
 // in Jan.
 
-import * as storage from './storage.js?v=344';
-import { dateTs, legTs } from './dates.js?v=344';
-import { CREW_FIELDS, crewShort } from './crew.js?v=344';
+import * as storage from './storage.js?v=345';
+import { dateTs, legTs } from './dates.js?v=345';
+import { CREW_FIELDS, crewShort } from './crew.js?v=345';
 
 const PROD_ID  = '-//Flight Card//Logbook v1//EN';
 const CAL_NAME = 'Flight Card Logbook';
