@@ -376,3 +376,11 @@ test('apps: OPT through its shared Shortcut', async () => {
   }
   assert.equal(la.list().find(a => a.id === 'x3').value, 'Open App', 'another "Open App" is left alone');
 });
+
+// v349 — the App Store FliteDeck (its own link) is blue, the company's
+// in-house copy (a Shortcut) purple.
+test('apps: the two FliteDecks have their own colours', async () => {
+  const la = await import(M + 'launcher.js?v349');
+  assert.equal(la.iconOf({ name: 'FliteDeck Pro', kind: 'url', value: 'flitedeck.jeppesen://', icon: 'flitedeck' }), './icons/apps/flitedeck-blue.png');
+  assert.equal(la.iconOf({ name: 'FD Pro (company)', kind: 'shortcut', value: 'FD Pro company' }), './icons/apps/flitedeck.png');
+});

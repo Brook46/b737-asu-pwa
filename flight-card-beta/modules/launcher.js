@@ -27,7 +27,7 @@ export const PRESETS = [
   // its Info.plist registers flitedeck.jeppesen, flitedeckx.jeppesen, jdmpro.jeppesen,
   // mvp2.flitedeck.jeppesen) and the airline's in-house copy
   // (com.jeppesen.jeppFDVPPInHouse, not on the App Store), reached by a Shortcut.
-  { name: 'FliteDeck Pro', kind: 'url', value: 'flitedeck.jeppesen://', icon: 'flitedeck' },
+  { name: 'FliteDeck Pro', kind: 'url', value: 'flitedeck.jeppesen://', icon: 'flitedeck-blue' },
   { name: 'FD Pro (company)', kind: 'shortcut', value: 'FD Pro company', icon: 'flitedeck' },
   { name: 'SkyPath Pro', kind: 'url', value: 'skypath://', icon: 'skypath' },                     // tried on the pilot's iPad
   { name: 'AvioBook Flight', kind: 'url', value: 'aviobookflight://', icon: 'aviobook' },         // tried on the pilot's iPad
@@ -49,6 +49,11 @@ const ICON_BY = [
 export function iconOf(app) {
   if (!app) return '';
   if (app.icon === 'update' || app.id === 'update') return './icons/apps/update.svg';
+  // The two FliteDecks look alike: the App Store one (opened by its own link)
+  // is blue, the company's in-house copy (through a Shortcut) purple.
+  if (/flitedeck|jeppesen|fd ?pro/i.test(`${app.value} ${app.name}`)) {
+    return app.kind === 'shortcut' || /company|in-?house/i.test(app.name || '') ? './icons/apps/flitedeck.png' : './icons/apps/flitedeck-blue.png';
+  }
   if (app.icon) return `./icons/apps/${app.icon}.png`;
   for (const [re, n] of ICON_BY) if (re.test(app.value || '') || re.test(app.name || '')) return `./icons/apps/${n}.png`;
   return '';
