@@ -18,7 +18,7 @@ export const MAX = 16;
 // (Split Screen for the two FliteDecks, then AvioBook, OPT and Content). Built
 // in for every iPad: the first tap offers to add it from its iCloud link.
 export const UPDATE_INSTALL = 'https://www.icloud.com/shortcuts/6da01205ece444859cecaf6c85d398d4';
-export const OPT_INSTALL = 'https://www.icloud.com/shortcuts/2dc026b3a3304e6cb809a396ed4bf84e';
+export const OPT_INSTALL = 'https://www.icloud.com/shortcuts/f35f14f039bb4f4597074216bad203cf';
 export const UPDATE_APP = { id: 'update', name: 'Update all', kind: 'shortcut', value: 'Update All', icon: 'update', install: UPDATE_INSTALL };
 export const PRESETS = [
   UPDATE_APP,
@@ -35,7 +35,7 @@ export const PRESETS = [
   { name: 'Navigraph Charts', kind: 'shortcut', value: 'Navigraph Charts', icon: 'navigraph' },
   // OPT has no link of its own: the pilot's one-step Shortcut opens it (added
   // from its iCloud link on the first tap, like Update all).
-  { name: 'Onboard Performance Tool', kind: 'shortcut', value: 'Open App', icon: 'opt', install: OPT_INSTALL },
+  { name: 'Onboard Performance Tool', kind: 'shortcut', value: 'OPT', icon: 'opt', install: OPT_INSTALL },
   { name: 'Company EFB', kind: 'shortcut', value: 'Company EFB' },
 ];
 
@@ -208,19 +208,18 @@ export const updateLink = (name) => 'shortcuts://run-shortcut?name=' + encodeURI
 export function installOf(app) {
   if (!app || app.kind !== 'shortcut') return '';
   if (app.install && cleanIcloud(app.install)) return app.install;
-  const p = PRESETS.find(x => x.kind === 'shortcut' && x.install && x.value.toLowerCase() === String(app.value || '').toLowerCase()
-    && (x.value !== 'Open App' || /opt|onboard/i.test(app.name || '') || app.icon === 'opt'));
+  const p = PRESETS.find(x => x.kind === 'shortcut' && x.install && x.value.toLowerCase() === String(app.value || '').toLowerCase());
   return p ? p.install : '';
 }
 // Once per device: Update all goes into the Apps list, first. Removing it
 // later is respected (it isn't put back).
 export function seed() {
-  // An OPT tile from before the Shortcut link: point it at the shared one.
+  // An OPT tile from before the shared Shortcut ("Onboard Performance Tool",
+  // or the first share, "Open App"): point it at the "OPT" one.
   const cur = read();
-  if (cur.some(a => a.kind === 'shortcut' && /^onboard performance tool$/i.test(a.value || ''))) {
-    write(cur.map(a => a.kind === 'shortcut' && /^onboard performance tool$/i.test(a.value || '')
-      ? { ...a, value: 'Open App', icon: 'opt', install: OPT_INSTALL } : a));
-  }
+  const oldOpt = (a) => a.kind === 'shortcut' && (/^onboard performance tool$/i.test(a.value || '')
+    || (/^open app$/i.test(a.value || '') && (a.icon === 'opt' || /opt|onboard/i.test(a.name || ''))));
+  if (cur.some(oldOpt)) write(cur.map(a => oldOpt(a) ? { ...a, value: 'OPT', icon: 'opt', install: OPT_INSTALL } : a));
   try {
     if (localStorage.getItem('fc.apps.seeded')) return false;
     localStorage.setItem('fc.apps.seeded', '1');

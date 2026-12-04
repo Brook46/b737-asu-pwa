@@ -357,16 +357,22 @@ test('apps: Update all is built in', async () => {
   assert.equal(la.list().find(a => a.value === 'Update All').id, 'update', 'added back from the list');
 });
 
-// v347 — OPT opens through the shared "Open App" Shortcut (added from its
-// iCloud link on the first tap); an older OPT tile is switched over.
+// v348 — OPT opens through the shared "OPT" Shortcut (added from its iCloud
+// link on the first tap); older OPT tiles ("Onboard Performance Tool", or the
+// first share "Open App") are switched over.
 test('apps: OPT through its shared Shortcut', async () => {
   localStorage.clear();
-  localStorage.setItem('fc.apps', JSON.stringify([{ id: 'x1', name: 'Onboard Performance Tool', kind: 'shortcut', value: 'Onboard Performance Tool' }]));
-  const la = await import(M + 'launcher.js?v347');
+  localStorage.setItem('fc.apps', JSON.stringify([
+    { id: 'x1', name: 'Onboard Performance Tool', kind: 'shortcut', value: 'Onboard Performance Tool' },
+    { id: 'x2', name: 'OPT', kind: 'shortcut', value: 'Open App', icon: 'opt' },
+    { id: 'x3', name: 'Lights', kind: 'shortcut', value: 'Open App' },
+  ]));
+  const la = await import(M + 'launcher.js?v348');
   la.seed();
-  const opt = la.list().find(a => a.id === 'x1');
-  assert.equal(la.linkOf(opt), 'shortcuts://run-shortcut?name=Open%20App');
-  assert.equal(la.installOf(opt), la.OPT_INSTALL);
-  assert.equal(la.iconOf(opt), './icons/apps/opt.png');
-  assert.equal(la.installOf({ name: 'Something', kind: 'shortcut', value: 'Open App' }), '', 'another "Open App" isn’t OPT');
+  for (const id of ['x1', 'x2']) {
+    const opt = la.list().find(a => a.id === id);
+    assert.equal(la.linkOf(opt), 'shortcuts://run-shortcut?name=OPT');
+    assert.equal(la.installOf(opt), la.OPT_INSTALL);
+  }
+  assert.equal(la.list().find(a => a.id === 'x3').value, 'Open App', 'another "Open App" is left alone');
 });
