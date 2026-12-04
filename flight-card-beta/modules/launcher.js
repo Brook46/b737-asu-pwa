@@ -230,6 +230,15 @@ export function seed() {
     localStorage.setItem('fc.apps.seeded', '1');
   } catch { return false; }
   if (read().some(a => a.id === 'update')) return false;
+  if (!read().length) {
+    // A new list starts with the pilot's line set: Update all, OPT, AvioBook
+    // and FliteDeck Pro (App Store), in that order.
+    for (const name of ['Update all', 'Onboard Performance Tool', 'AvioBook Flight', 'FliteDeck Pro']) {
+      const p = PRESETS.find(x => x.name === name);
+      if (p) add(p);
+    }
+    return true;
+  }
   write([{ ...UPDATE_APP }, ...read()]);
   return true;
 }

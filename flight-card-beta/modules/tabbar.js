@@ -27,7 +27,7 @@ export const ITEMS = [
   { id: 'systems',   label: '737 NG',    menu: 'systems-btn', action: 'systems', title: '737 NG Inside' },
   { id: 'settings',  label: 'Settings',  menu: 'share-toggle', action: 'settings' },
 ];
-export const DEFAULT = ['brief', 'checklist', 'air', 'pa', 'asu', 'notes'];
+export const DEFAULT = ['brief', 'air', 'pa', 'asu', 'notes', 'apps'];
 // Single apps from the Apps window can sit on the bar too ('app:<id>');
 // app.js hands the current list over (setExtra) before the bar is built.
 let EXTRA = [];

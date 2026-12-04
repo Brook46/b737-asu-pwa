@@ -206,15 +206,15 @@ test('bottom bar: own buttons, Brief kept, 7 at most', async () => {
 test('bottom bar: hide from the ••• menu', async () => {
   localStorage.clear();
   const tb = await import(M + 'tabbar.js?hide');
-  assert.ok(tb.toggle('checklist'));
-  assert.equal(tb.where('checklist'), 'menu');
-  tb.setHidden('checklist', true);
-  assert.equal(tb.where('checklist'), 'hidden');
+  assert.ok(tb.toggle('pa'));
+  assert.equal(tb.where('pa'), 'menu');
+  tb.setHidden('pa', true);
+  assert.equal(tb.where('pa'), 'hidden');
   assert.ok(!tb.setHidden('settings', true), 'Settings stays reachable');
-  tb.set([...tb.get(), 'checklist']);
-  assert.equal(tb.where('checklist'), 'bar');
-  tb.toggle('checklist');
-  assert.equal(tb.where('checklist'), 'menu');
+  tb.set([...tb.get(), 'pa']);
+  assert.equal(tb.where('pa'), 'bar');
+  tb.toggle('pa');
+  assert.equal(tb.where('pa'), 'menu');
   tb.setHidden('pay', true);
   assert.ok(!tb.isDefault());
   tb.reset();
@@ -397,4 +397,20 @@ test('what’s new shows once, not on a fresh install', async () => {
   wn.seedFresh();
   assert.equal(wn.pending(), null, 'a fresh install skips it');
   assert.ok(wn.TOURS[0].steps.length <= 3, 'quick: three steps at most');
+});
+
+// v354 — the defaults are the pilot's set: bar Brief · In flight · PA · ASU ·
+// Notes · Apps; apps Update all, OPT, AvioBook, FliteDeck Pro. A list that
+// already has apps only gets Update all added.
+test('defaults: bottom bar and apps', async () => {
+  localStorage.clear();
+  const tb = await import(M + 'tabbar.js?v354');
+  assert.deepEqual(tb.get(), ['brief', 'air', 'pa', 'asu', 'notes', 'apps']);
+  const la = await import(M + 'launcher.js?v354');
+  la.seed();
+  assert.deepEqual(la.list().map(a => a.name), ['Update all', 'Onboard Performance Tool', 'AvioBook Flight', 'FliteDeck Pro']);
+  localStorage.clear();
+  localStorage.setItem('fc.apps', JSON.stringify([{ id: 'x', name: 'SkyPath Pro', kind: 'url', value: 'skypath://' }]));
+  la.seed();
+  assert.deepEqual(la.list().map(a => a.name), ['Update all', 'SkyPath Pro']);
 });
