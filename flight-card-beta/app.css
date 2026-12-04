@@ -5599,3 +5599,15 @@ body.tb-editing .tab.is-lift { color: #ff3b30; opacity: .85; }
   background: var(--accent); color: var(--on-accent, #fff); font: inherit; font-size: 15px; font-weight: 700; }
 .ap-all small { font-weight: 500; opacity: .85; }
 .ap-stop { display: block; margin: 8px auto 0; border: 0; background: none; color: var(--fg-mute); font: inherit; font-size: 13px; cursor: pointer; }
+
+/* Icons-only strip: a column (down from the top bar / up from the bottom bar)
+   or a row when a column won't fit. */
+.app-pop { width: auto; padding: 6px; border-radius: 20px; display: flex; gap: 6px; overflow: visible; max-height: none; }
+.app-pop[hidden] { display: none; }
+.app-pop.ap-col { flex-direction: column; }
+.app-pop.ap-row { flex-direction: row; }
+.app-pop .ap-app { padding: 0; }
+.app-pop .ap-ico { width: 50px; height: 50px; border-radius: 12px; }
+.ap-more { -webkit-appearance: none; appearance: none; width: 50px; height: 30px; border: 0; border-radius: 10px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; background: var(--bg-sunk); color: var(--fg-mute); }
+.app-pop.ap-row .ap-more { width: 30px; height: 50px; }
