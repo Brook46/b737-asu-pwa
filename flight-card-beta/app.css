@@ -5554,3 +5554,18 @@ body.tb-editing .tab.is-lift { color: #ff3b30; opacity: .85; }
 @media (prefers-reduced-motion: reduce) { .apps-grid.is-editing .app-ico { animation: none; } }
 .apps-hint { margin: 4px 2px 0; text-align: center; }
 .app-dup { font-size: 10px; color: var(--warn, #ff9500); text-align: center; line-height: 1.2; max-width: 100%; }
+
+/* Top-bar apps button: an icon only — the app's, or a folder of several. */
+.app-launch, .app-launch.is-setup { width: 36px; height: 36px; padding: 0; justify-content: center; gap: 0; border-radius: 10px; background: transparent; margin-right: 6px; }
+.app-launch.is-setup { background: var(--bg-sunk); color: var(--accent); }
+.app-launch span { display: none; }
+.app-launch .al-img { width: 32px; height: 32px; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,.25); font-size: 11px; }
+.al-folder {
+  display: grid; grid-template-columns: repeat(2, 13px); grid-auto-rows: 13px; gap: 2px; padding: 2px;
+  width: 32px; height: 32px; box-sizing: border-box; place-content: center;
+  border-radius: 9px; background: color-mix(in srgb, var(--fg) 14%, transparent);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+}
+.al-mini { width: 13px; height: 13px; border-radius: 3.5px; object-fit: cover; font-size: 5px; }
+.app-launch.is-next .al-img { box-shadow: 0 0 0 2px var(--accent); }
+.app-launch:active { transform: scale(.92); }
