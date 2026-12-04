@@ -356,3 +356,17 @@ test('apps: Update all is built in', async () => {
   assert.ok(la.add(la.UPDATE_APP));
   assert.equal(la.list().find(a => a.value === 'Update All').id, 'update', 'added back from the list');
 });
+
+// v347 — OPT opens through the shared "Open App" Shortcut (added from its
+// iCloud link on the first tap); an older OPT tile is switched over.
+test('apps: OPT through its shared Shortcut', async () => {
+  localStorage.clear();
+  localStorage.setItem('fc.apps', JSON.stringify([{ id: 'x1', name: 'Onboard Performance Tool', kind: 'shortcut', value: 'Onboard Performance Tool' }]));
+  const la = await import(M + 'launcher.js?v347');
+  la.seed();
+  const opt = la.list().find(a => a.id === 'x1');
+  assert.equal(la.linkOf(opt), 'shortcuts://run-shortcut?name=Open%20App');
+  assert.equal(la.installOf(opt), la.OPT_INSTALL);
+  assert.equal(la.iconOf(opt), './icons/apps/opt.png');
+  assert.equal(la.installOf({ name: 'Something', kind: 'shortcut', value: 'Open App' }), '', 'another "Open App" isn’t OPT');
+});
