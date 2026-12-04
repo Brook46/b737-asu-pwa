@@ -193,25 +193,34 @@ def html_to_text(body, title):
 def convert(data):
     if isinstance(data, dict) and data.get("error"):
         raise SystemExit("ERROR: " + data["error"])
-    notes, extras, skipped = {}, {}, []
+    notes, extras, skipped, dates = {}, {}, [], {}
+
+    def stamp(k, mod):          # the newest edit among the notes feeding a key
+        if mod and mod > dates.get(k, ""):
+            dates[k] = mod
+
     for n in data:
         title = (n.get("title") or "").strip()
         body = html_to_text(n.get("html") or "", title)
+        mod = (n.get("modified") or "").strip()
         if not body:
             continue
         codes = leading_codes(title)
         if codes:
             for k in keys_for(codes):
                 notes[k] = body
+                stamp(k, mod)
             continue
         named = keys_for(sorted(set(named_codes(title))))
         if len(named) == 1:
             extras.setdefault(named[0], []).append(f"\n\n{title}\n{body}")
+            stamp(named[0], mod)
         else:
             skipped.append(title)
     for code, sections in extras.items():
         notes[code] = (notes.get(code, "") + "".join(sections)).strip()
-    return {"notes": notes, "skipped": skipped, "images": IMAGES}
+    dates = {k: v for k, v in dates.items() if k in notes}
+    return {"notes": notes, "dates": dates, "skipped": skipped, "images": IMAGES}
 
 
 if __name__ == "__main__":

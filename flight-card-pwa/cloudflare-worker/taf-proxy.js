@@ -1060,6 +1060,8 @@ async function handleSocialPut(request, env, token, merge = false) {
   const clean = {};
   const CODE_RE = /^([A-Za-z]{3,4})(?=$|[\s/·\-–—,:])/;
   for (const [rawKey, rawVal] of pairs) {
+    // Apple Notes' modification dates, one JSON string (the app's "Updated …").
+    if (rawKey === '_dates' && typeof rawVal === 'string' && rawVal.length < 200000) { clean._dates = rawVal; continue; }
     const m = CODE_RE.exec(String(rawKey || '').trim());
     if (!m) continue;
     const val = String(rawVal == null ? '' : rawVal).trim();

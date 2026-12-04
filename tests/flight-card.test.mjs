@@ -300,3 +300,25 @@ test('apps: duplicates flagged, drag order saved', async () => {
   la.setOrder([c.id, a.id, b.id]);
   assert.deepEqual(la.list().map(x => x.name), ['SkyPath', 'FliteDeck Pro', 'FliteDeck Pro X']);
 });
+
+// v343 — "Updated …" on notes: my notes and the personal airport note are
+// dated when edited (not when re-saved unchanged); the social note takes the
+// feed's Apple Notes dates.
+test('notes carry their updated date', async () => {
+  localStorage.clear();
+  const st = await import(M + 'storage.js?v343');
+  const n = st.addMyNote('LVP');
+  st.setMyNoteHtml(n.id, 'RVR 75 m');
+  const t1 = st.getMyNote(n.id).updatedAt;
+  assert.ok(t1 > 0);
+  st.getMyNote(n.id).updatedAt = 1;            // pretend it was long ago
+  st.setMyNoteHtml(n.id, 'RVR 75 m');          // same text: no new date
+  assert.equal(st.getMyNote(n.id).updatedAt, 1);
+  st.setAirportNote('LLBG', 'Stand 5');
+  assert.ok(st.airportNoteAt('llbg') > 0);
+  st.setAirportNote('LLBG', '');
+  assert.equal(st.airportNoteAt('LLBG'), 0);
+  st.setAirportSocialDates({ AMS: '2026-11-13T10:03:10.000Z', BAD: 'x' });
+  assert.equal(st.airportSocialAt('AMS'), Date.parse('2026-11-13T10:03:10.000Z'));
+  assert.equal(st.airportSocialAt('BAD'), 0);
+});

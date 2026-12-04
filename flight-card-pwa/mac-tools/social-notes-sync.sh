@@ -81,8 +81,16 @@ fi
 
 COUNT="$(python3 -c 'import sys,json; print(len(json.load(open(sys.argv[1]))["notes"]))' "$TMP/payload.json")"
 SKIPPED="$(python3 -c 'import sys,json; print("; ".join(json.load(open(sys.argv[1]))["skipped"]) or "none")' "$TMP/payload.json")"
-python3 -c 'import sys,json; sys.stdout.write(json.dumps(json.load(open(sys.argv[1]))["notes"], ensure_ascii=False, sort_keys=True))' \
-  "$TMP/payload.json" > "$TMP/body.json"
+# The notes, plus Apple Notes' modification dates under "_dates" (one JSON
+# string — the worker keeps only string values) for "Updated …" in the app.
+python3 -c '
+import sys, json
+p = json.load(open(sys.argv[1]))
+body = dict(p["notes"])
+if p.get("dates"):
+    body["_dates"] = json.dumps(p["dates"], sort_keys=True)
+sys.stdout.write(json.dumps(body, ensure_ascii=False, sort_keys=True))
+' "$TMP/payload.json" > "$TMP/body.json"
 
 if [[ "$MODE" == "--dry-run" ]]; then
   python3 -c '

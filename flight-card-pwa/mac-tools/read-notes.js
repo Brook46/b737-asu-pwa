@@ -15,5 +15,8 @@ function run() {
     // Pictures stay in (Notes inlines them as base64 data URIs);
     // notes-to-feed.py takes them out, shrinks them, and leaves a marker.
     html: n.body(),
+    // When the note was last edited in Notes (read only) — shown in the app
+    // as "Updated …" under the Social note.
+    modified: (() => { try { return n.modificationDate().toISOString(); } catch (e) { return ''; } })(),
   })));
 }
