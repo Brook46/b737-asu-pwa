@@ -124,6 +124,17 @@ workers, Pages deploy) apply here.
 * The simulator's autopilot obeys STAY/GLIDE on purpose. Use it to judge cue
   quality, and fix what it finds in lib/core (with a test), not in the world.
 
+## Bench test and the ready-to-flash file
+
+* `docs/bench-test.html` is the user's no-solder first test: one Grove
+  module at a time on the XIAO's pins, flashed from a browser with
+  `firmware/pg-instrument-xiao-s3.bin` (merged, offset 0x0). **Rebuild and
+  commit that file (`make firmware-bin`) whenever `src/` or `lib/core/`
+  changes**, or the user flashes stale firmware.
+* D1/D3 are driven high at boot (`PIN_GNSS_HOLD_A/B`) so bench jumpers can
+  hold the L76K's D0/D2 high. Before giving either pin another job, remove
+  that and fit the 10 kΩ pull-ups.
+
 ## Physical build
 
 * Printed parts are OpenSCAD in `hardware/enclosure/` (parameters at the top

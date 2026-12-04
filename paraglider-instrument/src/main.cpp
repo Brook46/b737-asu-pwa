@@ -366,7 +366,7 @@ void selfTest() {
   }
 
   if (!gnss.present()) {
-    line(false, "gnss", "no NMEA: check XIAO D6->L76K D6, D7->D7 (same names, not crossed), its 3V3/GND, the D0/D2 pull-ups");
+    line(false, "gnss", "no NMEA: check XIAO D6->L76K D6, D7->D7 (same names, not crossed), its 3V3/GND, the D0/D2 pull-ups (bench: jumpers to XIAO D1/D3)");
   } else {
     snprintf(d, sizeof d, "%lu sentences, fix %d, %u sats%s", static_cast<unsigned long>(gnss.sentences()),
              static_cast<int>(lastFix.fix), lastFix.sats,
@@ -557,6 +557,11 @@ void setup() {
   pinMode(PIN_LORA_NSS, OUTPUT);
   digitalWrite(PIN_LORA_NSS, HIGH);
 
+  // L76K D0/D2 held high when jumpered on the bench (see pins.h), before it boots fully.
+  pinMode(PIN_GNSS_HOLD_A, OUTPUT);
+  digitalWrite(PIN_GNSS_HOLD_A, HIGH);
+  pinMode(PIN_GNSS_HOLD_B, OUTPUT);
+  digitalWrite(PIN_GNSS_HOLD_B, HIGH);
   buzzer.begin(PIN_PIEZO);
   led.begin(PIN_LED, LED_ACTIVE_LOW);
   loadSettings();

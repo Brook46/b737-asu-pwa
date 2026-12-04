@@ -7,7 +7,7 @@ CORE     := $(wildcard lib/core/src/*.cpp) $(wildcard lib/core/src/display/*.cpp
 INC      := -Ilib/core/src -Itest
 BUILD    := build
 
-.PHONY: all test sim websim websim-native clean
+.PHONY: all test sim websim websim-native firmware-bin clean
 
 all: test sim
 
@@ -34,6 +34,16 @@ websim-native: $(BUILD)/sim_native
 # Browser simulator: rebuild sim/sim.wasm after ANY change under lib/core.
 websim:
 	./tools/websim/build.sh
+
+# One file to flash at offset 0x0 from a browser (docs/bench-test.html).
+# Needs PlatformIO; rebuild and commit it whenever src/ or lib/core changes.
+firmware-bin:
+	pio run -e xiao_esp32s3
+	python3 $(HOME)/.platformio/packages/tool-esptoolpy/esptool.py --chip esp32s3 merge_bin \
+	  -o firmware/pg-instrument-xiao-s3.bin --flash_mode keep --flash_freq keep --flash_size 8MB \
+	  0x0 .pio/build/xiao_esp32s3/bootloader.bin 0x8000 .pio/build/xiao_esp32s3/partitions.bin \
+	  0xe000 $(HOME)/.platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin \
+	  0x10000 .pio/build/xiao_esp32s3/firmware.bin
 
 clean:
 	rm -rf $(BUILD)

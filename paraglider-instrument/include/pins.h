@@ -21,6 +21,11 @@
 // its D0/D2 pads get 10 kΩ pull-ups to 3V3, see docs/assembly.html)
 #define PIN_GNSS_RX 44  // D7 = XIAO RX, from the module's TX
 #define PIN_GNSS_TX 43  // D6 = XIAO TX, to the module's RX
+// The L76K's D0/D2 lines must be held high. Soldered build: 10 kΩ to its 3V3.
+// Bench (no solder): jumper L76K D0 → XIAO D1 and L76K D2 → XIAO D3; the
+// firmware drives both high at boot. Unconnected, they're harmless.
+#define PIN_GNSS_HOLD_A 2  // D1 (also the planned screen CS: revisit when the screen is fitted)
+#define PIN_GNSS_HOLD_B 4  // D3
 
 // ---- SPI: Wio-SX1262 only (on the XIAO's B2B connector, per the kit)
 #define PIN_SPI_SCK 7   // D8

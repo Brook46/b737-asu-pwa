@@ -1,5 +1,8 @@
 # Bring-up, one milestone at a time
 
+Start with the no-solder [bench test](bench-test.html) (one module at a
+time, flashed from a browser). Then, for the soldered build:
+
 Rule from the brief: **don't flash until the sensors are wired and
 confirmed.** Build everything with [assembly.html](assembly.html), do its
 meter checks, power on from USB once, and only then flash. The steps below

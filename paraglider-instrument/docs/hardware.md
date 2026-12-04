@@ -57,7 +57,10 @@ git history if you ever want it back.
 | User LED | — | 21 | on-board |
 | 3V3 / GND | 3V3 / GND | — | every Grove module: **red** / **black** |
 
-Free for later: D1 (GPIO2) and D3 (GPIO4), for example a battery-voltage
+D1 (GPIO2) and D3 (GPIO4) are driven high at boot so the no-solder bench
+test (docs/bench-test.html) can hold the L76K's D0/D2 high with jumpers. In
+the soldered build they're otherwise free: before using one for something
+else, remove its line in `setup()`. Ideas for later: a battery-voltage
 divider or a second I²C sensor outside the case. Leave D2 (GPIO3) alone; it's
 a strapping pin.
 
