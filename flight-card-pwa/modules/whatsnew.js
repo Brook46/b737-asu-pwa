@@ -9,8 +9,8 @@ export const TOURS = [
   {
     id: 'apps-1',
     steps: [
-      { sel: '.tabbar [data-tb="app:update"]', title: 'Update all',
-        text: 'One tap opens all your update apps — FliteDecks side by side, AvioBook, OPT and Content.' },
+      { sel: '.tabbar [data-tb="apps"], .tabbar [data-tb="app:update"]', title: 'Your apps',
+        text: 'Update all opens every update app in one go — or tap OPT, AvioBook or FliteDeck on their own.' },
       { sel: '.tabbar', title: 'Your bottom bar',
         text: 'Long-press it to add, remove or move buttons — your apps too.' },
       { sel: '.fs-handle', title: 'All your flights',
