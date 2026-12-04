@@ -14,7 +14,13 @@ export const MAX = 16;
 
 // Apps offered when adding: ForeFlight, FliteDeck Pro and Content by their own links;
 // the others go through a Shortcut named after them.
+// "Update all": the pilot's Shortcut that opens every update app together
+// (Split Screen for the two FliteDecks, then AvioBook, OPT and Content). Built
+// in for every iPad: the first tap offers to add it from its iCloud link.
+export const UPDATE_INSTALL = 'https://www.icloud.com/shortcuts/6da01205ece444859cecaf6c85d398d4';
+export const UPDATE_APP = { id: 'update', name: 'Update all', kind: 'shortcut', value: 'Update All', icon: 'update', install: UPDATE_INSTALL };
 export const PRESETS = [
+  UPDATE_APP,
   { name: 'ForeFlight', kind: 'url', value: 'foreflightmobile://', icon: 'foreflight' },
   // Two FliteDecks on the iPad: the App Store one (com.jeppesen.jeppFDProEurope —
   // its Info.plist registers flitedeck.jeppesen, flitedeckx.jeppesen, jdmpro.jeppesen,
@@ -39,6 +45,7 @@ const ICON_BY = [
 ];
 export function iconOf(app) {
   if (!app) return '';
+  if (app.icon === 'update' || app.id === 'update') return './icons/apps/update.svg';
   if (app.icon) return `./icons/apps/${app.icon}.png`;
   for (const [re, n] of ICON_BY) if (re.test(app.value || '') || re.test(app.name || '')) return `./icons/apps/${n}.png`;
   return '';
@@ -83,6 +90,10 @@ export function linkOf(app) {
 export function add({ name, kind, value }) {
   const n = String(name || '').trim().slice(0, 40);
   const a = { id: 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: n, kind: kind === 'shortcut' ? 'shortcut' : 'url', value: String(value || '').trim() };
+  const extra = arguments[0] || {};
+  if (extra.id === 'update' && !read().some(x => x.id === 'update')) a.id = 'update';
+  if (extra.icon) a.icon = String(extra.icon);
+  if (extra.install && cleanIcloud(extra.install)) a.install = extra.install;
   if (a.kind === 'url') a.value = cleanUrl(a.value);
   const cur = list();
   if (!valid(a) || cur.length >= MAX || cur.some(x => x.name.toLowerCase() === n.toLowerCase() || linkOf(x) === linkOf(a))) return false;
@@ -189,3 +200,22 @@ export function cleanIcloud(v) {
   return /^https:\/\/www\.icloud\.com\/shortcuts\/[0-9a-f]{32}\/?$/i.test(s) ? s : '';
 }
 export const updateLink = (name) => 'shortcuts://run-shortcut?name=' + encodeURIComponent(String(name || UPDATE_DEFAULT).trim());
+
+// The iCloud link that adds a Shortcut-type app's Shortcut ('' when none).
+export function installOf(app) {
+  if (!app || app.kind !== 'shortcut') return '';
+  if (app.install && cleanIcloud(app.install)) return app.install;
+  const p = PRESETS.find(x => x.kind === 'shortcut' && x.install && x.value.toLowerCase() === String(app.value || '').toLowerCase());
+  return p ? p.install : '';
+}
+// Once per device: Update all goes into the Apps list, first. Removing it
+// later is respected (it isn't put back).
+export function seed() {
+  try {
+    if (localStorage.getItem('fc.apps.seeded')) return false;
+    localStorage.setItem('fc.apps.seeded', '1');
+  } catch { return false; }
+  if (read().some(a => a.id === 'update')) return false;
+  write([{ ...UPDATE_APP }, ...read()]);
+  return true;
+}

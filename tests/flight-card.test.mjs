@@ -230,7 +230,7 @@ test('apps launcher: safe links, shortcuts, no duplicates', async () => {
   assert.equal(la.cleanUrl(' data:text/html,x'), '');
   assert.equal(la.cleanUrl('foreflightmobile://'), 'foreflightmobile://');
   assert.equal(la.cleanUrl('windy.com'), 'https://windy.com');
-  assert.ok(la.add(la.PRESETS[0]));
+  assert.ok(la.add(la.PRESETS.find(p => p.name === 'ForeFlight')));
   assert.ok(!la.add({ name: 'foreflight', kind: 'url', value: 'foreflightmobile://' }), 'same name twice');
   assert.ok(!la.add({ name: 'Bad', kind: 'url', value: 'javascript:void 0' }));
   const nav = la.add({ name: 'Navigraph Charts', kind: 'shortcut', value: 'Navigraph Charts' });
@@ -246,7 +246,7 @@ test('apps launcher: safe links, shortcuts, no duplicates', async () => {
 test('apps launcher: Brief and In-flight buttons', async () => {
   localStorage.clear();
   const la = await import(M + 'launcher.js?groups');
-  const ff = la.add(la.PRESETS[0]);
+  const ff = la.add(la.PRESETS.find(p => p.name === 'ForeFlight'));
   const nav = la.add({ name: 'Navigraph Charts', kind: 'shortcut', value: 'Navigraph Charts' });
   const fd = la.add({ name: 'FliteDeck Pro', kind: 'shortcut', value: 'FliteDeck Pro' });
   assert.equal(la.groupLaunch('brief'), null);
@@ -337,4 +337,22 @@ test('apps: Update all shortcut', async () => {
   assert.ok(la.updateShortcut().link);
   la.setUpdateShortcut({ name: '' });
   assert.equal(la.updateShortcut().name, 'Update All');
+});
+
+// v346 — Update all is built in: added once (first), opens the Shortcut by
+// name, carries its iCloud link to add it; removing it is respected.
+test('apps: Update all is built in', async () => {
+  localStorage.clear();
+  const la = await import(M + 'launcher.js?v346');
+  assert.ok(la.seed());
+  const up = la.list()[0];
+  assert.equal(up.id, 'update');
+  assert.equal(la.linkOf(up), 'shortcuts://run-shortcut?name=Update%20All');
+  assert.equal(la.installOf(up), la.UPDATE_INSTALL);
+  assert.equal(la.iconOf(up), './icons/apps/update.svg');
+  assert.ok(!la.seed(), 'only once');
+  la.remove('update');
+  assert.ok(!la.seed() && !la.list().some(a => a.id === 'update'), 'stays removed');
+  assert.ok(la.add(la.UPDATE_APP));
+  assert.equal(la.list().find(a => a.value === 'Update All').id, 'update', 'added back from the list');
 });
