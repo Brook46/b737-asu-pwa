@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="light dark" />
 <title>Ask the manuals</title>
-<link rel="stylesheet" href="app.css?v=5" />
+<link rel="stylesheet" href="app.css?v=6" />
 <script>
   // Follow Flight Card's theme (same origin): Day / Night / Cockpit / Auto.
   try { const t = localStorage.getItem('fc.theme') || 'auto';
@@ -16,50 +16,68 @@
 <body>
   <header class="top">
     <button id="back" class="back" type="button" hidden>‹ <span></span></button>
-    <h1>Ask the manuals</h1>
-    <button id="lib-btn" class="chip" type="button" aria-expanded="false">Manuals</button>
+    <div class="brand"><span class="logo" aria-hidden="true">📘</span><h1>Ask the manuals</h1></div>
+    <span id="status" class="status"></span>
   </header>
 
-  <main>
-    <div class="ask">
-      <input id="q" type="search" placeholder="Ask or search the FCOM, FCTM…  e.g. what if both packs are off" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="Ask or search the manuals" />
-    </div>
-    <p id="status" class="status"></p>
+  <div class="shell" id="shell" data-tab="chat">
+    <!-- Sources -->
+    <aside class="pane sources" id="pane-sources" aria-label="Sources">
+      <div class="pane-head"><h2>Sources</h2></div>
+      <label class="add-src"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add a manual<input id="add" type="file" accept="application/pdf,.pdf" multiple hidden /></label>
+      <section id="pending" class="pending" hidden></section>
+      <div id="src-all" class="src-all" hidden><span>Select all sources</span><input type="checkbox" id="src-all-box" checked /></div>
+      <div id="lib-list" class="src-list"></div>
+      <p class="pane-foot">Your manuals stay on this iPad. They're read here, kept for offline use, and never sent anywhere.</p>
+    </aside>
 
-    <section id="lib" class="lib" hidden>
-      <div class="lib-head">
-        <span>On this iPad</span>
-        <label class="btn primary">＋ Add a manual<input id="add" type="file" accept="application/pdf,.pdf" multiple hidden /></label>
-      </div>
-      <div id="lib-list"></div>
-      <p class="muted">Your manuals stay on this iPad only — they are read here and never sent anywhere. Add each PDF once (FCOM volume 1 and 2, FCTM…).</p>
+    <!-- Chat -->
+    <section class="pane chat" id="pane-chat" aria-label="Chat">
+      <div class="pane-head"><h2>Chat</h2><button type="button" id="clear" class="ghost" hidden>Clear</button></div>
+      <div id="thread" class="thread"></div>
+      <form id="composer" class="composer" autocomplete="off">
+        <input id="q" type="text" placeholder="Ask your manuals…" autocorrect="off" spellcheck="false" enterkeyhint="send" aria-label="Ask your manuals" />
+        <button type="submit" class="send" aria-label="Ask"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg></button>
+      </form>
     </section>
 
-    <section id="pending" class="pending" hidden></section>
-
-    <section id="answer" class="answer" hidden></section>
-
-    <ol id="results" class="results"></ol>
-
-    <div id="empty" class="empty" hidden>
-      <div class="empty-ico">📘</div>
-      <h2>Add your manuals</h2>
-      <p>Pick your FCOM and FCTM PDFs from Files. They're read on this iPad, kept here for offline use, and never leave it.</p>
-      <label class="btn primary">＋ Add a manual<input id="add2" type="file" accept="application/pdf,.pdf" multiple hidden /></label>
-    </div>
-  </main>
-
-  <div id="viewer" class="viewer" hidden role="dialog" aria-modal="true" aria-label="Manual page">
-    <div class="v-bar">
-      <button type="button" class="chip" data-v="close">Done</button>
-      <span id="v-title" class="v-title"></span>
-      <button type="button" class="chip" data-v="zoom" id="v-zoom">Zoom</button>
-      <button type="button" class="chip" data-v="prev" aria-label="Previous page">‹</button>
-      <button type="button" class="chip" data-v="next" aria-label="Next page">›</button>
-    </div>
-        <div id="v-page" class="v-page"></div>
+    <!-- Notes -->
+    <aside class="pane notes" id="pane-notes" aria-label="Notes">
+      <div class="pane-head"><h2>Notes</h2></div>
+      <div id="notes" class="note-list"></div>
+    </aside>
   </div>
 
-  <script type="module" src="app.js?v=5"></script>
+  <nav class="tabs" id="tabs" aria-label="Sections">
+    <button type="button" data-tab="sources">Sources</button>
+    <button type="button" data-tab="chat" class="on">Chat</button>
+    <button type="button" data-tab="notes">Notes</button>
+  </nav>
+
+  <!-- A source page: opened on the quote, with the highlighter -->
+  <div id="viewer" class="viewer" hidden role="dialog" aria-modal="true" aria-label="Manual page">
+    <div class="v-scrim" data-v="close"></div>
+    <div class="v-panel">
+      <div class="v-bar">
+        <button type="button" class="ghost" data-v="close">Done</button>
+        <span id="v-title" class="v-title"></span>
+        <button type="button" class="round" data-v="prev" aria-label="Previous page">‹</button>
+        <button type="button" class="round" data-v="next" aria-label="Next page">›</button>
+      </div>
+      <div class="v-tools">
+        <span class="v-label">Highlight</span>
+        <button type="button" class="dot" data-brush="yellow" aria-label="Yellow"></button>
+        <button type="button" class="dot" data-brush="green" aria-label="Green"></button>
+        <button type="button" class="dot" data-brush="pink" aria-label="Pink"></button>
+        <button type="button" class="dot" data-brush="blue" aria-label="Blue"></button>
+        <button type="button" class="dot erase" data-brush="erase" aria-label="Eraser"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18h12M8 14l6-8 4 3-6 8H9z"/></svg></button>
+        <span class="v-hint" id="v-hint"></span>
+        <button type="button" class="ghost" data-v="zoom" id="v-zoom">Zoom</button>
+      </div>
+      <div id="v-page" class="v-page"></div>
+    </div>
+  </div>
+
+  <script type="module" src="app.js?v=6"></script>
 </body>
 </html>
