@@ -1,18 +1,23 @@
 // Ask the manuals — FCOM / FCTM kept on this iPad, searched offline.
-// Laid out like a notebook: Sources · Chat · Notes. An answer is quoted word
-// for word from the manuals with numbered references; a reference opens the
-// page on the quote, where the notes' highlighter brush works too.
-// The manuals are read here with pdf.js and stored in IndexedDB; notes and
-// highlights in localStorage. Nothing is sent anywhere.
+// A notebook: Sources · Chat · Notes. Answers come in the manual's own words
+// with numbered references (and, if turned on, a short answer written by an
+// AI model running on this iPad). Ask by voice, hear the answer, in English
+// or Hebrew. A reference opens the page on the quote, with the notes'
+// highlighter. Manuals in IndexedDB, notes and highlights in localStorage:
+// nothing is sent anywhere.
 import * as pdfjs from './vendor/pdfjs/pdf.min.mjs?v=1';
-import * as lib from './modules/library.js?v=6';
-import * as chunk from './modules/chunk.js?v=6';
-import * as search from './modules/search.js?v=6';
-import * as rank from './modules/rank.js?v=6';
+import * as lib from './modules/library.js?v=11';
+import * as chunk from './modules/chunk.js?v=11';
+import * as search from './modules/search.js?v=11';
+import * as rank from './modules/rank.js?v=11';
+import * as he from './modules/hebrew.js?v=11';
+import * as answer from './modules/answer.js?v=11';
+import * as ai from './modules/ai.js?v=11';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdfjs/pdf.worker.min.mjs', import.meta.url).href;
 
 const $ = (id) => document.getElementById(id);
+const root = document.documentElement;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const TYPES = ['FCOM', 'FCTM', 'QRH', 'OM A', 'Other'];
 const guessType = (name) => /fctm/i.test(name) ? 'FCTM' : /qrh/i.test(name) ? 'QRH' : /om.?a\b/i.test(name) ? 'OM A' : 'FCOM';
@@ -23,11 +28,24 @@ const ICON = {
   copy: '<svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>',
   marker: '<svg viewBox="0 0 24 24"><path d="M5 19h6M7 15l8-10 4 3-8 10H7z"/></svg>',
   check: '<svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>',
+  speak: '<svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10zM16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></svg>',
+  stop: '<svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/></svg>',
+  book: '<svg viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h5v17H6a2 2 0 0 0-2 2zM20 5a2 2 0 0 0-2-2h-5v17h5a2 2 0 0 1 2 2z"/></svg>',
+  auto: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg>',
+  light: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
+  dark: '<svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>',
+  cockpit: '<svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 13l4-4M7 13h1M16 13h1M12 8v1"/></svg>',
 };
 const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+  raw(k, v) { try { v === undefined ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} },
 };
+function toast(msg, ms = 2600) {
+  document.querySelector('.toast')?.remove();
+  const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg;
+  $('pane-chat').append(t); setTimeout(() => t.remove(), ms);
+}
 
 // Opened from 737 NG Inside: a way back.
 const from = new URLSearchParams(location.search).get('from');
@@ -35,7 +53,28 @@ if (from === 'b737') { const b = $('back'); b.hidden = false; b.querySelector('s
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
 
-// ---- Tabs (narrow screens) ----
+// ---- Theme: Flight Card's own (Day / Night / Cockpit / Auto), shared ----
+const THEMES = ['auto', 'light', 'dark', 'cockpit'], THEME_NAME = { auto: 'Auto', light: 'Day', dark: 'Night', cockpit: 'Cockpit' };
+const theme = () => { try { return localStorage.getItem('fc.theme') || 'auto'; } catch { return 'auto'; } };
+function applyTheme(t) {
+  if (t === 'auto') delete root.dataset.theme; else root.dataset.theme = t === 'cockpit' ? 'dark' : t;
+  root.toggleAttribute('data-cockpit', t === 'cockpit');
+  $('theme').innerHTML = ICON[t]; $('theme').title = THEME_NAME[t];
+}
+$('theme').onclick = () => { const t = THEMES[(THEMES.indexOf(theme()) + 1) % THEMES.length]; store.raw('fc.theme', t); applyTheme(t); toast(THEME_NAME[t], 1000); };
+window.addEventListener('storage', (e) => { if (e.key === 'fc.theme') applyTheme(theme()); });
+applyTheme(theme());
+
+// ---- Panes: collapse Sources to the left, Notes to the right; tabs when narrow ----
+function setClosed(which, closed) {
+  root.toggleAttribute(which === 'src' ? 'data-src-closed' : 'data-notes-closed', closed);
+  store.raw(which === 'src' ? 'ma.srcClosed' : 'ma.notesClosed', closed ? '1' : undefined);
+}
+$('src-toggle').onclick = () => setClosed('src', true);
+$('src-open').onclick = () => setClosed('src', false);
+$('notes-toggle').onclick = () => setClosed('notes', true);
+$('notes-open').onclick = () => setClosed('notes', false);
+$('rail-list').addEventListener('click', () => setClosed('src', false));
 function tab(name) {
   $('shell').dataset.tab = name;
   document.querySelectorAll('#tabs [data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === name));
@@ -46,18 +85,20 @@ $('tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-t
 let manuals = [];
 let off = new Set(store.get('ma.off', []));          // sources unticked
 const only = () => off.size ? new Set(manuals.filter(m => !off.has(m.id)).map(m => m.id)) : null;
+const badge = (m) => `<span class="badge ${esc(m.manual.replace(/\s/g, ''))}${off.has(m.id) ? ' off' : ''}">${esc(m.manual.replace(' ', ''))}</span>`;
 async function refresh() {
   manuals = await lib.files();
-  $('lib-list').innerHTML = manuals.map(m => `<div class="src-row">
-      <span class="src-ico">${esc(m.manual.replace(' ', ''))}</span>
+  $('lib-list').innerHTML = manuals.map(m => `<div class="src-row">${badge(m)}
       <span class="src-name"><b>${esc(m.name.replace(/\.pdf$/i, ''))}</b><small>${m.revision ? esc(m.revision) + ' · ' : ''}${m.pages} pages</small></span>
       <button type="button" class="src-del" data-del="${esc(m.id)}" aria-label="Remove ${esc(m.name)}">${ICON.trash}</button>
       <input type="checkbox" data-src="${esc(m.id)}" ${off.has(m.id) ? '' : 'checked'} aria-label="Use ${esc(m.name)}" /></div>`).join('');
+  $('rail-list').innerHTML = manuals.map(m => `<span title="${esc(m.name)}">${badge(m)}</span>`).join('');
   $('src-all').hidden = manuals.length < 2;
   $('src-all-box').checked = !off.size;
   const n = await search.build(manuals.length ? await lib.allPassages() : []);
-  $('status').textContent = manuals.length ? `${manuals.length} source${manuals.length > 1 ? 's' : ''} · ${n.toLocaleString()} passages · offline` : '';
-  if (!manuals.length) tab('sources');
+  const used = manuals.filter(m => !off.has(m.id));
+  $('status').textContent = manuals.length ? `${[...new Set(used.map(m => m.manual))].join(' · ') || 'No source ticked'} · ${n.toLocaleString()} passages · on this iPad` : 'On this iPad';
+  if (!manuals.length) { tab('sources'); setClosed('src', false); }
   if (!turns.length) paintWelcome();
 }
 $('lib-list').addEventListener('click', async (e) => {
@@ -69,7 +110,7 @@ $('lib-list').addEventListener('click', async (e) => {
 $('lib-list').addEventListener('change', (e) => {
   const c = e.target.closest('[data-src]'); if (!c) return;
   c.checked ? off.delete(c.dataset.src) : off.add(c.dataset.src);
-  store.set('ma.off', [...off]); $('src-all-box').checked = !off.size;
+  store.set('ma.off', [...off]); refresh();
 });
 $('src-all-box').addEventListener('change', (e) => {
   off = e.target.checked ? new Set() : new Set(manuals.map(m => m.id));
@@ -91,10 +132,11 @@ function showPending() {
 function pick(e) {
   const fs = [...(e.target.files || [])].filter(f => /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name));
   e.target.value = '';
+  if (!fs.length) return;
   pending = fs.map(f => ({ file: f, manual: guessType(f.name), revision: '' }));
-  tab('sources'); showPending();
+  setClosed('src', false); tab('sources'); showPending();
 }
-$('add').onchange = pick;
+document.addEventListener('change', (e) => { if (e.target.matches?.('[data-pick]')) pick(e); });
 $('pending').addEventListener('input', (e) => { const t = e.target.closest('[data-pi]'); if (t) pending[+t.dataset.pi][t.dataset.f] = t.value; });
 $('pending').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-p]'); if (!b) return;
@@ -127,10 +169,22 @@ async function importOne(p, onPage) {
   await lib.addFile({ id, name: p.file.name, manual: p.manual, revision: p.revision.trim(), pages: doc.numPages, bytes: p.file.size, addedAt: Date.now(), blob: new Blob([buf], { type: 'application/pdf' }) }, passages);
 }
 
+// ---- Language (for the microphone and the suggestions) ----
+let lang = store.get('ma.lang', 'en');
+function paintLang() {
+  $('lang').textContent = lang === 'he' ? 'עב' : 'EN';
+  $('q').placeholder = lang === 'he' ? 'שאל את הספרים…' : 'Ask your manuals…';
+}
+$('lang').onclick = () => { lang = lang === 'he' ? 'en' : 'he'; store.set('ma.lang', lang); paintLang(); if (!turns.length) paintWelcome(); toast(lang === 'he' ? 'Speak and ask in Hebrew' : 'Speak and ask in English', 1400); };
+paintLang();
+
 // ---- Chat ----
-// A turn: { q, terms, refs: [{ fileId, manual, label, section, page, quote, preview }], points: [{ quote, ref }] }
+// A turn: { id, q, terms, refs: [{ fileId, manual, label, section, page, quote, text }], points: [{ quote, ref }], ai: { state, text, msg }, voice }
 let turns = [];
-const SUGGEST = ['What if both packs are off?', 'APU fire on the ground', 'Engine failure after V1', 'Cabin altitude warning', 'Crosswind landing technique', 'Standby power', 'Bleed trip off', 'Hydraulic system A loss'];
+const SUGGEST = {
+  en: ['What if both packs are off?', 'APU fire on the ground', 'Engine failure after V1', 'Cabin altitude warning', 'Crosswind landing technique', 'Standby power', 'Bleed trip off', 'Hydraulic system A loss'],
+  he: ['מה קורה כששני הפקים כבויים?', 'אש במנוע אחרי V1', 'כשל במערכת הידראולית', 'נחיתה ברוח צד', 'אזהרת גובה תא', 'כוח גיבוי', 'אש ביחידת כוח עזר'],
+};
 function bold(s, terms) {
   let out = esc(s);
   for (const t of [...new Set(terms)].sort((a, b) => b.length - a.length)) {
@@ -141,56 +195,112 @@ function bold(s, terms) {
 }
 const where = (r) => `${esc(r.manual)}${r.label ? ' ' + esc(r.label) : ''}`;
 const cap = (s) => String(s || '').toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase());
+const dir = (s) => he.isHebrew(s) ? 'rtl' : 'ltr';
 
+function searchFor(q) {
+  // A Hebrew question: the manual's English words first, Hebrew (OM A) if nothing.
+  let sq = q;
+  if (he.isHebrew(q)) {
+    const t = he.toEnglish(q);
+    sq = t.english || t.rest.join(' ');
+    let hits = sq ? search.search(sq, 8, only()) : [];
+    if (!hits.length && t.rest.length) { sq = t.rest.join(' '); hits = search.search(sq, 8, only()); }
+    return { sq, hits };
+  }
+  return { sq, hits: search.search(q, 8, only()) };
+}
 function paintWelcome() {
-  const ok = SUGGEST.filter(s => search.search(s, 1, only()).length).slice(0, 4);
+  const list = SUGGEST[lang] || SUGGEST.en;
+  const ok = list.filter(s => searchFor(s).hits.length).slice(0, 4);
   $('thread').innerHTML = manuals.length
-    ? `<div class="welcome"><div class="big">📘</div><h3>Your manuals</h3>
-        <p>${esc([...new Set(manuals.map(m => m.manual))].join(' · '))} — ask a question and get the answer in the manual's own words, with the pages it comes from.</p>
-        <div class="suggest">${ok.map(s => `<button type="button" class="sugg" data-ask="${esc(s)}">${esc(s)}</button>`).join('')}</div></div>`
-    : `<div class="welcome"><div class="big">📘</div><h3>Add your manuals</h3>
-        <p>Add your FCOM and FCTM PDFs under Sources. They're read on this iPad and never leave it.</p>
+    ? `<div class="welcome"><div class="orb">${ICON.book}</div><h3>${lang === 'he' ? 'שאל את הספרים' : 'Ask your manuals'}</h3>
+        <p>${lang === 'he' ? 'שאלה בעברית או באנגלית — התשובה במילים של הספר, עם העמודים שהיא באה מהם.' : 'Type or say a question. The answer comes in the manual’s own words, with the pages it’s from.'}</p>
+        <div class="suggest">${ok.map(s => `<button type="button" class="sugg" dir="${dir(s)}" data-ask="${esc(s)}">${esc(s)}</button>`).join('')}</div></div>`
+    : `<div class="welcome"><div class="orb">${ICON.book}</div><h3>Add your manuals</h3>
+        <p>Add your FCOM and FCTM PDFs. They're read on this iPad and never leave it.</p>
         <label class="btn primary">Add a manual<input type="file" accept="application/pdf,.pdf" multiple hidden data-pick /></label></div>`;
   $('clear').hidden = true;
 }
-$('thread').addEventListener('change', (e) => { if (e.target.matches('[data-pick]')) pick(e); });
 
-function ask(q) {
+async function ask(q, { voice = false } = {}) {
   q = String(q || '').trim(); if (!q) return;
-  const hits = search.search(q, 8, only());
-  const terms = rank.queryTerms(q);
-  const refs = hits.map(h => {
-    const quote = rank.bestQuote(h.passage.text, terms);
-    const p = h.passage;
-    return { fileId: p.fileId, manual: p.manual, label: p.label, section: p.section, page: p.page, quote, preview: quote };
-  });
-  const pts = rank.insight(hits.map(h => ({ ...h, terms }))).map(pt => ({ quote: pt.quote, ref: pt.source }));
-  turns.push({ q, terms, refs, points: pts, id: 't' + Date.now().toString(36) });
+  stopSpeaking();
+  let { sq, hits } = searchFor(q);
+  const t = { id: 't' + Date.now().toString(36), q, voice, terms: [], refs: [], points: [], ai: { state: 'off', text: '' } };
+  turns.push(t);
+  // A Hebrew question the glossary couldn't place: the AI can give the English words.
+  if (!hits.length && he.isHebrew(q) && ai.enabled() && ai.supported()) {
+    t.ai = { state: 'loading', text: '', msg: 'Finding the English words…' }; paintThread(true);
+    try { sq = await ai.keywords(q); hits = search.search(sq, 8, only()); } catch {}
+  }
+  t.terms = rank.queryTerms(sq);
+  t.refs = hits.map(h => ({ fileId: h.passage.fileId, manual: h.passage.manual, label: h.passage.label, section: h.passage.section, page: h.passage.page, quote: rank.bestQuote(h.passage.text, t.terms), text: h.passage.text }));
+  t.points = rank.insight(hits.map(h => ({ ...h, terms: t.terms }))).map(pt => ({ quote: pt.quote, ref: pt.source }));
+  t.ai = { state: t.refs.length && ai.enabled() && ai.supported() ? 'loading' : 'off', text: '' };
   paintThread(true);
+  if (t.ai.state === 'loading') await writeAnswer(t);
+  else if (voice) speakTurn(t);
+}
+async function writeAnswer(t) {
+  const paint = () => paintTurn(t);
+  try {
+    if (!ai.ready()) { t.ai.msg = 'Warming up the AI on this iPad…'; paint(); await ai.load((f) => { t.ai.msg = f < 1 ? `Warming up the AI… ${Math.round(f * 100)}%` : 'Writing…'; paint(); }); }
+    t.ai.state = 'writing'; t.ai.msg = ''; paint();
+    let last = 0;
+    await ai.write(t.q, t.refs.slice(0, 5), (txt) => { t.ai.text = txt; const now = performance.now(); if (now - last > 80) { last = now; paint(); } });
+    t.ai.state = 'done'; paint(); paintAiChip();
+    if (t.voice) speakTurn(t);
+  } catch (err) {
+    t.ai = { state: 'error', text: '', msg: `The AI couldn’t answer (${err?.message || err}). The quotes below are from the manuals.` };
+    paint();
+    if (t.voice) speakTurn(t);
+  }
 }
 function answerHtml(t, ti) {
-  if (!t.refs.length) return `<p class="nothing">Nothing in your ${off.size ? 'selected ' : ''}manuals matches that. Try the system's name — packs, bleed, APU, hydraulics.</p>`;
-  const topics = [...new Set(t.refs.slice(0, 3).map(r => cap(r.section)).filter(Boolean))];
-  const lead = t.points.length
-    ? `From ${topics.length ? 'the ' + topics.map(esc).join(', ') + ' pages' : 'your manuals'}:`
-    : `No sentence answers it directly — these pages mention it:`;
+  if (!t.refs.length) {
+    if (t.ai.state === 'loading') return `<div class="writing"><i></i><i></i></div><div class="writing-note">${esc(t.ai.msg || '')}</div>`;
+    return `<p class="nothing" dir="${dir(t.q)}">${he.isHebrew(t.q) ? 'לא נמצא בספרים שנבחרו. נסה את שם המערכת — packs, bleed, APU.' : `Nothing in your ${off.size ? 'selected ' : ''}manuals matches that. Try the system’s name — packs, bleed, APU, hydraulics.`}</p>`;
+  }
   const cite = (i) => `<button type="button" class="cite" data-t="${ti}" data-r="${i}" aria-label="Source ${i + 1}">${i + 1}</button>`;
-  const saved = notes.some(n => n.turn === t.id);
-  return `<p class="lead">${lead}</p>
-    ${t.points.length ? `<ul>${t.points.map(pt => `<li>${bold(pt.quote, t.terms)} ${cite(pt.ref)}</li>`).join('')}</ul>` : ''}
-    <div class="srcs">${t.refs.map((r, i) => `<button type="button" class="src-card" data-t="${ti}" data-r="${i}"><span class="n">${i + 1}</span><b>${where(r)}</b><p>${esc(r.preview)}</p></button>`).join('')}</div>
-    <div class="a-actions">
+  const topics = [...new Set(t.refs.slice(0, 3).map(r => cap(r.section)).filter(Boolean))];
+  const quotes = t.points.length
+    ? `<p class="lead">From ${topics.length ? 'the ' + topics.map(esc).join(', ') + ' pages' : 'your manuals'}:</p><ul>${t.points.map(pt => `<li>${bold(pt.quote, t.terms)} ${cite(pt.ref)}</li>`).join('')}</ul>`
+    : `<p class="lead">No sentence answers it directly — these pages mention it:</p>`;
+  let body;
+  const a = t.ai;
+  if (a.state === 'off') body = `<div class="a-quotes">${quotes}</div>`;
+  else {
+    let top;
+    if (a.state === 'loading' || (a.state === 'writing' && !a.text)) top = `<div class="writing"><i></i><i></i><i></i></div>${a.msg ? `<div class="writing-note">${esc(a.msg)}</div>` : ''}`;
+    else if (a.state === 'error') top = `<p class="nothing">${esc(a.msg)}</p>`;
+    else top = `<div class="a-ai" dir="${dir(a.text)}">${answer.citeHtml(answer.attachCites(a.text, t.refs.slice(0, 5)), Math.min(5, t.refs.length), cite)}</div>`;
+    body = `<div class="a-label"><span class="spark">✦</span>${a.state === 'error' ? 'From the manuals' : 'AI answer · check the sources'}</div>${top}
+      ${a.state === 'error' ? `<div class="a-quotes">${quotes}</div>` : `<details class="more"><summary>The manual’s words</summary><div class="a-quotes">${quotes}</div></details>`}`;
+  }
+  const saved = notes.some(n => n.turn === t.id), talking = speakingId === t.id;
+  const busy = a.state === 'loading' || a.state === 'writing';
+  return `${body}
+    <div class="srcs">${t.refs.map((r, i) => `<button type="button" class="src-card" data-t="${ti}" data-r="${i}"><span class="n">${i + 1}</span><b>${where(r)}</b><p>${esc(r.quote)}</p></button>`).join('')}</div>
+    <div class="a-actions"${busy ? ' hidden' : ''}>
+      <button type="button" class="pill${talking ? ' on' : ''}" data-speak="${ti}">${talking ? ICON.stop + 'Stop' : ICON.speak + 'Listen'}</button>
       <button type="button" class="pill${saved ? ' done' : ''}" data-save="${ti}">${saved ? ICON.check + 'Saved' : ICON.pin + 'Save to note'}</button>
       <button type="button" class="pill" data-copy="${ti}">${ICON.copy}Copy</button>
     </div>`;
 }
+function paintTurn(t) {
+  const ti = turns.indexOf(t), el = $('ans-' + t.id);
+  if (!el) return paintThread();
+  const stick = $('thread').scrollHeight - $('thread').scrollTop - $('thread').clientHeight < 80;
+  el.innerHTML = answerHtml(t, ti);
+  if (stick) $('thread').scrollTop = $('thread').scrollHeight;
+}
 function paintThread(scroll) {
   if (!turns.length) { paintWelcome(); return; }
-  $('thread').innerHTML = turns.map((t, i) => `<div class="q-bubble">${esc(t.q)}</div><div class="answer">${answerHtml(t, i)}</div>`).join('');
+  $('thread').innerHTML = turns.map((t, i) => `<div class="q-bubble" dir="${dir(t.q)}">${esc(t.q)}</div><div class="answer" id="ans-${t.id}">${answerHtml(t, i)}</div>`).join('');
   $('clear').hidden = false;
   if (scroll) {
-    const last = $('thread').querySelectorAll('.q-bubble');
-    last[last.length - 1]?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    const qs = $('thread').querySelectorAll('.q-bubble');
+    qs[qs.length - 1]?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
 }
 $('composer').addEventListener('submit', (e) => {
@@ -198,42 +308,151 @@ $('composer').addEventListener('submit', (e) => {
   const q = $('q').value; $('q').value = ''; $('q').blur();
   ask(q);
 });
-$('clear').onclick = () => { turns = []; paintThread(); };
+$('clear').onclick = () => { stopSpeaking(); turns = []; paintThread(); };
 $('thread').addEventListener('click', (e) => {
   const s = e.target.closest('[data-ask]'); if (s) { ask(s.dataset.ask); return; }
   const c = e.target.closest('[data-r]');
   if (c) { const t = turns[+c.dataset.t]; openPage({ ...t.refs[+c.dataset.r], terms: t.terms }); return; }
+  const sp = e.target.closest('[data-speak]');
+  if (sp) { const t = turns[+sp.dataset.speak]; speakingId === t.id ? stopSpeaking() : speakTurn(t); return; }
   const sv = e.target.closest('[data-save]');
   if (sv) { saveAnswer(turns[+sv.dataset.save]); paintThread(); return; }
   const cp = e.target.closest('[data-copy]');
   if (cp) {
     const t = turns[+cp.dataset.copy];
-    const txt = `${t.q}\n\n${t.points.map(pt => `• ${pt.quote} [${pt.ref + 1}]`).join('\n')}\n\n${t.refs.map((r, i) => `[${i + 1}] ${r.manual}${r.label ? ' ' + r.label : ''}, page ${r.page}`).join('\n')}`;
+    const main = t.ai.state === 'done' ? answer.speakable(t.ai.text) : t.points.map(pt => `• ${pt.quote} [${pt.ref + 1}]`).join('\n');
+    const txt = `${t.q}\n\n${main}\n\n${t.refs.map((r, i) => `[${i + 1}] ${r.manual}${r.label ? ' ' + r.label : ''}, page ${r.page}`).join('\n')}`;
     navigator.clipboard?.writeText(txt).then(() => { cp.innerHTML = ICON.check + 'Copied'; setTimeout(() => { cp.innerHTML = ICON.copy + 'Copy'; }, 1500); }).catch(() => {});
   }
 });
 
+// ---- Hear the answer ----
+let speakingId = null;
+const synth = window.speechSynthesis;
+function voiceFor(l) {
+  const vs = synth?.getVoices?.() || [];
+  const want = l === 'he' ? /^he|^iw/i : /^en-(US|GB)/i;
+  return vs.find(v => want.test(v.lang) && /enhanced|premium|siri/i.test(v.name)) || vs.find(v => want.test(v.lang)) || null;
+}
+function speakTurn(t) {
+  if (!synth) { toast('This device can’t read aloud.'); return; }
+  stopSpeaking();
+  const text = t.ai.state === 'done' && t.ai.text ? answer.speakable(t.ai.text) : t.points.map(p => p.quote).join(' ') || (t.refs[0]?.quote || '');
+  if (!text) return;
+  const parts = text.match(/[^.!?]+[.!?]*/g) || [text];
+  speakingId = t.id; paintTurn(t);
+  parts.forEach((p, i) => {
+    const u = new SpeechSynthesisUtterance(p.trim());
+    const l = he.isHebrew(p) ? 'he' : 'en';
+    u.lang = l === 'he' ? 'he-IL' : 'en-US';
+    const v = voiceFor(l); if (v) u.voice = v;
+    u.rate = 1.02;
+    if (i === parts.length - 1) u.onend = u.onerror = () => { if (speakingId === t.id) { speakingId = null; paintTurn(t); } };
+    synth.speak(u);
+  });
+}
+function stopSpeaking() {
+  if (synth?.speaking || synth?.pending) synth.cancel();
+  const t = turns.find(x => x.id === speakingId); speakingId = null; if (t) paintTurn(t);
+}
+
+// ---- Say the question ----
+const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null;
+$('mic').onclick = () => {
+  // A word to the speech engine now, inside the tap, so the answer may be read aloud later.
+  try { if (synth && !synth.speaking) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; synth.speak(u); } } catch {}
+  if (rec) { rec.stop(); return; }
+  if (!Rec) { $('q').focus(); toast('Tap the microphone on the keyboard to dictate.'); return; }
+  rec = new Rec();
+  rec.lang = lang === 'he' ? 'he-IL' : 'en-US';
+  rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
+  let final = '';
+  rec.onresult = (e) => {
+    let txt = '';
+    for (const r of e.results) { txt += r[0].transcript; if (r.isFinal) final = txt; }
+    $('q').value = txt;
+  };
+  rec.onerror = (e) => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') toast('Allow the microphone for this app in Settings, or use the keyboard’s microphone.'); else if (e.error !== 'no-speech' && e.error !== 'aborted') toast('Didn’t catch that — try again.'); };
+  rec.onend = () => {
+    $('mic').classList.remove('live'); rec = null;
+    const q = (final || $('q').value).trim();
+    if (q) { $('q').value = ''; ask(q, { voice: true }); }
+  };
+  $('mic').classList.add('live');
+  try { rec.start(); } catch { $('mic').classList.remove('live'); rec = null; }
+};
+
+// ---- AI answers: set up ----
+async function paintAiChip() {
+  const on = ai.enabled() && ai.supported();
+  $('ai-chip').classList.toggle('on', on);
+  $('ai-chip-t').textContent = on ? 'AI answers on' : 'AI answers';
+}
+let aiPick = ai.modelKey();
+async function openAiSheet() {
+  $('ai-sheet').hidden = false;
+  aiPick = ai.modelKey();
+  const have = {};
+  for (const k of Object.keys(ai.MODELS)) have[k] = await ai.downloaded(k);
+  const paintSheet = (msg = '') => {
+    $('ai-models').innerHTML = Object.entries(ai.MODELS).map(([k, m]) => `<label class="m-model${aiPick === k ? ' sel' : ''}"><input type="radio" name="aim" value="${k}" ${aiPick === k ? 'checked' : ''} />
+      <span><b>${m.name} · ${m.size}</b><small>${m.note}${have[k] ? ' · on this iPad' : ''}</small></span></label>`).join('');
+    const on = ai.enabled();
+    $('ai-msg').textContent = msg || (!ai.supported() ? 'This iPad’s Safari can’t run it yet (it needs WebGPU, iPadOS 26).' : on ? (ai.ready() ? 'On and ready.' : 'On — it wakes up with your next question.') : '');
+    $('ai-btns').innerHTML = `${on || have.standard || have.light ? '<button type="button" class="btn danger" data-m="remove">Remove from iPad</button>' : ''}
+      ${on ? '<button type="button" class="btn" data-m="off">Turn off</button>' : ''}
+      <button type="button" class="btn" data-m="close">Close</button>
+      ${ai.supported() && !(on && aiPick === ai.modelKey() && ai.ready()) ? `<button type="button" class="btn primary" data-m="on">${have[aiPick] ? 'Turn on' : 'Download and turn on'}</button>` : ''}`;
+  };
+  paintSheet();
+  $('ai-sheet').onchange = (e) => { if (e.target.name === 'aim') { aiPick = e.target.value; paintSheet(); } };
+  $('ai-sheet').onclick = async (e) => {
+    const b = e.target.closest('[data-m]'); if (!b) return;
+    const m = b.dataset.m;
+    if (m === 'close') { $('ai-sheet').hidden = true; return; }
+    if (m === 'off') { await ai.turnOff(false); paintSheet('Turned off. Answers are quotes only.'); paintAiChip(); return; }
+    if (m === 'remove') {
+      if (!confirm('Remove the AI model from this iPad? You can download it again later.')) return;
+      await ai.turnOff(true); for (const k in have) have[k] = false; paintSheet('Removed.'); paintAiChip(); return;
+    }
+    if (m === 'on') {
+      ai.setModel(aiPick);
+      b.disabled = true; $('ai-prog').hidden = false;
+      try {
+        await ai.load((f, txt) => { $('ai-prog').firstElementChild.style.width = Math.round(f * 100) + '%'; $('ai-msg').textContent = /fetch|download|loading/i.test(txt) && f < 1 ? `Downloading… ${Math.round(f * 100)}% — keep this open, on Wi-Fi` : f < 1 ? `Getting ready… ${Math.round(f * 100)}%` : 'Ready.'; });
+        have[aiPick] = true; $('ai-prog').hidden = true; paintSheet('Ready — ask a question.'); paintAiChip();
+      } catch (err) {
+        $('ai-prog').hidden = true;
+        paintSheet(`Couldn’t start it: ${err?.message || err}${aiPick === 'standard' ? ' — try Light on this iPad.' : ''}`);
+      }
+    }
+  };
+}
+$('ai-chip').onclick = openAiSheet;
+paintAiChip();
+
 // ---- Notes: saved answers and your highlights ----
-// { id, kind: 'answer', turn, q, terms, refs, points, at } | { id, kind: 'hl', key, fileId, manual, label, page, at }
+// { id, kind: 'answer', turn, q, terms, refs, points, ai, at } | { id, kind: 'hl', key, fileId, manual, label, page, snips, at }
 let notes = store.get('ma.notes', []);
 let marks = store.get('ma.marks', {});   // `${fileId}:${page}` → { itemIndex: colour }
 const saveNotes = () => store.set('ma.notes', notes);
 function saveAnswer(t) {
   if (notes.some(n => n.turn === t.id)) return;
-  notes.unshift({ id: 'n' + Date.now().toString(36), kind: 'answer', turn: t.id, q: t.q, terms: t.terms, refs: t.refs, points: t.points, at: Date.now() });
+  notes.unshift({ id: 'n' + Date.now().toString(36), kind: 'answer', turn: t.id, q: t.q, terms: t.terms, refs: t.refs.map(({ text, ...r }) => r), points: t.points, ai: t.ai.state === 'done' ? t.ai.text : '', at: Date.now() });
   saveNotes(); paintNotes();
 }
-const pageText = new Map();   // `${fileId}:${page}` → [item strings] (for the highlight notes)
 function paintNotes() {
   const box = $('notes');
+  $('notes-count').textContent = notes.length || '';
   if (!notes.length) {
-    box.innerHTML = `<div class="note-empty"><div class="big">🖍️</div>Saved answers and your highlights show here.<br>Tap <b>Save to note</b> under an answer, or pick a colour on a page and brush over the words.</div>`;
+    box.innerHTML = `<div class="note-empty">${ICON.marker}<br>Saved answers and your highlights show here.<br>Tap <b>Save to note</b> under an answer, or pick a colour on a page and brush over the words.</div>`;
     return;
   }
   box.innerHTML = notes.map((n, i) => {
     if (n.kind === 'answer') return `<div class="note" data-note="${i}"><button type="button" class="x" data-xn="${i}" aria-label="Delete note">${ICON.x}</button>
-      <div class="kind">${ICON.pin}Saved answer</div><h4>${esc(n.q)}</h4><p>${esc(n.points[0]?.quote || n.refs[0]?.preview || '')}</p></div>`;
-    const m = marks[n.key] || {}, words = n.snips || [];
+      <div class="kind">${ICON.pin}Saved answer</div><h4 dir="${dir(n.q)}">${esc(n.q)}</h4><p dir="auto">${esc(n.ai ? answer.speakable(n.ai) : n.points[0]?.quote || n.refs[0]?.quote || '')}</p></div>`;
+    const words = n.snips || [];
     return `<div class="note" data-note="${i}"><button type="button" class="x" data-xn="${i}" aria-label="Delete highlight">${ICON.x}</button>
       <div class="kind">${ICON.marker}Highlight</div><h4>${esc(n.manual)}${n.label ? ' ' + esc(n.label) : ''} · page ${n.page}</h4>
       <p>${words.map(w => `<span class="c-${esc(w.c)}">${esc(w.t)}</span>`).join(' … ') || '<i>(empty)</i>'}</p></div>`;
@@ -250,7 +469,7 @@ $('notes').addEventListener('click', (e) => {
   const c = e.target.closest('[data-note]'); if (!c) return;
   const n = notes[+c.dataset.note];
   if (n.kind === 'answer') {
-    if (!turns.some(t => t.id === n.turn)) turns.push({ id: n.turn, q: n.q, terms: n.terms, refs: n.refs, points: n.points });
+    if (!turns.some(t => t.id === n.turn)) turns.push({ id: n.turn, q: n.q, terms: n.terms, refs: n.refs, points: n.points, ai: n.ai ? { state: 'done', text: n.ai } : { state: 'off', text: '' } });
     tab('chat'); paintThread(true);
   } else openPage({ fileId: n.fileId, manual: n.manual, label: n.label, page: n.page });
 });
@@ -261,8 +480,7 @@ function syncMarkNote(ref, items) {
   let n = notes.find(x => x.kind === 'hl' && x.key === key);
   if (!idx.length) { if (n) notes = notes.filter(x => x !== n); delete marks[key]; }
   else {
-    // Runs of the same colour → one snippet each.
-    const snips = [];
+    const snips = [];   // runs of the same colour → one snippet each
     for (const i of idx) {
       const t = (items[i]?.str || '').trim(), last = snips[snips.length - 1];
       if (!t) continue;
@@ -276,7 +494,7 @@ function syncMarkNote(ref, items) {
 
 // ---- The page: sharp, fit to width, opened on the quote; highlighter ----
 const docs = new Map();
-let vw = null;     // { ref, page, pages, zoom, label, items, rects }
+let vw = null;     // { ref, page, pages, zoom, label, items, rects, sheet, put, markEls }
 let brush = null;  // 'yellow' | 'green' | 'pink' | 'blue' | 'erase' | null
 async function docOf(fileId) {
   if (!docs.has(fileId)) docs.set(fileId, (async () => pdfjs.getDocument({ data: await (await lib.fileBlob(fileId)).arrayBuffer() }).promise)());
@@ -294,9 +512,12 @@ function setBrush(b) {
   brush = b;
   document.querySelectorAll('[data-brush]').forEach(x => x.classList.toggle('on', x.dataset.brush === b));
   $('v-page').classList.toggle('brushing', !!b);
-  $('v-hint').textContent = b === 'erase' ? 'Brush over a highlight to remove it' : b ? 'Brush over the words — tap the colour again to scroll' : '';
+  $('v-hint').textContent = b === 'erase' ? 'Brush over a highlight to remove it' : b ? 'Brush over the words · tap the colour again to scroll' : 'Highlight';
 }
 document.querySelectorAll('[data-brush]').forEach(x => x.addEventListener('click', () => setBrush(brush === x.dataset.brush ? null : x.dataset.brush)));
+// Night page (dark and Cockpit) or the paper as printed.
+function paintPaper() { root.toggleAttribute('data-paper', store.get('ma.paper', false)); $('v-paper').innerHTML = store.get('ma.paper', false) ? ICON.dark : ICON.light; }
+paintPaper();
 
 let renderSeq = 0;
 async function render(scrollToHit) {
@@ -318,20 +539,18 @@ async function render(scrollToHit) {
   const sheet = document.createElement('div');
   sheet.className = 'v-sheet'; sheet.style.width = css.width + 'px'; sheet.style.height = css.height + 'px';
   sheet.append(c);
-  // Each text item's box, in page pixels.
-  const rect = (it, from = 0, to = it.str.length) => {
+  const rect = (it, from = 0, to = it.str.length) => {      // a piece of a text item, in page pixels
     const tx = pdfjs.Util.transform(css.transform, it.transform);
     const h = Math.hypot(tx[2], tx[3]) || 10, w = it.width * css.scale, n = it.str.length || 1;
     return { left: tx[4] + w * from / n - 2, top: tx[5] - h * 0.95, width: w * (to - from) / n + 4, height: h * 1.25 };
   };
   const put = (cls, r) => { const d = document.createElement('i'); d.className = cls; for (const k in r) d.style[k] = r[k] + 'px'; sheet.append(d); return d; };
   vw.items = tc.items; vw.rects = tc.items.map(it => it.str && it.str.trim() ? rect(it) : null); vw.sheet = sheet; vw.put = put;
-  if (page !== ref.page) vw.label = (chunk.pageLabel(tc.items.map(it => it.str + (it.hasEOL ? '\n' : ' ')).join('')) || '');
-  // Your highlights on this page.
+  if (page !== ref.page) vw.label = chunk.pageLabel(tc.items.map(it => it.str + (it.hasEOL ? '\n' : ' ')).join('')) || '';
+  else vw.label = ref.label || '';
   vw.markEls = {};
   const m = marks[`${ref.fileId}:${page}`] || {};
   for (const i in m) if (vw.rects[i]) vw.markEls[i] = put('c-' + m[i], vw.rects[i]);
-  // The quote in yellow; your words underlined.
   let first = null;
   if (page === ref.page && ref.quote) {
     const words = []; tc.items.forEach((it, item) => { for (const w of rank.tokenize(it.str || '')) words.push({ w, item }); });
@@ -341,7 +560,7 @@ async function render(scrollToHit) {
     tc.items.forEach((it, i) => {
       if (!vw.rects[i]) return;
       if (strong.has(i)) { put('hit', vw.rects[i]); if (!first || vw.rects[i].top < first.top) first = vw.rects[i]; return; }
-      for (const mm of it.str.matchAll(/[A-Za-z0-9]+/g)) if (terms.some(t => rank.like(mm[0].toLowerCase(), t))) put('term', rect(it, mm.index, mm.index + mm[0].length));
+      for (const mm of it.str.matchAll(/[A-Za-z0-9א-ת]+/g)) if (terms.some(t => rank.like(mm[0].toLowerCase(), t))) put('term', rect(it, mm.index, mm.index + mm[0].length));
     });
   }
   box.replaceChildren(sheet);
@@ -356,6 +575,7 @@ $('viewer').addEventListener('click', (e) => {
   const b = e.target.closest('[data-v]'); if (!b || !vw) return;
   const v = b.dataset.v;
   if (v === 'close') { closeViewer(); return; }
+  if (v === 'paper') { store.set('ma.paper', !store.get('ma.paper', false)); paintPaper(); return; }
   if (v === 'zoom') { vw.zoom = vw.zoom === 1 ? 1.8 : 1; render(true); return; }
   const next = vw.page + (v === 'next' ? 1 : -1);
   if (next >= 1 && next <= vw.pages) { vw.page = next; render(false); $('v-page').scrollTop = 0; }
@@ -363,7 +583,10 @@ $('viewer').addEventListener('click', (e) => {
 $('v-page').addEventListener('dblclick', () => { if (vw && !brush) { vw.zoom = vw.zoom === 1 ? 1.8 : 1; render(true); } });
 let rsz = 0;
 window.addEventListener('resize', () => { clearTimeout(rsz); rsz = setTimeout(() => { if (vw && !$('viewer').hidden) render(false); }, 200); });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('viewer').hidden) closeViewer(); });
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  if (!$('ai-sheet').hidden) $('ai-sheet').hidden = true; else if (!$('viewer').hidden) closeViewer();
+});
 
 // The brush: words under the finger are marked as it moves.
 let stroke = false;

@@ -97,3 +97,52 @@ test('the answer quotes the manual with its source, and the quote is found on th
   const its = new Set(words.slice(span[0], span[1]).map(x => x.item));
   assert.ok(its.has(2) && its.has(3) && !its.has(0), 'yellow on the quote lines only');
 });
+
+// ---- Hebrew and the AI's answer (synthetic; no model runs here) ----
+const heb = await import('../manual-ask/modules/hebrew.js');
+const ans = await import('../manual-ask/modules/answer.js');
+
+test('a Hebrew question becomes the manual’s English words', async () => {
+  assert.ok(heb.isHebrew('מה קורה'));
+  const t = heb.toEnglish('מה קורה כששני הפקים כבויים?');
+  assert.match(t.english, /both packs|pack/);
+  assert.match(t.english, /off/);
+  assert.equal(heb.toEnglish('נחיתה ברוח צד').english.includes('crosswind'), true, 'two-word term, prefix ב');
+  assert.match(heb.toEnglish('והמנוע').english, /engine/, 'prefixes peeled');
+  assert.match(heb.toEnglish('אש ב-APU').english, /fire/);
+  await search.build(CORPUS);
+  const r = search.search(heb.toEnglish('מה קורה כששני הפקים כבויים?').english);
+  assert.equal(r[0].passage.id, 'a');
+  // Hebrew text in a manual is indexed too (prefixes folded).
+  assert.deepEqual(rank.tokenize('המנוע כבה'), ['המנוע', 'כבה']);
+  assert.equal(rank.stem('המנוע'), rank.stem('מנוע'.length > 3 ? 'ומנוע' : 'מנוע'));
+});
+
+test('the AI gets only the numbered sources; its [n] become references', () => {
+  const m = ans.messages('What if both packs are off?', [{ manual: 'FCOM', label: '2.20.4', section: 'AIR SYSTEMS', text: 'With both packs off…' }]);
+  assert.equal(m.length, 2);
+  assert.match(m[0].content, /ONLY from the numbered sources/);
+  assert.match(m[1].content, /\[1\] FCOM 2\.20\.4 — AIR SYSTEMS\nWith both packs off/);
+  assert.match(ans.messages('מה קורה?', [])[0].content, /answer in Hebrew/);
+  const btn = (i) => `<b data-r="${i}"></b>`;
+  const html = ans.citeHtml('Pressurization is lost gradually [1]. Descend [2, 3]. Ignore [9]. <script>', 2, btn);
+  assert.match(html, /gradually <b data-r="0"><\/b>\./);
+  assert.match(html, /Descend <b data-r="1"><\/b>\./, 'only 1..max kept');
+  assert.ok(!/data-r="8"/.test(html) && !/<script>/.test(html), 'out-of-range and markup dropped');
+  assert.match(ans.citeHtml('Steps:\n- One [1]\n- Two [2]', 2, btn), /<ul><li>One/);
+  assert.equal(ans.speakable('Lost gradually [1]. **Descend** [2, 3].'), 'Lost gradually. Descend.');
+});
+
+test('sentences without a reference get the source they come from', () => {
+  const srcs = [{ text: 'With both packs off, the cabin is ventilated by the recirculation fans only and pressurization is lost gradually.' }, { text: 'The isolation valve separates the left and right bleed ducts.' }];
+  const out = ans.attachCites('[1] [2]\n- If both packs are off, the cabin is ventilated by the recirculation fans only.\n- The isolation valve separates the bleed ducts.\n- Have a nice flight.', srcs);
+  assert.ok(!/^\[1\] \[2\]/.test(out), 'bare numbers line removed');
+  assert.match(out, /recirculation fans only \[1\]\./);
+  assert.match(out, /bleed ducts \[2\]\./);
+  assert.match(out, /nice flight\.$/m, 'unsupported sentence gets no number');
+});
+
+test('a reference put in front of a sentence moves after it', () => {
+  const out = ans.attachCites('[1] The isolation valve separates the left and right bleed ducts.', [{ text: 'x' }, { text: 'The isolation valve separates the left and right bleed ducts.' }]);
+  assert.equal(out, 'The isolation valve separates the left and right bleed ducts [2].');
+});

@@ -4,47 +4,76 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="light dark" />
+<meta name="theme-color" content="#000000" />
 <title>Ask the manuals</title>
-<link rel="stylesheet" href="app.css?v=6" />
+<link rel="stylesheet" href="app.css?v=11" />
 <script>
   // Follow Flight Card's theme (same origin): Day / Night / Cockpit / Auto.
-  try { const t = localStorage.getItem('fc.theme') || 'auto';
-    if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
-    if (t === 'cockpit') { document.documentElement.dataset.theme = 'dark'; document.documentElement.dataset.cockpit = '1'; } } catch {}
+  try { const t = localStorage.getItem('fc.theme') || 'auto', r = document.documentElement;
+    if (t !== 'auto') r.dataset.theme = t === 'cockpit' ? 'dark' : t;
+    if (t === 'cockpit') r.dataset.cockpit = '';
+    if (localStorage.getItem('ma.srcClosed') === '1') r.dataset.srcClosed = '';
+    if (localStorage.getItem('ma.notesClosed') === '1') r.dataset.notesClosed = ''; } catch {}
 </script>
 </head>
 <body>
   <header class="top">
     <button id="back" class="back" type="button" hidden>‹ <span></span></button>
-    <div class="brand"><span class="logo" aria-hidden="true">📘</span><h1>Ask the manuals</h1></div>
-    <span id="status" class="status"></span>
+    <div class="brand"><span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h5v17H6a2 2 0 0 0-2 2zM20 5a2 2 0 0 0-2-2h-5v17h5a2 2 0 0 1 2 2z"/></svg></span>
+      <div><h1>Ask the manuals</h1><span id="status" class="status"></span></div></div>
+    <button id="theme" class="icon-btn" type="button" aria-label="Theme" title="Day · Night · Cockpit · Auto"></button>
   </header>
 
   <div class="shell" id="shell" data-tab="chat">
     <!-- Sources -->
     <aside class="pane sources" id="pane-sources" aria-label="Sources">
-      <div class="pane-head"><h2>Sources</h2></div>
-      <label class="add-src"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add a manual<input id="add" type="file" accept="application/pdf,.pdf" multiple hidden /></label>
-      <section id="pending" class="pending" hidden></section>
-      <div id="src-all" class="src-all" hidden><span>Select all sources</span><input type="checkbox" id="src-all-box" checked /></div>
-      <div id="lib-list" class="src-list"></div>
-      <p class="pane-foot">Your manuals stay on this iPad. They're read here, kept for offline use, and never sent anywhere.</p>
+      <div class="pane-head">
+        <h2>Sources</h2>
+        <button type="button" class="icon-btn sm" id="src-toggle" aria-label="Collapse sources" title="Collapse"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16M15 10l-2 2 2 2"/></svg></button>
+      </div>
+      <div class="rail">
+        <button type="button" class="icon-btn" id="src-open" aria-label="Show sources" title="Sources"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16M13 10l2 2-2 2"/></svg></button>
+        <label class="icon-btn" title="Add a manual" aria-label="Add a manual"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><input type="file" accept="application/pdf,.pdf" multiple hidden data-pick /></label>
+        <div id="rail-list" class="rail-list"></div>
+      </div>
+      <div class="pane-body">
+        <label class="add-src"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add a manual<input id="add" type="file" accept="application/pdf,.pdf" multiple hidden data-pick /></label>
+        <section id="pending" class="pending" hidden></section>
+        <div id="src-all" class="src-all" hidden><span>Select all sources</span><input type="checkbox" id="src-all-box" checked /></div>
+        <div id="lib-list" class="src-list"></div>
+        <p class="pane-foot">Your manuals stay on this iPad. They're read here, kept for offline use, and never sent anywhere.</p>
+      </div>
     </aside>
 
     <!-- Chat -->
     <section class="pane chat" id="pane-chat" aria-label="Chat">
-      <div class="pane-head"><h2>Chat</h2><button type="button" id="clear" class="ghost" hidden>Clear</button></div>
+      <div class="pane-head">
+        <h2>Chat</h2>
+        <div class="head-right">
+          <button type="button" id="ai-chip" class="ai-chip" aria-haspopup="dialog"><span class="spark">✦</span><span id="ai-chip-t">AI answers</span></button>
+          <button type="button" id="clear" class="ghost" hidden>Clear</button>
+        </div>
+      </div>
       <div id="thread" class="thread"></div>
       <form id="composer" class="composer" autocomplete="off">
-        <input id="q" type="text" placeholder="Ask your manuals…" autocorrect="off" spellcheck="false" enterkeyhint="send" aria-label="Ask your manuals" />
-        <button type="submit" class="send" aria-label="Ask"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg></button>
+        <button type="button" id="lang" class="lang" aria-label="Speaking language" title="Speaking language">EN</button>
+        <input id="q" type="text" dir="auto" placeholder="Ask your manuals…" autocorrect="off" spellcheck="false" enterkeyhint="send" aria-label="Ask your manuals" />
+        <button type="button" id="mic" class="mic" aria-label="Say your question"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+        <button type="submit" class="send" id="send" aria-label="Ask"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
       </form>
     </section>
 
     <!-- Notes -->
     <aside class="pane notes" id="pane-notes" aria-label="Notes">
-      <div class="pane-head"><h2>Notes</h2></div>
-      <div id="notes" class="note-list"></div>
+      <div class="pane-head">
+        <h2>Notes</h2>
+        <button type="button" class="icon-btn sm" id="notes-toggle" aria-label="Collapse notes" title="Collapse"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M15 4v16M9 10l2 2-2 2"/></svg></button>
+      </div>
+      <div class="rail">
+        <button type="button" class="icon-btn" id="notes-open" aria-label="Show notes" title="Notes"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M15 4v16M11 10l-2 2 2 2"/></svg></button>
+        <span class="rail-count" id="notes-count"></span>
+      </div>
+      <div id="notes" class="note-list pane-body"></div>
     </aside>
   </div>
 
@@ -53,6 +82,20 @@
     <button type="button" data-tab="chat" class="on">Chat</button>
     <button type="button" data-tab="notes">Notes</button>
   </nav>
+
+  <!-- AI answers: set up -->
+  <div id="ai-sheet" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="ai-h">
+    <div class="m-scrim" data-m="close"></div>
+    <div class="m-card">
+      <h3 id="ai-h"><span class="spark">✦</span> AI answers, on this iPad</h3>
+      <p class="m-text">A small AI model runs on this iPad and writes a short answer from the pages found, with the same tappable references. It only reads your manuals here: nothing is sent anywhere, and it works offline once downloaded.</p>
+      <div class="m-models" id="ai-models"></div>
+      <div class="prog" id="ai-prog" hidden><i></i></div>
+      <p class="m-msg" id="ai-msg"></p>
+      <p class="m-small">The model is downloaded once (on Wi-Fi) from its public host and kept on this iPad. AI can be wrong — the quotes and pages under each answer are the authority.</p>
+      <div class="m-btns" id="ai-btns"></div>
+    </div>
+  </div>
 
   <!-- A source page: opened on the quote, with the highlighter -->
   <div id="viewer" class="viewer" hidden role="dialog" aria-modal="true" aria-label="Manual page">
@@ -65,19 +108,19 @@
         <button type="button" class="round" data-v="next" aria-label="Next page">›</button>
       </div>
       <div class="v-tools">
-        <span class="v-label">Highlight</span>
-        <button type="button" class="dot" data-brush="yellow" aria-label="Yellow"></button>
-        <button type="button" class="dot" data-brush="green" aria-label="Green"></button>
-        <button type="button" class="dot" data-brush="pink" aria-label="Pink"></button>
-        <button type="button" class="dot" data-brush="blue" aria-label="Blue"></button>
-        <button type="button" class="dot erase" data-brush="erase" aria-label="Eraser"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18h12M8 14l6-8 4 3-6 8H9z"/></svg></button>
-        <span class="v-hint" id="v-hint"></span>
+        <button type="button" class="dot" data-brush="yellow" aria-label="Yellow highlighter"></button>
+        <button type="button" class="dot" data-brush="green" aria-label="Green highlighter"></button>
+        <button type="button" class="dot" data-brush="pink" aria-label="Pink highlighter"></button>
+        <button type="button" class="dot" data-brush="blue" aria-label="Blue highlighter"></button>
+        <button type="button" class="dot erase" data-brush="erase" aria-label="Eraser"><svg viewBox="0 0 24 24"><path d="M6 18h12M8 14l6-8 4 3-6 8H9z"/></svg></button>
+        <span class="v-hint" id="v-hint">Highlight</span>
+        <button type="button" class="icon-btn sm" data-v="paper" id="v-paper" aria-label="Page colours" title="Night page / paper"></button>
         <button type="button" class="ghost" data-v="zoom" id="v-zoom">Zoom</button>
       </div>
       <div id="v-page" class="v-page"></div>
     </div>
   </div>
 
-  <script type="module" src="app.js?v=6"></script>
+  <script type="module" src="app.js?v=11"></script>
 </body>
 </html>

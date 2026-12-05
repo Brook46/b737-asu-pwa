@@ -1,3 +1,5 @@
+import { stemHe } from './hebrew.js?v=11';
+
 // rank.js — what makes the search precise, and the "insight" built from it.
 // Pure logic, no DOM (tested in tests/manual-ask.test.mjs on synthetic text).
 //
@@ -20,6 +22,7 @@ const SOFT = new Set(['off', 'on', 'up', 'down', 'no', 'not', 'all', 'out', 'ove
 // A light stemmer, plurals only: packs→pack, switches→switch, batteries→battery.
 export function stem(w) {
   w = String(w || '').toLowerCase();
+  if (/[\u0590-\u05FF]/.test(w)) return stemHe(w);
   if (w.length <= 3 || /\d/.test(w)) return w;
   if (/ies$/.test(w) && w.length > 4) return w.slice(0, -3) + 'y';
   if (/(ss|us|is)$/.test(w)) return w;
@@ -28,7 +31,7 @@ export function stem(w) {
   return w;
 }
 
-export const tokenize = (s) => String(s || '').toLowerCase().match(/[a-z0-9]+(?:[./-][a-z0-9]+)*/g) || [];
+export const tokenize = (s) => String(s || '').toLowerCase().match(/[a-z0-9\u05D0-\u05EA]+(?:[./-][a-z0-9\u05D0-\u05EA]+)*/g) || [];
 
 // The words of a question that matter.
 export function queryTerms(q) {
