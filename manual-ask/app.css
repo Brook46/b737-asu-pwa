@@ -27,8 +27,6 @@
   --page-filter: invert(.88) hue-rotate(180deg) sepia(.55) brightness(.78); --hit: rgba(217, 163, 90, .4);
   --hl-yellow: rgba(217, 163, 90, .42); --hl-green: rgba(63, 168, 96, .38); --hl-pink: rgba(204, 96, 128, .38); --hl-blue: rgba(96, 128, 190, .4);
 }
-:root[data-paper] { --page-filter: none; --mark-blend: multiply; }
-:root[data-paper][data-cockpit] { --page-filter: brightness(.7) sepia(.35); }
 
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font: 16px/1.5 -apple-system, system-ui, sans-serif; -webkit-text-size-adjust: 100%; }
@@ -51,7 +49,6 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .icon-btn { flex: none; width: 38px; height: 38px; border: 0; border-radius: 12px; background: transparent; color: var(--mute); display: grid; place-items: center; cursor: pointer; }
 .icon-btn:active, .icon-btn:hover { background: var(--sunk); color: var(--fg); }
 .icon-btn.sm { width: 32px; height: 32px; border-radius: 10px; }
-.top .icon-btn { background: var(--pane); }
 
 /* Panes */
 .shell { flex: 1; min-height: 0; display: grid; grid-template-columns: var(--src-w, minmax(250px, 290px)) 1fr var(--notes-w, minmax(250px, 310px)); gap: 12px;
@@ -243,3 +240,20 @@ details.more[open] summary { margin-bottom: 8px; }
   .tabs button.on { background: var(--pane); color: var(--fg); box-shadow: var(--shadow); }
 }
 @media (max-width: 520px) { .status { display: none; } .ai-chip #ai-chip-t { display: none; } }
+
+/* Links inside the PDF (contents, cross-references) */
+.v-sheet a.lnk { position: absolute; display: block; border-radius: 3px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.v-sheet a.lnk:hover, .v-sheet a.lnk:active { background: var(--accent-soft); box-shadow: inset 0 -2px 0 var(--accent); }
+.v-page.brushing a.lnk { pointer-events: none; }
+.v-back { flex: none; border: 0; border-radius: 999px; padding: 6px 12px; background: var(--accent-soft); color: var(--accent); font-weight: 600; font-size: 13px; cursor: pointer; }
+.v-panel { position: relative; }
+.v-toc { position: absolute; top: 0; bottom: 0; left: 0; width: min(380px, 92%); z-index: 3; background: var(--pane); border-right: 1px solid var(--line); box-shadow: 8px 0 30px rgba(0,0,0,.25); overflow-y: auto; padding: calc(env(safe-area-inset-top, 0px) + 10px) 8px 20px; animation: tocin .2s ease-out; }
+@keyframes tocin { from { transform: translateX(-20px); opacity: 0; } }
+.v-toc-head { display: flex; align-items: center; justify-content: space-between; padding: 4px 8px 10px; font-weight: 650; }
+.v-toc button.it { display: flex; width: 100%; gap: 10px; align-items: baseline; text-align: left; border: 0; background: none; color: var(--fg); padding: 8px 10px; border-radius: 10px; font-size: 14px; cursor: pointer; }
+.v-toc button.it:hover, .v-toc button.it:active { background: var(--sunk); }
+.v-toc button.it span { flex: 1; min-width: 0; }
+.v-toc button.it small { color: var(--mute); font-size: 12px; }
+.v-toc .d1 { padding-left: 24px; font-size: 13px; } .v-toc .d2 { padding-left: 38px; font-size: 13px; color: var(--mute); }
+.src-row .src-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; border: 0; background: none; padding: 0; text-align: left; color: var(--fg); cursor: pointer; }
+.rail-list .badge { cursor: pointer; }

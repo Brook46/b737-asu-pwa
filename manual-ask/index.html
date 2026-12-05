@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light dark" />
 <meta name="theme-color" content="#000000" />
 <title>Ask the manuals</title>
-<link rel="stylesheet" href="app.css?v=15" />
+<link rel="stylesheet" href="app.css?v=16" />
 <script>
   // Follow Flight Card's theme (same origin): Day / Night / Cockpit / Auto.
   try { const t = localStorage.getItem('fc.theme') || 'auto', r = document.documentElement;
@@ -21,7 +21,6 @@
     <button id="back" class="back" type="button" hidden>‹ <span></span></button>
     <div class="brand"><span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h5v17H6a2 2 0 0 0-2 2zM20 5a2 2 0 0 0-2-2h-5v17h5a2 2 0 0 1 2 2z"/></svg></span>
       <div><h1>Ask the manuals</h1><span id="status" class="status"></span></div></div>
-    <button id="theme" class="icon-btn" type="button" aria-label="Theme" title="Day · Night · Cockpit · Auto"></button>
   </header>
 
   <div class="shell" id="shell" data-tab="chat">
@@ -103,7 +102,9 @@
     <div class="v-panel">
       <div class="v-bar">
         <button type="button" class="ghost" data-v="close">Done</button>
+        <button type="button" class="v-back" data-v="back" id="v-back" hidden>‹ <span></span></button>
         <span id="v-title" class="v-title"></span>
+        <button type="button" class="ghost" data-v="toc" id="v-toc-btn" hidden>Contents</button>
         <button type="button" class="round" data-v="prev" aria-label="Previous page">‹</button>
         <button type="button" class="round" data-v="next" aria-label="Next page">›</button>
       </div>
@@ -114,13 +115,13 @@
         <button type="button" class="dot" data-brush="blue" aria-label="Blue highlighter"></button>
         <button type="button" class="dot erase" data-brush="erase" aria-label="Eraser"><svg viewBox="0 0 24 24"><path d="M6 18h12M8 14l6-8 4 3-6 8H9z"/></svg></button>
         <span class="v-hint" id="v-hint">Highlight</span>
-        <button type="button" class="icon-btn sm" data-v="paper" id="v-paper" aria-label="Page colours" title="Night page / paper"></button>
         <button type="button" class="ghost" data-v="zoom" id="v-zoom">Zoom</button>
       </div>
       <div id="v-page" class="v-page"></div>
+      <div id="v-toc" class="v-toc" hidden></div>
     </div>
   </div>
 
-  <script type="module" src="app.js?v=15"></script>
+  <script type="module" src="app.js?v=16"></script>
 </body>
 </html>

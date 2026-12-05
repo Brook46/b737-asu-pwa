@@ -6,13 +6,13 @@
 // highlighter. Manuals in IndexedDB, notes and highlights in localStorage:
 // nothing is sent anywhere.
 import * as pdfjs from './vendor/pdfjs/pdf.min.mjs?v=1';
-import * as lib from './modules/library.js?v=15';
-import * as chunk from './modules/chunk.js?v=15';
-import * as search from './modules/search.js?v=15';
-import * as rank from './modules/rank.js?v=15';
-import * as he from './modules/hebrew.js?v=15';
-import * as answer from './modules/answer.js?v=15';
-import * as ai from './modules/ai.js?v=15';
+import * as lib from './modules/library.js?v=16';
+import * as chunk from './modules/chunk.js?v=16';
+import * as search from './modules/search.js?v=16';
+import * as rank from './modules/rank.js?v=16';
+import * as he from './modules/hebrew.js?v=16';
+import * as answer from './modules/answer.js?v=16';
+import * as ai from './modules/ai.js?v=16';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdfjs/pdf.worker.min.mjs', import.meta.url).href;
 
@@ -53,15 +53,12 @@ if (from === 'b737') { const b = $('back'); b.hidden = false; b.querySelector('s
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
 
-// ---- Theme: Flight Card's own (Day / Night / Cockpit / Auto), shared ----
-const THEMES = ['auto', 'light', 'dark', 'cockpit'], THEME_NAME = { auto: 'Auto', light: 'Day', dark: 'Night', cockpit: 'Cockpit' };
+// ---- Theme: always Flight Card's (Day / Night / Cockpit / Auto) ----
 const theme = () => { try { return localStorage.getItem('fc.theme') || 'auto'; } catch { return 'auto'; } };
 function applyTheme(t) {
   if (t === 'auto') delete root.dataset.theme; else root.dataset.theme = t === 'cockpit' ? 'dark' : t;
   root.toggleAttribute('data-cockpit', t === 'cockpit');
-  $('theme').innerHTML = ICON[t]; $('theme').title = THEME_NAME[t];
 }
-$('theme').onclick = () => { const t = THEMES[(THEMES.indexOf(theme()) + 1) % THEMES.length]; store.raw('fc.theme', t); applyTheme(t); toast(THEME_NAME[t], 1000); };
 window.addEventListener('storage', (e) => { if (e.key === 'fc.theme') applyTheme(theme()); });
 applyTheme(theme());
 
@@ -74,7 +71,7 @@ $('src-toggle').onclick = () => setClosed('src', true);
 $('src-open').onclick = () => setClosed('src', false);
 $('notes-toggle').onclick = () => setClosed('notes', true);
 $('notes-open').onclick = () => setClosed('notes', false);
-$('rail-list').addEventListener('click', () => setClosed('src', false));
+$('rail-list').addEventListener('click', (e) => { const o = e.target.closest('[data-open]'); if (o) openManual(o.dataset.open); });
 function tab(name) {
   $('shell').dataset.tab = name;
   document.querySelectorAll('#tabs [data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === name));
@@ -88,11 +85,11 @@ const only = () => off.size ? new Set(manuals.filter(m => !off.has(m.id)).map(m 
 const badge = (m) => `<span class="badge ${esc(m.manual.replace(/\s/g, ''))}${off.has(m.id) ? ' off' : ''}">${esc(m.manual.replace(' ', ''))}</span>`;
 async function refresh() {
   manuals = await lib.files();
-  $('lib-list').innerHTML = manuals.map(m => `<div class="src-row">${badge(m)}
-      <span class="src-name"><b>${esc(m.name.replace(/\.pdf$/i, ''))}</b><small>${m.revision ? esc(m.revision) + ' · ' : ''}${m.pages} pages</small></span>
+  $('lib-list').innerHTML = manuals.map(m => `<div class="src-row"><button type="button" class="src-open" data-open="${esc(m.id)}" aria-label="Open ${esc(m.name)}">${badge(m)}
+      <span class="src-name"><b>${esc(m.name.replace(/\.pdf$/i, ''))}</b><small>${m.revision ? esc(m.revision) + ' · ' : ''}${m.pages} pages</small></span></button>
       <button type="button" class="src-del" data-del="${esc(m.id)}" aria-label="Remove ${esc(m.name)}">${ICON.trash}</button>
       <input type="checkbox" data-src="${esc(m.id)}" ${off.has(m.id) ? '' : 'checked'} aria-label="Use ${esc(m.name)}" /></div>`).join('');
-  $('rail-list').innerHTML = manuals.map(m => `<span title="${esc(m.name)}">${badge(m)}</span>`).join('');
+  $('rail-list').innerHTML = manuals.map(m => `<span title="${esc(m.name)}" data-open="${esc(m.id)}">${badge(m)}</span>`).join('');
   $('src-all').hidden = manuals.length < 2;
   $('src-all-box').checked = !off.size;
   const n = await search.build(manuals.length ? await lib.allPassages() : []);
@@ -102,6 +99,7 @@ async function refresh() {
   if (!turns.length) paintWelcome();
 }
 $('lib-list').addEventListener('click', async (e) => {
+  const o = e.target.closest('[data-open]'); if (o) { openManual(o.dataset.open); return; }
   const b = e.target.closest('[data-del]'); if (!b) return;
   const m = manuals.find(x => x.id === b.dataset.del);
   if (!m || !confirm(`Remove ${m.name} from this iPad?`)) return;
@@ -509,10 +507,49 @@ async function docOf(fileId) {
 function openPage(ref) {
   const m = manuals.find(x => x.id === ref.fileId);
   if (!m) { alert('That manual is no longer on this iPad.'); return; }
-  vw = { ref, page: ref.page, pages: m.pages || 1, zoom: 1, label: ref.label || '' };
-  $('viewer').hidden = false;
+  vw = { ref, page: ref.page, pages: m.pages || 1, zoom: 1, label: ref.label || '', hist: [] };
+  $('viewer').hidden = false; $('v-toc').hidden = true;
   render(true);
 }
+// A manual from Sources: where you left it, or its first page.
+function openManual(id) {
+  const m = manuals.find(x => x.id === id); if (!m) return;
+  const last = store.get('ma.lastPage', {})[id] || 1;
+  openPage({ fileId: id, manual: m.manual, label: '', page: Math.min(last, m.pages || 1) });
+}
+function remember() { const lp = store.get('ma.lastPage', {}); lp[vw.ref.fileId] = vw.page; store.set('ma.lastPage', lp); }
+// Go to a page from a link or the contents: Back returns here.
+function goTo(page) {
+  if (!vw || !page || page === vw.page || page < 1 || page > vw.pages) return;
+  vw.hist.push({ page: vw.page, top: $('v-page').scrollTop });
+  vw.page = page; $('v-toc').hidden = true;
+  render(false).then(() => { $('v-page').scrollTop = 0; });
+}
+async function destPage(doc, dest) {
+  try {
+    if (typeof dest === 'string') dest = await doc.getDestination(dest);
+    if (!Array.isArray(dest) || !dest.length) return 0;
+    const r = dest[0];
+    return (typeof r === 'number' ? r : await doc.getPageIndex(r)) + 1;
+  } catch { return 0; }
+}
+// The manual's own bookmarks (outline), if it has them.
+async function toggleToc() {
+  const box = $('v-toc');
+  if (!box.hidden) { box.hidden = true; return; }
+  const doc = await docOf(vw.ref.fileId);
+  const outline = (await doc.getOutline().catch(() => null)) || [];
+  const rows = [];
+  const walk = async (items, d) => { for (const it of items) { if (rows.length > 600) return; rows.push({ title: it.title, d, page: await destPage(doc, it.dest) }); if (d < 2 && it.items?.length) await walk(it.items, d + 1); } };
+  await walk(outline, 0);
+  box.innerHTML = `<div class="v-toc-head"><span>Contents</span><button type="button" class="ghost" data-tocx>Close</button></div>` +
+    rows.map(r => `<button type="button" class="it d${r.d}" data-page="${r.page}" ${r.page ? '' : 'disabled'}><span>${esc(r.title)}</span><small>${r.page || ''}</small></button>`).join('');
+  box.hidden = false;
+}
+$('v-toc').addEventListener('click', (e) => {
+  if (e.target.closest('[data-tocx]')) { $('v-toc').hidden = true; return; }
+  const b = e.target.closest('[data-page]'); if (b && +b.dataset.page) goTo(+b.dataset.page);
+});
 function closeViewer() { $('viewer').hidden = true; setBrush(null); }
 function setBrush(b) {
   brush = b;
@@ -521,9 +558,6 @@ function setBrush(b) {
   $('v-hint').textContent = b === 'erase' ? 'Brush over a highlight to remove it' : b ? 'Brush over the words · tap the colour again to scroll' : 'Highlight';
 }
 document.querySelectorAll('[data-brush]').forEach(x => x.addEventListener('click', () => setBrush(brush === x.dataset.brush ? null : x.dataset.brush)));
-// Night page (dark and Cockpit) or the paper as printed.
-function paintPaper() { root.toggleAttribute('data-paper', store.get('ma.paper', false)); $('v-paper').innerHTML = store.get('ma.paper', false) ? ICON.dark : ICON.light; }
-paintPaper();
 
 let renderSeq = 0;
 async function render(scrollToHit) {
@@ -569,7 +603,27 @@ async function render(scrollToHit) {
       for (const mm of it.str.matchAll(/[A-Za-z0-9א-ת]+/g)) if (terms.some(t => rank.like(mm[0].toLowerCase(), t))) put('term', rect(it, mm.index, mm.index + mm[0].length));
     });
   }
+  // The PDF's own links: contents entries and cross-references go to their page.
+  try {
+    for (const a of await pg.getAnnotations({ intent: 'display' })) {
+      if (a.subtype !== 'Link' || !a.rect) continue;
+      const [x1, y1, x2, y2] = css.convertToViewportRectangle(a.rect);
+      const el = document.createElement('a'); el.className = 'lnk';
+      Object.assign(el.style, { left: Math.min(x1, x2) + 'px', top: Math.min(y1, y2) + 'px', width: Math.abs(x2 - x1) + 'px', height: Math.abs(y2 - y1) + 'px' });
+      if (a.dest) el.onclick = async (ev) => { ev.preventDefault(); goTo(await destPage(doc, a.dest)); };
+      else if (a.action) { const go = { NextPage: page + 1, PrevPage: page - 1, FirstPage: 1, LastPage: vw.pages }[a.action]; if (!go) continue; el.onclick = (ev) => { ev.preventDefault(); goTo(go); }; }
+      else if (a.url && /^https?:/i.test(a.url)) { el.href = a.url; el.target = '_blank'; el.rel = 'noopener'; }
+      else continue;
+      el.title = a.url || 'Go to page';
+      sheet.append(el);
+    }
+  } catch {}
+  if (seq !== renderSeq) return;
   box.replaceChildren(sheet);
+  remember();
+  const back = vw.hist[vw.hist.length - 1];
+  $('v-back').hidden = !back; if (back) $('v-back').querySelector('span').textContent = `p. ${back.page}`;
+  doc.getOutline().then(o => { $('v-toc-btn').hidden = !(o && o.length); }).catch(() => {});
   if (scrollToHit) {
     box.scrollTop = first ? Math.max(0, first.top - box.clientHeight * 0.3) : 0;
     box.scrollLeft = first && zoom > 1 ? Math.max(0, first.left - 20) : 0;
@@ -581,7 +635,8 @@ $('viewer').addEventListener('click', (e) => {
   const b = e.target.closest('[data-v]'); if (!b || !vw) return;
   const v = b.dataset.v;
   if (v === 'close') { closeViewer(); return; }
-  if (v === 'paper') { store.set('ma.paper', !store.get('ma.paper', false)); paintPaper(); return; }
+  if (v === 'back') { const h = vw.hist.pop(); if (h) { vw.page = h.page; render(false).then(() => { $('v-page').scrollTop = h.top; }); } return; }
+  if (v === 'toc') { toggleToc(); return; }
   if (v === 'zoom') { vw.zoom = vw.zoom === 1 ? 1.8 : 1; render(true); return; }
   const next = vw.page + (v === 'next' ? 1 : -1);
   if (next >= 1 && next <= vw.pages) { vw.page = next; render(false); $('v-page').scrollTop = 0; }
