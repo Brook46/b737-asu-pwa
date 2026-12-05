@@ -6,25 +6,25 @@
   --shadow: 0 1px 3px rgba(0,0,0,.06), 0 4px 16px rgba(0,0,0,.04);
   --hl-yellow: rgba(250, 204, 21, .45); --hl-green: rgba(48, 164, 108, .38); --hl-pink: rgba(236, 72, 153, .33); --hl-blue: rgba(59, 130, 246, .33);
   --hit: rgba(250, 204, 21, .5);
-  --page-filter: none; --mark-blend: multiply;
+  --page-filter: none; --mark-blend: multiply; --sheet: #fff;
   --radius: 20px;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   --bg: #000000; --pane: #141416; --sunk: #1f1f22; --raise: #232326; --fg: #ececf1; --mute: #a1a1aa; --dim: #6b6b74; --line: #2a2a2e;
   --accent: #8ab4f8; --on-accent: #0b0b0c; --accent-soft: rgba(138,180,248,.16); --chip: #26262a; --user: #1d2a3f; --danger: #ff6b5e;
-  --shadow: none; --page-filter: invert(.9) hue-rotate(180deg); --mark-blend: screen; --hit: rgba(250, 204, 21, .38);
+  --shadow: none; --page-filter: invert(.9) hue-rotate(180deg); --mark-blend: screen; --sheet: #1a1a1a; --hit: rgba(250, 204, 21, .38);
 } }
 :root[data-theme="dark"] {
   --bg: #000000; --pane: #141416; --sunk: #1f1f22; --raise: #232326; --fg: #ececf1; --mute: #a1a1aa; --dim: #6b6b74; --line: #2a2a2e;
   --accent: #8ab4f8; --on-accent: #0b0b0c; --accent-soft: rgba(138,180,248,.16); --chip: #26262a; --user: #1d2a3f; --danger: #ff6b5e;
-  --shadow: none; --page-filter: invert(.9) hue-rotate(180deg); --mark-blend: screen; --hit: rgba(250, 204, 21, .38);
+  --shadow: none; --page-filter: invert(.9) hue-rotate(180deg); --mark-blend: screen; --sheet: #1a1a1a; --hit: rgba(250, 204, 21, .38);
 }
 /* Cockpit — the same tokens as Flight Card's: no white, less blue, a step dimmer. */
 :root[data-theme="dark"][data-cockpit] {
   --bg: #000000; --pane: #0d0c0b; --sunk: rgba(120,110,100,.12); --raise: #15130f; --fg: #c9bfb2; --mute: rgba(201,191,178,.62); --dim: rgba(201,191,178,.32);
   --line: rgba(120,110,100,.28); --accent: #c8862b; --on-accent: #120c05; --accent-soft: rgba(200,134,43,.18); --chip: rgba(120,110,100,.18);
   --user: rgba(200,134,43,.14); --danger: #e04a3c; --spark: linear-gradient(135deg, #c8862b, #d9a35a);
-  --page-filter: invert(.88) hue-rotate(180deg) sepia(.55) brightness(.78); --hit: rgba(217, 163, 90, .4);
+  --page-filter: invert(.88) hue-rotate(180deg) sepia(.55) brightness(.78); --sheet: #15110c; --hit: rgba(217, 163, 90, .4);
   --hl-yellow: rgba(217, 163, 90, .42); --hl-green: rgba(63, 168, 96, .38); --hl-pink: rgba(204, 96, 128, .38); --hl-blue: rgba(96, 128, 190, .4);
 }
 
@@ -49,6 +49,7 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .icon-btn { flex: none; width: 38px; height: 38px; border: 0; border-radius: 12px; background: transparent; color: var(--mute); display: grid; place-items: center; cursor: pointer; }
 .icon-btn:active, .icon-btn:hover { background: var(--sunk); color: var(--fg); }
 .icon-btn.sm { width: 32px; height: 32px; border-radius: 10px; }
+.icon-btn:disabled { opacity: .35; pointer-events: none; }
 
 /* Panes */
 .shell { flex: 1; min-height: 0; display: grid; grid-template-columns: var(--src-w, minmax(250px, 290px)) 1fr var(--notes-w, minmax(250px, 310px)); gap: 12px;
@@ -215,9 +216,11 @@ details.more[open] summary { margin-bottom: 8px; }
 .dot.erase { background: var(--sunk); color: var(--mute); display: grid; place-items: center; filter: none !important; }
 .dot.erase svg { width: 15px; height: 15px; }
 .dot.on { transform: scale(1.15); box-shadow: 0 0 0 2px var(--pane), 0 0 0 4px var(--fg); }
-.v-page { flex: 1; overflow: auto; -webkit-overflow-scrolling: touch; padding: 12px; background: var(--bg); }
+.v-page { flex: 1; overflow: auto; -webkit-overflow-scrolling: touch; padding: 12px; background: var(--bg); touch-action: pan-x pan-y; overscroll-behavior: contain; }
+.v-doc { width: max-content; min-width: 100%; transform-origin: 0 0; will-change: transform; }
+.v-pno { position: absolute; inset: 0; display: grid; place-items: center; font-size: 28px; font-weight: 700; color: var(--dim); opacity: .5; }
 .v-page.brushing { touch-action: none; cursor: crosshair; }
-.v-sheet { position: relative; margin: 0 auto; background: #fff; border-radius: 4px; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; box-shadow: 0 1px 8px rgba(0,0,0,.2); }
+.v-sheet { position: relative; margin: 0 auto 12px; background: var(--sheet, #fff); border-radius: 4px; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; box-shadow: 0 1px 8px rgba(0,0,0,.2); }
 .v-sheet canvas { display: block; border-radius: 4px; filter: var(--page-filter); }
 .v-sheet i { position: absolute; pointer-events: none; border-radius: 3px; mix-blend-mode: var(--mark-blend); }
 .v-sheet .hit { background: var(--hit); animation: hit-in 1.4s ease-out 1; }

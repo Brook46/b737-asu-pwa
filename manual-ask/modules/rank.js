@@ -1,4 +1,4 @@
-import { stemHe } from './hebrew.js?v=16';
+import { stemHe } from './hebrew.js?v=18';
 
 // rank.js — what makes the search precise, and the "insight" built from it.
 // Pure logic, no DOM (tested in tests/manual-ask.test.mjs on synthetic text).

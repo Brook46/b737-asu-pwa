@@ -6,13 +6,13 @@
 // highlighter. Manuals in IndexedDB, notes and highlights in localStorage:
 // nothing is sent anywhere.
 import * as pdfjs from './vendor/pdfjs/pdf.min.mjs?v=1';
-import * as lib from './modules/library.js?v=16';
-import * as chunk from './modules/chunk.js?v=16';
-import * as search from './modules/search.js?v=16';
-import * as rank from './modules/rank.js?v=16';
-import * as he from './modules/hebrew.js?v=16';
-import * as answer from './modules/answer.js?v=16';
-import * as ai from './modules/ai.js?v=16';
+import * as lib from './modules/library.js?v=18';
+import * as chunk from './modules/chunk.js?v=18';
+import * as search from './modules/search.js?v=18';
+import * as rank from './modules/rank.js?v=18';
+import * as he from './modules/hebrew.js?v=18';
+import * as answer from './modules/answer.js?v=18';
+import * as ai from './modules/ai.js?v=18';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdfjs/pdf.worker.min.mjs', import.meta.url).href;
 
@@ -478,38 +478,50 @@ $('notes').addEventListener('click', (e) => {
   } else openPage({ fileId: n.fileId, manual: n.manual, label: n.label, page: n.page });
 });
 // Keep the highlight note of a page in step with its marks.
-function syncMarkNote(ref, items) {
-  const key = `${ref.fileId}:${vw.page}`, m = marks[key] || {};
+function syncMarkNote(fileId, manual, page, label, items) {
+  const key = `${fileId}:${page}`, m = marks[key] || {};
   const idx = Object.keys(m).map(Number).sort((a, b) => a - b);
   let n = notes.find(x => x.kind === 'hl' && x.key === key);
   if (!idx.length) { if (n) notes = notes.filter(x => x !== n); delete marks[key]; }
   else {
     const snips = [];   // runs of the same colour → one snippet each
     for (const i of idx) {
-      const t = (items[i]?.str || '').trim(), last = snips[snips.length - 1];
+      const t = (items?.[i]?.str || '').trim(), last = snips[snips.length - 1];
       if (!t) continue;
       if (last && last.c === m[i] && last.end === i - 1) { last.t += ' ' + t; last.end = i; } else snips.push({ c: m[i], t, end: i });
     }
-    if (!n) { n = { id: 'n' + Date.now().toString(36), kind: 'hl', key, fileId: ref.fileId, manual: ref.manual, label: vw.label, page: vw.page }; notes.unshift(n); }
-    n.snips = snips.map(s => ({ c: s.c, t: s.t.length > 240 ? s.t.slice(0, 237) + '…' : s.t })); n.at = Date.now();
+    if (!n) { n = { id: 'n' + Date.now().toString(36), kind: 'hl', key, fileId, manual, label, page }; notes.unshift(n); }
+    if (snips.length || !n.snips) n.snips = snips.map(s => ({ c: s.c, t: s.t.length > 240 ? s.t.slice(0, 237) + '…' : s.t }));
+    n.at = Date.now();
   }
   store.set('ma.marks', marks); saveNotes(); paintNotes();
 }
 
-// ---- The page: sharp, fit to width, opened on the quote; highlighter ----
+// ---- The manual: one continuous scroll of sharp pages, opened on the quote ----
+// Pages are laid out as placeholders and drawn as they come near the screen
+// (and dropped again far away). Pinch to zoom; the notes' highlighter, with
+// undo / redo; the PDF's own links; Back; Contents; the original PDF.
 const docs = new Map();
-let vw = null;     // { ref, page, pages, zoom, label, items, rects, sheet, put, markEls }
+let vw = null;     // { ref, doc, pages, page, zoom, base: {w,h}, els: [], st: Map(page → state), hist: [] }
 let brush = null;  // 'yellow' | 'green' | 'pink' | 'blue' | 'erase' | null
+const undo = [], redo = [];
 async function docOf(fileId) {
   if (!docs.has(fileId)) docs.set(fileId, (async () => pdfjs.getDocument({ data: await (await lib.fileBlob(fileId)).arrayBuffer() }).promise)());
   return docs.get(fileId);
 }
-function openPage(ref) {
+async function openPage(ref) {
   const m = manuals.find(x => x.id === ref.fileId);
   if (!m) { alert('That manual is no longer on this iPad.'); return; }
-  vw = { ref, page: ref.page, pages: m.pages || 1, zoom: 1, label: ref.label || '', hist: [] };
   $('viewer').hidden = false; $('v-toc').hidden = true;
-  render(true);
+  const doc = await docOf(ref.fileId);
+  const p1 = await doc.getPage(Math.min(ref.page || 1, doc.numPages));
+  const v = p1.getViewport({ scale: 1 });
+  vw = { ref, doc, pages: doc.numPages, page: ref.page || 1, zoom: 1, base: { w: v.width, h: v.height }, st: new Map(), hist: [], seq: 0 };
+  undo.length = 0; redo.length = 0; paintUndo();
+  layout();
+  scrollToPage(vw.page, true);
+  paintBar();
+  doc.getOutline().then(o => { $('v-toc-btn').hidden = !(o && o.length); }).catch(() => {});
 }
 // A manual from Sources: where you left it, or its first page.
 function openManual(id) {
@@ -517,13 +529,134 @@ function openManual(id) {
   const last = store.get('ma.lastPage', {})[id] || 1;
   openPage({ fileId: id, manual: m.manual, label: '', page: Math.min(last, m.pages || 1) });
 }
-function remember() { const lp = store.get('ma.lastPage', {}); lp[vw.ref.fileId] = vw.page; store.set('ma.lastPage', lp); }
+function closeViewer() { $('viewer').hidden = true; setBrush(null); io?.disconnect(); if (vw) for (const s of vw.st.values()) s.canvas?.remove(); vw = null; }
+const fitWidth = () => Math.min($('v-page').clientWidth - 24, 1100);
+const scaleOf = () => (fitWidth() / vw.base.w) * vw.zoom;
+
+// Placeholders for every page, at the current zoom.
+let io = null;
+function layout() {
+  const doc = document.createElement('div'); doc.className = 'v-doc';
+  const sc = scaleOf(), w = vw.base.w * sc, h = vw.base.h * sc;
+  vw.els = [];
+  for (let p = 1; p <= vw.pages; p++) {
+    const el = document.createElement('div'); el.className = 'v-sheet'; el.dataset.page = p;
+    const s = vw.st.get(p);
+    const ww = s?.size ? s.size.w * sc : w, hh = s?.size ? s.size.h * sc : h;
+    el.style.width = ww + 'px'; el.style.height = hh + 'px';
+    el.innerHTML = `<span class="v-pno">${p}</span>`;
+    vw.els[p] = el; doc.append(el);
+  }
+  for (const s of vw.st.values()) { s.drawn = 0; s.canvas = null; }
+  $('v-page').replaceChildren(doc);
+  io?.disconnect();
+  io = new IntersectionObserver((ents) => { for (const e of ents) { const p = +e.target.dataset.page; if (e.isIntersecting) draw(p); } }, { root: $('v-page'), rootMargin: '120% 0px' });
+  vw.els.forEach(el => el && io.observe(el));
+}
+function scrollToPage(p, toHit) {
+  const el = vw.els[p]; if (!el) return;
+  const box = $('v-page');
+  box.scrollTop = el.offsetTop - 8;
+  if (toHit) draw(p).then(() => { const s = vw?.st.get(p); if (s?.hitTop != null) box.scrollTop = el.offsetTop + s.hitTop - box.clientHeight * 0.3; paintBar(); });
+}
+// Draw one page (canvas, your highlights, the quote, its links).
+async function draw(p) {
+  if (!vw) return;
+  const v0 = vw, zoomAt = vw.zoom;
+  let s = vw.st.get(p);
+  if (!s) { s = { drawn: 0 }; vw.st.set(p, s); }
+  if (s.drawn === zoomAt && s.canvas) return;
+  if (s.busy) return s.busy;
+  s.busy = (async () => {
+    const pg = await vw.doc.getPage(p);
+    if (v0 !== vw) return;
+    const v1 = pg.getViewport({ scale: 1 }); s.size = { w: v1.width, h: v1.height };
+    const css = pg.getViewport({ scale: scaleOf() });
+    // Keep the canvas inside what iOS allows (~16 M pixels).
+    const dpr = Math.min(window.devicePixelRatio || 1, 3, Math.sqrt(15e6 / (css.width * css.height)));
+    const c = document.createElement('canvas');
+    c.width = Math.floor(css.width * dpr); c.height = Math.floor(css.height * dpr);
+    c.style.width = css.width + 'px'; c.style.height = css.height + 'px';
+    await pg.render({ canvasContext: c.getContext('2d'), viewport: pg.getViewport({ scale: css.scale * dpr }) }).promise;
+    const tc = s.tc || (s.tc = await pg.getTextContent());
+    const anns = s.anns || (s.anns = await pg.getAnnotations({ intent: 'display' }).catch(() => []));
+    if (v0 !== vw || zoomAt !== vw.zoom) return;
+    const el = vw.els[p];
+    el.style.width = css.width + 'px'; el.style.height = css.height + 'px';
+    const rect = (it, from = 0, to = it.str.length) => {
+      const tx = pdfjs.Util.transform(css.transform, it.transform);
+      const h = Math.hypot(tx[2], tx[3]) || 10, w = it.width * css.scale, n = it.str.length || 1;
+      return { left: tx[4] + w * from / n - 2, top: tx[5] - h * 0.95, width: w * (to - from) / n + 4, height: h * 1.25 };
+    };
+    const put = (cls, r) => { const d = document.createElement('i'); d.className = cls; for (const k in r) d.style[k] = r[k] + 'px'; el.append(d); return d; };
+    el.replaceChildren(c);
+    s.canvas = c; s.items = tc.items; s.rects = tc.items.map(it => it.str && it.str.trim() ? rect(it) : null); s.put = put;
+    s.label = s.label ?? (chunk.pageLabel(tc.items.map(it => it.str + (it.hasEOL ? '\n' : ' ')).join('')) || '');
+    s.markEls = {};
+    const m = marks[`${vw.ref.fileId}:${p}`] || {};
+    for (const i in m) if (s.rects[i]) s.markEls[i] = put('c-' + m[i], s.rects[i]);
+    s.hitTop = null;
+    if (p === vw.ref.page && vw.ref.quote) {
+      const words = []; tc.items.forEach((it, item) => { for (const w of rank.tokenize(it.str || '')) words.push({ w, item }); });
+      const span = rank.locate(words, vw.ref.quote);
+      const strong = new Set(span ? words.slice(span[0], span[1]).map(x => x.item) : []);
+      const terms = vw.ref.terms || [];
+      tc.items.forEach((it, i) => {
+        if (!s.rects[i]) return;
+        if (strong.has(i)) { put('hit', s.rects[i]); if (s.hitTop == null || s.rects[i].top < s.hitTop) s.hitTop = s.rects[i].top; return; }
+        for (const mm of it.str.matchAll(/[A-Za-z0-9א-ת]+/g)) if (terms.some(t => rank.like(mm[0].toLowerCase(), t))) put('term', rect(it, mm.index, mm.index + mm[0].length));
+      });
+    }
+    // The PDF's own links: contents entries and cross-references go to their page.
+    for (const a of anns) {
+      if (a.subtype !== 'Link' || !a.rect) continue;
+      const [x1, y1, x2, y2] = css.convertToViewportRectangle(a.rect);
+      const ln = document.createElement('a'); ln.className = 'lnk';
+      Object.assign(ln.style, { left: Math.min(x1, x2) + 'px', top: Math.min(y1, y2) + 'px', width: Math.abs(x2 - x1) + 'px', height: Math.abs(y2 - y1) + 'px' });
+      if (a.dest) ln.onclick = async (ev) => { ev.preventDefault(); goTo(await destPage(vw.doc, a.dest)); };
+      else if (a.action) { const go = { NextPage: p + 1, PrevPage: p - 1, FirstPage: 1, LastPage: vw.pages }[a.action]; if (!go) continue; ln.onclick = (ev) => { ev.preventDefault(); goTo(go); }; }
+      else if (a.url && /^https?:/i.test(a.url)) { ln.href = a.url; ln.target = '_blank'; ln.rel = 'noopener'; }
+      else continue;
+      el.append(ln);
+    }
+    s.drawn = zoomAt;
+    trim(p);
+  })().finally(() => { s.busy = null; });
+  return s.busy;
+}
+// Keep memory down: drop canvases far from the page being drawn.
+function trim(near) {
+  for (const [p, s] of vw.st) if (s.canvas && Math.abs(p - near) > 6) {
+    const el = vw.els[p]; el.replaceChildren(); el.innerHTML = `<span class="v-pno">${p}</span>`; s.canvas = null; s.drawn = 0;
+  }
+}
+// The page in the middle of the screen → title, Back, last page.
+function currentPage() {
+  const box = $('v-page'), mid = box.scrollTop + box.clientHeight * 0.4;
+  let lo = 1, hi = vw.pages;
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; if (vw.els[m].offsetTop <= mid) lo = m; else hi = m - 1; }
+  return lo;
+}
+function paintBar() {
+  if (!vw) return;
+  const p = vw.page = currentPage(), s = vw.st.get(p);
+  for (const q of [p, p + 1, p - 1, p + 2]) if (q >= 1 && q <= vw.pages) draw(q);   // as well as the observer
+  const label = p === vw.ref.page && vw.ref.label ? vw.ref.label : s?.label || '';
+  $('v-title').textContent = `${vw.ref.manual}${label ? ' ' + label : ''} · page ${p} of ${vw.pages}`;
+  const back = vw.hist[vw.hist.length - 1];
+  $('v-back').hidden = !back; if (back) $('v-back').querySelector('span').textContent = `p. ${back.page}`;
+  $('v-zoom').hidden = vw.zoom === 1;
+  const lp = store.get('ma.lastPage', {}); lp[vw.ref.fileId] = p; store.set('ma.lastPage', lp);
+}
+let barT = 0;
+$('v-page').addEventListener('scroll', () => { cancelAnimationFrame(barT); barT = requestAnimationFrame(paintBar); }, { passive: true });
+
 // Go to a page from a link or the contents: Back returns here.
 function goTo(page) {
-  if (!vw || !page || page === vw.page || page < 1 || page > vw.pages) return;
+  if (!vw || !page || page < 1 || page > vw.pages) return;
   vw.hist.push({ page: vw.page, top: $('v-page').scrollTop });
-  vw.page = page; $('v-toc').hidden = true;
-  render(false).then(() => { $('v-page').scrollTop = 0; });
+  $('v-toc').hidden = true;
+  scrollToPage(page); paintBar();
 }
 async function destPage(doc, dest) {
   try {
@@ -537,10 +670,9 @@ async function destPage(doc, dest) {
 async function toggleToc() {
   const box = $('v-toc');
   if (!box.hidden) { box.hidden = true; return; }
-  const doc = await docOf(vw.ref.fileId);
-  const outline = (await doc.getOutline().catch(() => null)) || [];
+  const outline = (await vw.doc.getOutline().catch(() => null)) || [];
   const rows = [];
-  const walk = async (items, d) => { for (const it of items) { if (rows.length > 600) return; rows.push({ title: it.title, d, page: await destPage(doc, it.dest) }); if (d < 2 && it.items?.length) await walk(it.items, d + 1); } };
+  const walk = async (items, d) => { for (const it of items) { if (rows.length > 600) return; rows.push({ title: it.title, d, page: await destPage(vw.doc, it.dest) }); if (d < 2 && it.items?.length) await walk(it.items, d + 1); } };
   await walk(outline, 0);
   box.innerHTML = `<div class="v-toc-head"><span>Contents</span><button type="button" class="ghost" data-tocx>Close</button></div>` +
     rows.map(r => `<button type="button" class="it d${r.d}" data-page="${r.page}" ${r.page ? '' : 'disabled'}><span>${esc(r.title)}</span><small>${r.page || ''}</small></button>`).join('');
@@ -550,122 +682,150 @@ $('v-toc').addEventListener('click', (e) => {
   if (e.target.closest('[data-tocx]')) { $('v-toc').hidden = true; return; }
   const b = e.target.closest('[data-page]'); if (b && +b.dataset.page) goTo(+b.dataset.page);
 });
-function closeViewer() { $('viewer').hidden = true; setBrush(null); }
-function setBrush(b) {
-  brush = b;
-  document.querySelectorAll('[data-brush]').forEach(x => x.classList.toggle('on', x.dataset.brush === b));
-  $('v-page').classList.toggle('brushing', !!b);
-  $('v-hint').textContent = b === 'erase' ? 'Brush over a highlight to remove it' : b ? 'Brush over the words · tap the colour again to scroll' : 'Highlight';
-}
-document.querySelectorAll('[data-brush]').forEach(x => x.addEventListener('click', () => setBrush(brush === x.dataset.brush ? null : x.dataset.brush)));
 
-let renderSeq = 0;
-async function render(scrollToHit) {
-  const seq = ++renderSeq;
-  const { ref, page, zoom } = vw;
-  const doc = await docOf(ref.fileId);
-  const pg = await doc.getPage(page);
-  const box = $('v-page');
-  const fit = Math.min(box.clientWidth - 24, 1100);
-  const vp1 = pg.getViewport({ scale: 1 });
-  const css = pg.getViewport({ scale: (fit / vp1.width) * zoom });
-  const dpr = Math.min(window.devicePixelRatio || 1, 3);
-  const c = document.createElement('canvas');
-  c.width = Math.floor(css.width * dpr); c.height = Math.floor(css.height * dpr);
-  c.style.width = css.width + 'px'; c.style.height = css.height + 'px';
-  await pg.render({ canvasContext: c.getContext('2d'), viewport: pg.getViewport({ scale: css.scale * dpr }) }).promise;
-  const tc = await pg.getTextContent();
-  if (seq !== renderSeq) return;
-  const sheet = document.createElement('div');
-  sheet.className = 'v-sheet'; sheet.style.width = css.width + 'px'; sheet.style.height = css.height + 'px';
-  sheet.append(c);
-  const rect = (it, from = 0, to = it.str.length) => {      // a piece of a text item, in page pixels
-    const tx = pdfjs.Util.transform(css.transform, it.transform);
-    const h = Math.hypot(tx[2], tx[3]) || 10, w = it.width * css.scale, n = it.str.length || 1;
-    return { left: tx[4] + w * from / n - 2, top: tx[5] - h * 0.95, width: w * (to - from) / n + 4, height: h * 1.25 };
-  };
-  const put = (cls, r) => { const d = document.createElement('i'); d.className = cls; for (const k in r) d.style[k] = r[k] + 'px'; sheet.append(d); return d; };
-  vw.items = tc.items; vw.rects = tc.items.map(it => it.str && it.str.trim() ? rect(it) : null); vw.sheet = sheet; vw.put = put;
-  if (page !== ref.page) vw.label = chunk.pageLabel(tc.items.map(it => it.str + (it.hasEOL ? '\n' : ' ')).join('')) || '';
-  else vw.label = ref.label || '';
-  vw.markEls = {};
-  const m = marks[`${ref.fileId}:${page}`] || {};
-  for (const i in m) if (vw.rects[i]) vw.markEls[i] = put('c-' + m[i], vw.rects[i]);
-  let first = null;
-  if (page === ref.page && ref.quote) {
-    const words = []; tc.items.forEach((it, item) => { for (const w of rank.tokenize(it.str || '')) words.push({ w, item }); });
-    const span = rank.locate(words, ref.quote);
-    const strong = new Set(span ? words.slice(span[0], span[1]).map(x => x.item) : []);
-    const terms = ref.terms || [];
-    tc.items.forEach((it, i) => {
-      if (!vw.rects[i]) return;
-      if (strong.has(i)) { put('hit', vw.rects[i]); if (!first || vw.rects[i].top < first.top) first = vw.rects[i]; return; }
-      for (const mm of it.str.matchAll(/[A-Za-z0-9א-ת]+/g)) if (terms.some(t => rank.like(mm[0].toLowerCase(), t))) put('term', rect(it, mm.index, mm.index + mm[0].length));
-    });
-  }
-  // The PDF's own links: contents entries and cross-references go to their page.
-  try {
-    for (const a of await pg.getAnnotations({ intent: 'display' })) {
-      if (a.subtype !== 'Link' || !a.rect) continue;
-      const [x1, y1, x2, y2] = css.convertToViewportRectangle(a.rect);
-      const el = document.createElement('a'); el.className = 'lnk';
-      Object.assign(el.style, { left: Math.min(x1, x2) + 'px', top: Math.min(y1, y2) + 'px', width: Math.abs(x2 - x1) + 'px', height: Math.abs(y2 - y1) + 'px' });
-      if (a.dest) el.onclick = async (ev) => { ev.preventDefault(); goTo(await destPage(doc, a.dest)); };
-      else if (a.action) { const go = { NextPage: page + 1, PrevPage: page - 1, FirstPage: 1, LastPage: vw.pages }[a.action]; if (!go) continue; el.onclick = (ev) => { ev.preventDefault(); goTo(go); }; }
-      else if (a.url && /^https?:/i.test(a.url)) { el.href = a.url; el.target = '_blank'; el.rel = 'noopener'; }
-      else continue;
-      el.title = a.url || 'Go to page';
-      sheet.append(el);
-    }
-  } catch {}
-  if (seq !== renderSeq) return;
-  box.replaceChildren(sheet);
-  remember();
-  const back = vw.hist[vw.hist.length - 1];
-  $('v-back').hidden = !back; if (back) $('v-back').querySelector('span').textContent = `p. ${back.page}`;
-  doc.getOutline().then(o => { $('v-toc-btn').hidden = !(o && o.length); }).catch(() => {});
-  if (scrollToHit) {
-    box.scrollTop = first ? Math.max(0, first.top - box.clientHeight * 0.3) : 0;
-    box.scrollLeft = first && zoom > 1 ? Math.max(0, first.left - 20) : 0;
-  }
-  $('v-title').textContent = `${ref.manual}${vw.label ? ' ' + vw.label : ''} · page ${page}`;
-  $('v-zoom').textContent = zoom === 1 ? 'Zoom' : 'Fit';
+// The original PDF, in the iPad's own viewer (Files / Books from its Share button).
+async function openOriginal() {
+  const m = manuals.find(x => x.id === vw.ref.fileId);
+  const blob = await lib.fileBlob(vw.ref.fileId); if (!blob) return;
+  const file = new File([blob], m?.name || 'manual.pdf', { type: 'application/pdf' });
+  const url = URL.createObjectURL(file);
+  const w = window.open(url + '#page=' + vw.page, '_blank');
+  if (!w && navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file] }); } catch {} }
+  setTimeout(() => URL.revokeObjectURL(url), 120000);
 }
+
+// ---- Zoom: pinch (two fingers, or a trackpad pinch), double-tap, Fit ----
+function setZoom(z, fx, fy) {
+  if (!vw) return;
+  z = Math.max(1, Math.min(4, z));
+  if (Math.abs(z - vw.zoom) < 0.01) return;
+  const box = $('v-page'), r = box.getBoundingClientRect();
+  fx ??= r.left + box.clientWidth / 2; fy ??= r.top + box.clientHeight / 2;
+  // Keep the point under the fingers where it is.
+  const docX = box.scrollLeft + (fx - r.left), docY = box.scrollTop + (fy - r.top), k = z / vw.zoom;
+  vw.zoom = z;
+  layout();
+  box.scrollLeft = docX * k - (fx - r.left);
+  box.scrollTop = docY * k - (fy - r.top);
+  paintBar();
+}
+const pts = new Map();
+let pinch = null;
+$('v-page').addEventListener('pointerdown', (e) => {
+  if (e.pointerType !== 'touch') return;
+  pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pts.size === 2) {
+    const [a, b] = [...pts.values()];
+    pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: vw.zoom, cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 };
+    if (stroke) finishStroke();
+  }
+});
+window.addEventListener('pointermove', (e) => {
+  if (!pts.has(e.pointerId)) return;
+  pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinch && pts.size === 2) {
+    const [a, b] = [...pts.values()];
+    const f = Math.hypot(a.x - b.x, a.y - b.y) / pinch.d;
+    const docEl = $('v-page').firstElementChild;
+    const r = $('v-page').getBoundingClientRect(), box = $('v-page');
+    docEl.style.transformOrigin = `${box.scrollLeft + pinch.cx - r.left}px ${box.scrollTop + pinch.cy - r.top}px`;
+    docEl.style.transform = `scale(${Math.max(1 / pinch.z, Math.min(4 / pinch.z, f))})`;
+    pinch.f = f;
+  }
+});
+const endPinch = (e) => {
+  pts.delete(e.pointerId);
+  if (pinch && pts.size < 2) {
+    const p = pinch; pinch = null;
+    const docEl = $('v-page').firstElementChild; if (docEl) docEl.style.transform = '';
+    if (p.f) setZoom(p.z * p.f, p.cx, p.cy);
+  }
+};
+window.addEventListener('pointerup', endPinch);
+window.addEventListener('pointercancel', endPinch);
+// Safari's own gesture events (iPad), so the page itself never zooms.
+for (const t of ['gesturestart', 'gesturechange', 'gestureend']) $('v-page').addEventListener(t, (e) => e.preventDefault());
+// Trackpad pinch (Mac) arrives as ctrl + wheel.
+$('v-page').addEventListener('wheel', (e) => { if (!e.ctrlKey || !vw) return; e.preventDefault(); setZoom(vw.zoom * Math.exp(-e.deltaY / 120), e.clientX, e.clientY); }, { passive: false });
+$('v-page').addEventListener('dblclick', (e) => { if (vw && !brush) setZoom(vw.zoom > 1.05 ? 1 : 2, e.clientX, e.clientY); });
+let rsz = 0;
+window.addEventListener('resize', () => { clearTimeout(rsz); rsz = setTimeout(() => { if (vw) { const p = vw.page; layout(); scrollToPage(p); } }, 200); });
+
 $('viewer').addEventListener('click', (e) => {
   const b = e.target.closest('[data-v]'); if (!b || !vw) return;
   const v = b.dataset.v;
   if (v === 'close') { closeViewer(); return; }
-  if (v === 'back') { const h = vw.hist.pop(); if (h) { vw.page = h.page; render(false).then(() => { $('v-page').scrollTop = h.top; }); } return; }
+  if (v === 'back') { const h = vw.hist.pop(); if (h) { $('v-page').scrollTop = h.top; paintBar(); } return; }
   if (v === 'toc') { toggleToc(); return; }
-  if (v === 'zoom') { vw.zoom = vw.zoom === 1 ? 1.8 : 1; render(true); return; }
+  if (v === 'original') { openOriginal(); return; }
+  if (v === 'zoom') { setZoom(1); return; }
+  if (v === 'undo') { step(undo, redo, 'before'); return; }
+  if (v === 'redo') { step(redo, undo, 'after'); return; }
   const next = vw.page + (v === 'next' ? 1 : -1);
-  if (next >= 1 && next <= vw.pages) { vw.page = next; render(false); $('v-page').scrollTop = 0; }
+  if (next >= 1 && next <= vw.pages) { scrollToPage(next); paintBar(); }
 });
-$('v-page').addEventListener('dblclick', () => { if (vw && !brush) { vw.zoom = vw.zoom === 1 ? 1.8 : 1; render(true); } });
-let rsz = 0;
-window.addEventListener('resize', () => { clearTimeout(rsz); rsz = setTimeout(() => { if (vw && !$('viewer').hidden) render(false); }, 200); });
 document.addEventListener('keydown', (e) => {
-  if (e.key !== 'Escape') return;
-  if (!$('ai-sheet').hidden) $('ai-sheet').hidden = true; else if (!$('viewer').hidden) closeViewer();
+  if (e.key === 'Escape') { if (!$('ai-sheet').hidden) $('ai-sheet').hidden = true; else if (!$('viewer').hidden) closeViewer(); return; }
+  if (!vw || $('viewer').hidden) return;
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? step(redo, undo, 'after') : step(undo, redo, 'before'); }
 });
 
-// The brush: words under the finger are marked as it moves.
-let stroke = false;
+// ---- The highlighter: words under the finger are marked as it moves ----
+function setBrush(b) {
+  brush = b;
+  document.querySelectorAll('[data-brush]').forEach(x => x.classList.toggle('on', x.dataset.brush === b));
+  $('v-page').classList.toggle('brushing', !!b);
+  $('v-hint').textContent = b === 'erase' ? 'Brush over a highlight to remove it' : b ? 'Brush over the words · tap the colour again to scroll' : '';
+}
+document.querySelectorAll('[data-brush]').forEach(x => x.addEventListener('click', () => setBrush(brush === x.dataset.brush ? null : x.dataset.brush)));
+function paintUndo() { $('v-undo').disabled = !undo.length; $('v-redo').disabled = !redo.length; }
+// Set one word's colour on a page (null = none), drawing it if the page is shown.
+function setMark(page, i, c) {
+  const key = `${vw.ref.fileId}:${page}`, m = (marks[key] ||= {}), s = vw.st.get(page);
+  if (c) m[i] = c; else delete m[i];
+  if (s?.canvas) { s.markEls[i]?.remove(); delete s.markEls[i]; if (c && s.rects[i]) s.markEls[i] = s.put('c-' + c, s.rects[i]); }
+}
+let stroke = null;   // { changes: Map('page:i' → { page, i, before, after }) }
 function brushAt(e) {
-  if (!vw?.sheet) return;
-  const r = vw.sheet.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
-  const key = `${vw.ref.fileId}:${vw.page}`, m = (marks[key] ||= {});
-  vw.rects.forEach((b, i) => {
+  const el = document.elementFromPoint(e.clientX, e.clientY)?.closest('.v-sheet'); if (!el) return;
+  const page = +el.dataset.page, s = vw.st.get(page); if (!s?.rects) return;
+  const r = el.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  const m = marks[`${vw.ref.fileId}:${page}`] || {};
+  s.rects.forEach((b, i) => {
     if (!b || x < b.left - 4 || x > b.left + b.width + 4 || y < b.top - 3 || y > b.top + b.height + 3) return;
-    if (brush === 'erase') { if (m[i]) { delete m[i]; vw.markEls[i]?.remove(); delete vw.markEls[i]; } return; }
-    if (m[i] === brush) return;
-    m[i] = brush; vw.markEls[i]?.remove(); vw.markEls[i] = vw.put('c-' + brush, b);
+    const before = m[i] || null, after = brush === 'erase' ? null : brush;
+    if (before === after) return;
+    const k = page + ':' + i;
+    if (!stroke.changes.has(k)) stroke.changes.set(k, { page, i, before, after });
+    else stroke.changes.get(k).after = after;
+    setMark(page, i, after);
   });
 }
-$('v-page').addEventListener('pointerdown', (e) => { if (!brush) return; stroke = true; e.preventDefault(); brushAt(e); });
-window.addEventListener('pointermove', (e) => { if (stroke) brushAt(e); });
-window.addEventListener('pointerup', () => { if (!stroke) return; stroke = false; syncMarkNote(vw.ref, vw.items); });
-$('v-page').addEventListener('touchmove', (e) => { if (brush) e.preventDefault(); }, { passive: false });
+function finishStroke() {
+  const ch = [...stroke.changes.values()]; stroke = null;
+  if (!ch.length) return;
+  undo.push(ch); redo.length = 0; paintUndo();
+  saveMarks(ch);
+}
+function saveMarks(ch) {
+  for (const page of new Set(ch.map(c => c.page))) {
+    const s = vw.st.get(page);
+    syncMarkNote(vw.ref.fileId, vw.ref.manual, page, s?.label || '', s?.items);
+  }
+}
+function step(from, to, side) {
+  const ch = from.pop(); if (!ch) return;
+  for (const c of ch) setMark(c.page, c.i, c[side]);
+  to.push(ch); paintUndo(); saveMarks(ch);
+  scrollToPage(ch[0].page);
+}
+$('v-page').addEventListener('pointerdown', (e) => {
+  if (!brush || pinch || (e.pointerType === 'touch' && pts.size > 1)) return;
+  stroke = { changes: new Map() }; e.preventDefault(); brushAt(e);
+});
+window.addEventListener('pointermove', (e) => { if (stroke && !pinch) brushAt(e); });
+window.addEventListener('pointerup', () => { if (stroke) finishStroke(); });
+$('v-page').addEventListener('touchmove', (e) => { if (brush || e.touches.length > 1) e.preventDefault(); }, { passive: false });
 
 paintNotes();
 refresh().catch(err => { $('status').textContent = 'Couldn’t open the library: ' + (err?.message || err); });
