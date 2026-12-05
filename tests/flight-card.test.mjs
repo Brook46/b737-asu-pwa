@@ -391,12 +391,14 @@ test('what’s new shows once, not on a fresh install', async () => {
   localStorage.clear();
   const wn = await import(M + 'whatsnew.js?v351');
   assert.ok(wn.pending(), 'an existing user has a tour to see');
-  wn.markSeen(wn.pending().id);
+  const shown = [];
+  for (let t = wn.pending(); t; t = wn.pending()) { assert.ok(!shown.includes(t.id), 'each tour once'); shown.push(t.id); wn.markSeen(t.id); }
+  assert.equal(shown.length, wn.TOURS.length);
   assert.equal(wn.pending(), null, 'seen once is enough');
   localStorage.clear();
   wn.seedFresh();
   assert.equal(wn.pending(), null, 'a fresh install skips it');
-  assert.ok(wn.TOURS[0].steps.length <= 3, 'quick: three steps at most');
+  assert.ok(wn.TOURS.every(t => t.steps.length <= 3), 'quick: three steps at most');
 });
 
 // v354 — the defaults are the pilot's set: bar Brief · In flight · PA · ASU ·

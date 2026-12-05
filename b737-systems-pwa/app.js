@@ -4,39 +4,39 @@
 // One state object per system ({ sw, fail, q, mem }) is the single source of
 // truth: the 3D flows and the schematic both draw from the same evaluate().
 
-import { makeEnv } from './modules/world.js?v=64';
-import { createOutside } from './modules/outside.js?v=64';
-import { createViewCube } from './modules/viewcube.js?v=64';
-import { createAirLink } from './modules/airlink.js?v=64';
-import { createQuickRef } from './modules/quickref.js?v=64';
-import { FAIL_LABELS } from './modules/schem-kit.js?v=64';
-import { createFlow } from './modules/flow.js?v=64';
-import { installResumeHardening } from './modules/resume.js?v=64';
-import { createScene } from './modules/scene.js?v=64';
-import { buildAirframe, NLG, MLG } from './modules/airframe.js?v=64';
-import { createDims } from './modules/dims.js?v=64';
-import { createSystems3D } from './modules/systems3d.js?v=64';
-import { createOverlay } from './modules/overlay.js?v=64';
-import { createSheet } from './modules/sheet.js?v=64';
-import { PHASES, createPhaseAnimator } from './modules/phases.js?v=64';
-import { SYSTEMS, READY } from './modules/systems.js?v=64';
-import { createSearch } from './modules/search.js?v=64';
-import { createNotes, applyHighlights, attachSelection } from './modules/notes.js?v=64';
-import { createProgress } from './modules/progress.js?v=64';
-import { createLearn } from './modules/learn.js?v=64';
-import { explain } from './modules/cockpit-info.js?v=64';
-import { engineFor, flightFor } from './modules/cockpit-displays.js?v=64';
-import { createCockpit } from './modules/cockpit.js?v=64';
-import { nav, geo, loadNav } from './modules/navdb.js?v=64';
-import { createFMC, tasOf, soundKt } from './modules/fmc.js?v=64';
-import { createCDU } from './modules/cdu.js?v=64';
-import { createCDUView } from './modules/cdu-view.js?v=64';
-import { createFlightSim } from './modules/flightsim.js?v=64';
-import { createStateBar } from './modules/statebar.js?v=64';
-import { createPanelViewer } from './modules/panelview.js?v=64';
-import { createRtoDrill } from './modules/rto.js?v=64';
-import { tts } from './modules/speech.js?v=64';
-import { engState } from './modules/sys-engines.js?v=64';
+import { makeEnv } from './modules/world.js?v=65';
+import { createOutside } from './modules/outside.js?v=65';
+import { createViewCube } from './modules/viewcube.js?v=65';
+import { createAirLink } from './modules/airlink.js?v=65';
+import { createQuickRef } from './modules/quickref.js?v=65';
+import { FAIL_LABELS } from './modules/schem-kit.js?v=65';
+import { createFlow } from './modules/flow.js?v=65';
+import { installResumeHardening } from './modules/resume.js?v=65';
+import { createScene } from './modules/scene.js?v=65';
+import { buildAirframe, NLG, MLG } from './modules/airframe.js?v=65';
+import { createDims } from './modules/dims.js?v=65';
+import { createSystems3D } from './modules/systems3d.js?v=65';
+import { createOverlay } from './modules/overlay.js?v=65';
+import { createSheet } from './modules/sheet.js?v=65';
+import { PHASES, createPhaseAnimator } from './modules/phases.js?v=65';
+import { SYSTEMS, READY } from './modules/systems.js?v=65';
+import { createSearch } from './modules/search.js?v=65';
+import { createNotes, applyHighlights, attachSelection } from './modules/notes.js?v=65';
+import { createProgress } from './modules/progress.js?v=65';
+import { createLearn } from './modules/learn.js?v=65';
+import { explain } from './modules/cockpit-info.js?v=65';
+import { engineFor, flightFor } from './modules/cockpit-displays.js?v=65';
+import { createCockpit } from './modules/cockpit.js?v=65';
+import { nav, geo, loadNav } from './modules/navdb.js?v=65';
+import { createFMC, tasOf, soundKt } from './modules/fmc.js?v=65';
+import { createCDU } from './modules/cdu.js?v=65';
+import { createCDUView } from './modules/cdu-view.js?v=65';
+import { createFlightSim } from './modules/flightsim.js?v=65';
+import { createStateBar } from './modules/statebar.js?v=65';
+import { createPanelViewer } from './modules/panelview.js?v=65';
+import { createRtoDrill } from './modules/rto.js?v=65';
+import { tts } from './modules/speech.js?v=65';
+import { engState } from './modules/sys-engines.js?v=65';
 
 const $ = (id) => document.getElementById(id);
 
@@ -961,6 +961,8 @@ function init() {
   // ── Search ──
   const search = createSearch($('search'), READY, (sid, pid) => goTo(pid ? `${sid}/${pid}` : sid));
   $('search-btn').addEventListener('click', () => search.open());
+  // Ask the manuals: the FCOM / FCTM the pilot added on this iPad (../manual-ask/).
+  $('ask-btn')?.addEventListener('click', () => { location.href = '../manual-ask/?from=b737'; });
   $('fav-btn').addEventListener('click', () => (favOpen && !$('sheet').hidden ? (sheet.hide(), favOpen = false) : showFavorites()));
 
   $('home-btn').addEventListener('click', () => {

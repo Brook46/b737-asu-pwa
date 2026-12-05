@@ -1,10 +1,10 @@
 // schem-gear.js — gear actuation, brakes and steering schematic, with the
 // landing gear, autobrake and nose wheel steering panels.
 
-import { createSchematic, createPanel } from './schem-kit.js?v=64';
-import { NLG, MLG } from './airframe.js?v=64';
-import { createOverhead } from './overhead.js?v=64';
-import { flapGauge } from './gauges.js?v=64';
+import { createSchematic, createPanel } from './schem-kit.js?v=65';
+import { NLG, MLG } from './airframe.js?v=65';
+import { createOverhead } from './overhead.js?v=65';
+import { flapGauge } from './gauges.js?v=65';
 
 const A = '#2f7cf6', B = '#12a874', G = '#868e96', BR = '#e8590c';
 

@@ -49,3 +49,6 @@ design/**/sky-club-polish.html
 pdf-knowledge-pwa/seed-data/
 pdf-knowledge-pwa/_tanchum*
 *tanchum*
+
+# Local test files (synthetic PDFs etc.)
+_packtest/

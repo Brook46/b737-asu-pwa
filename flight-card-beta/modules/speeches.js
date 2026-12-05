@@ -6,9 +6,9 @@
 // colours while you type; both autosave independently.
 // Display: substitute @vars and render with each @var highlighted.
 
-import * as storage from './storage.js?v=354';
-import { cityName } from './airports.js?v=354';
-import { CREW_KEYS, PILOT_KEYS, CABIN_KEYS } from './crew.js?v=354';
+import * as storage from './storage.js?v=355';
+import { cityName } from './airports.js?v=355';
+import { CREW_KEYS, PILOT_KEYS, CABIN_KEYS } from './crew.js?v=355';
 
 let activeId = null;
 let editing = false;

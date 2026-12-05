@@ -7,6 +7,13 @@
 
 export const TOURS = [
   {
+    id: 'manuals-1',
+    steps: [
+      { sel: '#more-menu > summary', title: 'Ask the manuals',
+        text: 'In ••• — add your FCOM and FCTM once, then search them offline. They stay on this iPad.' },
+    ],
+  },
+  {
     id: 'apps-1',
     steps: [
       { sel: '.tabbar [data-tb="apps"], .tabbar [data-tb="app:update"]', title: 'Your apps',
