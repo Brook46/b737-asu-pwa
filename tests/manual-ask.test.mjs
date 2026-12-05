@@ -184,3 +184,19 @@ test('a long, complex question still finds its pages', async () => {
   assert.equal(r[0].passage.id, 'a');
   assert.ok(!r.some(h => h.passage.id === 'd'), 'hydraulics not shown');
 });
+
+test('the pilot’s words find the manual’s words (gear question, synthetic page)', async () => {
+  const C2 = [...CORPUS,
+    P('g', 70, 'LANDING GEAR', 'Landing gear transfer unit. Hydraulic system A normally raises the landing gear. If the No. 1 engine RPM drops below a set value while airborne with the gear lever UP, the transfer unit supplies the fluid volume needed for gear retraction from hydraulic system B.', '14.20.3'),
+    P('h', 71, 'ENGINE', 'Engine failure on takeoff: maintain directional control with rudder and continue the takeoff when above V1.', '7.10.1'),
+  ];
+  await search.build(C2);
+  const r = search.search('After takeoff, engine number 1 failure, what happens to the hydraulic when I retract the landing gear?');
+  assert.ok(r.length, 'an answer, not nothing');
+  assert.equal(r[0].passage.id, 'g', 'the transfer unit page first');
+  // The AI's rewordings, merged with the plain search.
+  assert.deepEqual(ans.parseQueries('1. landing gear transfer unit\n- "hydraulic system B"\nengine failure after V1'), ['landing gear transfer unit', 'hydraulic system B', 'engine failure after V1']);
+  const fused = search.fuse([search.search('engine failure takeoff'), search.search('landing gear transfer unit'), search.search('hydraulic system B gear retraction')]);
+  assert.equal(fused[0].passage.id, 'g', 'found by more searches → first');
+  assert.ok(rank.likeAny('raise', 'retract') && rank.likeAny('loss', 'failure'));
+});

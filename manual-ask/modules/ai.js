@@ -1,7 +1,7 @@
 // ai.js — the optional on-device AI (WebLLM). Downloaded once on Wi-Fi from
 // the model's public host (Hugging Face) and kept on this iPad; after that it
 // works offline. Your manuals' text only ever goes into this local model.
-import * as answer from './answer.js?v=21';
+import * as answer from './answer.js?v=23';
 
 export const MODELS = {
   standard: { id: 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC', name: 'Standard', size: '≈1 GB', note: 'Hebrew and English' },
@@ -20,7 +20,7 @@ export const modelKey = () => cfg().model || 'standard';
 export const ready = () => !!engine && loadedId === MODELS[modelKey()].id;
 export const busyLoading = () => !!loading;
 
-async function lib() { return webllm ||= await import('../vendor/web-llm/index.js?v=21'); }
+async function lib() { return webllm ||= await import('../vendor/web-llm/index.js?v=23'); }
 export async function downloaded(key = modelKey()) {
   try { return await (await lib()).hasModelInCache(MODELS[key].id); } catch { return false; }
 }
@@ -51,6 +51,15 @@ export async function turnOff(remove) {
   save({ ...cfg(), on: false });
   if (engine) { try { await engine.unload(); } catch {} engine = null; loadedId = null; }
   if (remove) { try { const w = await lib(); for (const m of Object.values(MODELS)) await w.deleteModelAllInfoInCache(m.id); } catch {} }
+}
+
+// A complex (or Hebrew) question → a few searches in the manual's terms.
+export async function queries(q) {
+  const e = await load();
+  const msgs = answer.queryMessages(q);
+  if (/^Qwen3/.test(loadedId)) msgs[msgs.length - 1].content += ' /no_think';
+  const r = await e.chat.completions.create({ messages: msgs, temperature: 0, max_tokens: 60 });
+  return answer.parseQueries(r.choices[0]?.message?.content || '');
 }
 
 // English keywords for a Hebrew question.

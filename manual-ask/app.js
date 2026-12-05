@@ -6,13 +6,13 @@
 // highlighter. Manuals in IndexedDB, notes and highlights in localStorage:
 // nothing is sent anywhere.
 import * as pdfjs from './vendor/pdfjs/pdf.min.mjs?v=1';
-import * as lib from './modules/library.js?v=21';
-import * as chunk from './modules/chunk.js?v=21';
-import * as search from './modules/search.js?v=21';
-import * as rank from './modules/rank.js?v=21';
-import * as he from './modules/hebrew.js?v=21';
-import * as answer from './modules/answer.js?v=21';
-import * as ai from './modules/ai.js?v=21';
+import * as lib from './modules/library.js?v=23';
+import * as chunk from './modules/chunk.js?v=23';
+import * as search from './modules/search.js?v=23';
+import * as rank from './modules/rank.js?v=23';
+import * as he from './modules/hebrew.js?v=23';
+import * as answer from './modules/answer.js?v=23';
+import * as ai from './modules/ai.js?v=23';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdfjs/pdf.worker.min.mjs', import.meta.url).href;
 
@@ -177,7 +177,7 @@ $('lang').onclick = () => { lang = lang === 'he' ? 'en' : 'he'; store.set('ma.la
 paintLang();
 
 // ---- Chat ----
-// A turn: { id, q, terms, refs: [{ fileId, manual, label, section, page, quote, text }], points: [{ quote, ref }], ai: { state, text, msg }, voice }
+// A turn: { id, q, terms, refs: [{ fileId, manual, label, section, page, cover, quote, text }], points: [{ quote, ref }], ai: { state, text, msg }, searched }
 let turns = [];
 const SUGGEST = {
   en: ['What if both packs are off?', 'APU fire on the ground', 'Engine failure after V1', 'Cabin altitude warning', 'Crosswind landing technique', 'Standby power', 'Bleed trip off', 'Hydraulic system A loss'],
@@ -222,21 +222,29 @@ function paintWelcome() {
   $('clear').hidden = true;
 }
 
-async function ask(q, { voice = false } = {}) {
+async function ask(q) {
   q = String(q || '').trim(); if (!q) return;
   stopSpeaking();
   let { sq, hits } = searchFor(q);
-  const t = { id: 't' + Date.now().toString(36), q, voice, terms: [], refs: [], points: [], ai: { state: 'off', text: '' } };
+  const t = { id: 't' + Date.now().toString(36), q, terms: rank.queryTerms(sq), refs: [], points: [], ai: { state: 'off', text: '' } };
   turns.push(t);
-  // A Hebrew question the glossary couldn't place: the AI can give the English words.
-  if (!hits.length && he.isHebrew(q) && ai.enabled() && ai.supported()) {
-    t.ai = { state: 'loading', text: '', msg: 'Finding the English words…' }; paintThread(true);
-    try { sq = await ai.keywords(q); hits = search.search(sq, 8, only()); } catch {}
+  const useAi = ai.enabled() && ai.supported();
+  // A complex (or Hebrew) question: the AI first turns it into a few searches
+  // in the manual's own terms; the results are merged with the plain search.
+  if (useAi && (t.terms.length >= 5 || he.isHebrew(q) || hits.length < 2)) {
+    t.ai = { state: 'loading', text: '', msg: 'Understanding the question…' }; paintThread(true);
+    try {
+      if (!ai.ready()) await ai.load((f) => { t.ai.msg = f < 1 ? `Warming up the AI… ${Math.round(f * 100)}%` : 'Understanding the question…'; paintTurn(t); });
+      t.ai.msg = 'Searching the manuals…'; paintTurn(t);
+      const qs = await ai.queries(q);
+      const lists = [hits, ...qs.map(x => search.search(x, 8, only()))].filter(l => l.length);
+      if (lists.length) { hits = search.fuse(lists, 8, t.terms); t.searched = qs; t.wide = true; t.terms = [...new Set([...t.terms, ...qs.flatMap(x => rank.queryTerms(x))])]; }
+    } catch {}
   }
-  t.terms = rank.queryTerms(sq);
+  const quoteTerms = rank.queryTerms(sq).length ? rank.queryTerms(sq) : t.terms;
   t.refs = hits.map(h => ({ fileId: h.passage.fileId, manual: h.passage.manual, label: h.passage.label, section: h.passage.section, page: h.passage.page, cover: h.cover, quote: rank.bestQuote(h.passage.text, t.terms), text: h.passage.text }));
-  t.points = rank.insight(hits.map(h => ({ ...h, terms: t.terms }))).map(pt => ({ quote: pt.quote, ref: pt.source }));
-  t.ai = { state: t.refs.length && ai.enabled() && ai.supported() ? 'loading' : 'off', text: '' };
+  t.points = rank.insight(hits.map(h => ({ ...h, terms: quoteTerms }))).map(pt => ({ quote: pt.quote, ref: pt.source }));
+  t.ai = { state: t.refs.length && useAi ? 'loading' : 'off', text: '' };
   paintThread(true);
   if (t.ai.state === 'loading') await writeAnswer(t);
 }
@@ -244,9 +252,9 @@ async function ask(q, { voice = false } = {}) {
 // words, at most 3), each cut down to the sentences about your question.
 function aiSources(t) {
   // A long question may need more pages, each covering a part of it.
-  const long = t.terms.length > 4, max = long ? 4 : 3, need = long ? 0.45 : 0.67;
+  const long = t.terms.length > 4, max = long || t.wide ? 4 : 3, need = long ? 0.45 : 0.67;
   let k = 0;
-  while (k < Math.min(max, t.refs.length) && (k === 0 || (t.refs[k].cover ?? 1) >= need)) k++;
+  while (k < Math.min(max, t.refs.length) && (k === 0 || t.wide || (t.refs[k].cover ?? 1) >= need)) k++;
   return t.refs.slice(0, k).map(r => ({ ...r, text: rank.focus(r.text || r.quote, t.terms) || r.quote }));
 }
 async function writeAnswer(t) {
@@ -256,7 +264,8 @@ async function writeAnswer(t) {
     t.ai.state = 'writing'; t.ai.msg = ''; paint();
     let last = 0;
     await ai.write(t.q, aiSources(t), (txt) => { t.ai.text = txt; const now = performance.now(); if (now - last > 80) { last = now; paint(); } });
-    t.ai.state = answer.notFound(t.ai.text) ? 'notfound' : 'done'; paint(); paintAiChip();
+    const usable = answer.speakable(answer.attachCites(t.ai.text, aiSources(t))).length > 12;
+    t.ai.state = answer.notFound(t.ai.text) || !usable ? 'notfound' : 'done'; paint(); paintAiChip();
   } catch (err) {
     t.ai = { state: 'error', text: '', msg: `The AI couldn’t answer (${err?.message || err}). The quotes below are from the manuals.` };
     paint();
@@ -265,6 +274,7 @@ async function writeAnswer(t) {
 function answerHtml(t, ti) {
   if (!t.refs.length) {
     if (t.ai.state === 'loading') return `<div class="writing"><i></i><i></i></div><div class="writing-note">${esc(t.ai.msg || '')}</div>`;
+    if (t.ai.state === 'error') return `<p class="nothing">${esc(t.ai.msg)}</p>`;
     return `<p class="nothing" dir="${dir(t.q)}">${he.isHebrew(t.q) ? 'לא נמצא בספרים שנבחרו. נסה את שם המערכת — packs, bleed, APU.' : `Nothing in your ${off.size ? 'selected ' : ''}manuals matches that. Try the system’s name — packs, bleed, APU, hydraulics.`}</p>`;
   }
   const cite = (i) => `<button type="button" class="cite ${mcls(t.refs[i]?.manual)}" data-t="${ti}" data-r="${i}" aria-label="Source ${i + 1}, ${esc(t.refs[i]?.manual || '')}">${i + 1}</button>`;
@@ -284,7 +294,8 @@ function answerHtml(t, ti) {
       const srcs = aiSources(t), html = answer.citeHtml(answer.attachCites(a.text, srcs, { drop: a.state === 'done' }), srcs.length, cite);
       top = html.replace(/<(p|li)>\s*<\/\1>/g, '') ? `<div class="a-ai" dir="${dir(a.text)}">${html}</div>` : `<p class="nothing">The pages found don’t answer this directly.</p>`;
     }
-    body = `<div class="a-label"><span class="spark">✦</span>${a.state === 'error' || a.state === 'notfound' ? 'From the manuals' : 'AI answer · check the sources'}</div>${top}
+    const searched = t.searched?.length ? `<div class="a-searched">Searched: ${t.searched.map(esc).join(' · ')}</div>` : '';
+    body = `${searched}<div class="a-label"><span class="spark">✦</span>${a.state === 'error' || a.state === 'notfound' ? 'From the manuals' : 'AI answer · check the sources'}</div>${top}
       ${a.state === 'error' || a.state === 'notfound' ? `<div class="a-quotes">${quotes}</div>` : `<details class="more"><summary>The manual’s words</summary><div class="a-quotes">${quotes}</div></details>`}`;
   }
   const saved = notes.some(n => n.turn === t.id), talking = speakingId === t.id;
@@ -371,27 +382,63 @@ function stopSpeaking() {
 
 // ---- Say the question ----
 const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
-let rec = null;
+// iOS recognition stops at the first pause and sometimes ends with nothing:
+// here it listens continuously, sends after 1.6 s of silence (or a tap on the
+// mic), starts again by itself if it ends early, and joins iOS's repeated
+// pieces into one sentence.
+let rec = null, recState = null;   // { text, silence, tries, done }
+function joinParts(parts) {
+  let out = '';
+  for (const p of parts.map(x => x.trim()).filter(Boolean)) {
+    if (!out || p.toLowerCase().startsWith(out.toLowerCase())) out = p;        // iOS repeats the whole sentence so far
+    else if (!out.toLowerCase().endsWith(p.toLowerCase())) out += ' ' + p;
+  }
+  return out;
+}
+function micDone(send) {
+  const st = recState; if (!st || st.done) return;
+  st.done = true; clearTimeout(st.silence);
+  try { rec?.stop(); } catch {}
+  rec = null; recState = null;
+  $('mic').classList.remove('live');
+  const q = (st.text || '').trim();
+  if (send && q) { $('q').value = ''; ask(q); } else if (q) $('q').value = q;
+}
+function micStart() {
+  const st = recState; if (!st) return;
+  const r = new Rec();
+  rec = r;
+  r.lang = lang === 'he' ? 'he-IL' : 'en-US';
+  r.interimResults = true; r.continuous = true; r.maxAlternatives = 1;
+  let base = st.text;
+  r.onresult = (e) => {
+    const txt = joinParts([...e.results].map(x => x[0].transcript));
+    st.text = (base ? base + ' ' : '') + txt;
+    $('q').value = st.text;
+    clearTimeout(st.silence);
+    st.silence = setTimeout(() => micDone(true), 1600);
+  };
+  r.onerror = (e) => {
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { toast('Allow the microphone for this app in Settings, or use the keyboard’s microphone.'); micDone(false); }
+    else if (e.error === 'audio-capture') { toast('The microphone is busy — try again.'); micDone(false); }
+  };
+  r.onend = () => {
+    if (rec !== r || !recState || recState.done) return;
+    // Ended early (a pause, a hiccup): keep listening a few times, then send what we have.
+    if (recState.tries++ < 3 && Date.now() - recState.started < 20000) { setTimeout(micStart, 120); return; }
+    micDone(true);
+  };
+  try { r.start(); } catch { micDone(false); }
+}
 $('mic').onclick = () => {
-  if (rec) { rec.stop(); return; }
+  if (recState) { micDone(true); return; }          // tap again: send now
   if (!Rec) { $('q').focus(); toast('Tap the microphone on the keyboard to dictate.'); return; }
-  rec = new Rec();
-  rec.lang = lang === 'he' ? 'he-IL' : 'en-US';
-  rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
-  let final = '';
-  rec.onresult = (e) => {
-    let txt = '';
-    for (const r of e.results) { txt += r[0].transcript; if (r.isFinal) final = txt; }
-    $('q').value = txt;
-  };
-  rec.onerror = (e) => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') toast('Allow the microphone for this app in Settings, or use the keyboard’s microphone.'); else if (e.error !== 'no-speech' && e.error !== 'aborted') toast('Didn’t catch that — try again.'); };
-  rec.onend = () => {
-    $('mic').classList.remove('live'); rec = null;
-    const q = (final || $('q').value).trim();
-    if (q) { $('q').value = ''; ask(q, { voice: true }); }
-  };
-  $('mic').classList.add('live');
-  try { rec.start(); } catch { $('mic').classList.remove('live'); rec = null; }
+  stopSpeaking(); stopReading();                     // the speaker and the mic don't share well on iOS
+  try { synth?.cancel(); } catch {}
+  recState = { text: '', silence: 0, tries: 0, done: false, started: Date.now() };
+  $('q').value = ''; $('mic').classList.add('live');
+  toast(lang === 'he' ? 'מקשיב… דבר' : 'Listening… ask your question', 1400);
+  setTimeout(micStart, 150);                         // let the speaker release the audio first
 };
 
 // ---- AI answers: set up ----
@@ -429,7 +476,7 @@ async function openAiSheet() {
     }
     if (m === 'on') {
       ai.setModel(aiPick);
-      b.disabled = true; $('ai-prog').hidden = false;
+      b.disabled = true; $('ai-prog').hidden = false; $('ai-msg').textContent = 'Starting…'; $('ai-prog').firstElementChild.style.width = '0%';
       try {
         await ai.load((f, txt) => { $('ai-prog').firstElementChild.style.width = Math.round(f * 100) + '%'; $('ai-msg').textContent = /fetch|download|loading/i.test(txt) && f < 1 ? `Downloading… ${Math.round(f * 100)}% — keep this open, on Wi-Fi` : f < 1 ? `Getting ready… ${Math.round(f * 100)}%` : 'Ready.'; });
         have[aiPick] = true; $('ai-prog').hidden = true; paintSheet('Ready — ask a question.'); paintAiChip();

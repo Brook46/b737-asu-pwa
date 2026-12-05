@@ -1,4 +1,4 @@
-import { stemHe } from './hebrew.js?v=21';
+import { stemHe } from './hebrew.js?v=23';
 
 // rank.js — what makes the search precise, and the "insight" built from it.
 // Pure logic, no DOM (tested in tests/manual-ask.test.mjs on synthetic text).
@@ -15,7 +15,7 @@ const STOP = new Set(('a an the and or but if then than so of to in on at by for
   'i me my we our you your it its this that these those there here they them their he she his her ' +
   'about tell show explain find give please want need know any some all each every no not also just only very more most ' +
   'up down out off as such explain describe describes difference between purpose regarding related situation scenario case example ' +
-  'possible way ways like would affect affects effect role works work working used use using please also then').split(/\s+/).filter(Boolean));
+  'possible way ways like would affect affects effect role works work working used use using please also then number no nr').split(/\s+/).filter(Boolean));
 // "off", "on", "up", "down", "no", "not", "all" can matter in a cockpit ("both packs off",
 // "gear up"). Kept when the question has few other words.
 const SOFT = new Set(['off', 'on', 'up', 'down', 'no', 'not', 'all', 'out', 'over', 'under']);
@@ -72,6 +72,16 @@ function near(a, b, max) {
   }
   return prev[b.length] <= max;
 }
+// A pilot's word and the manual's word for the same thing.
+export const ALIASES = {
+  retract: ['retraction', 'raise', 'raising', 'raised'], extend: ['extension', 'lower', 'lowering', 'lowered'],
+  failure: ['fail', 'failed', 'fails', 'loss', 'lost', 'inoperative', 'inop', 'shutdown'], loss: ['lost', 'failure', 'fail', 'inoperative'],
+  engine: ['eng'], hydraulic: ['hyd'], takeoff: ['take-off', 'liftoff'], electrical: ['electric', 'elec'], generator: ['gen'],
+  temperature: ['temp'], pressure: ['press'], warning: ['alert'], caution: ['alert'], autopilot: ['a/p'], autothrottle: ['a/t'],
+  cabin: ['passenger'], altitude: ['alt'], quantity: ['qty'], valve: ['valves'], pump: ['pumps'], fire: ['overheat'],
+};
+// Alias-aware match, used for ranking and quoting.
+export function likeAny(w, t) { return like(w, t) || (ALIASES[t] || []).some(a => w === a || (a.length >= 4 && w.startsWith(a))); }
 export function like(w, t) {
   if (w === t) return true;
   if (t.length >= 4 && w.startsWith(t)) return true;
@@ -82,7 +92,7 @@ export function like(w, t) {
 // Positions of the query terms in a passage → coverage and closeness.
 function proximity(text, terms) {
   const toks = tokenize(text).map(stem);
-  const pos = terms.map(t => { const p = []; toks.forEach((w, i) => { if (like(w, t)) p.push(i); }); return p; });
+  const pos = terms.map(t => { const p = []; toks.forEach((w, i) => { if (likeAny(w, t)) p.push(i); }); return p; });
   const found = pos.filter(p => p.length).length, has = pos.map(p => p.length > 0);
   // The tightest window holding one of each found term.
   let best = Infinity;
@@ -99,6 +109,12 @@ function proximity(text, terms) {
     }
   }
   return { found, window: best, has };
+}
+
+// Share of the question's words (or their synonyms) a text has.
+export function coverage(text, terms) {
+  if (!terms.length) return 0;
+  return proximity(String(text || ''), terms).found / terms.length;
 }
 
 // MiniSearch hits [{ passage, score }] → better order, weak ones dropped, one per page.
@@ -178,7 +194,7 @@ export function focus(text, terms, maxWords = 140) {
 }
 const sentScore = (s, terms) => {
   const toks = new Set(tokenize(s).map(stem));
-  return terms.reduce((n, t) => n + ([...toks].some(w => like(w, t)) ? 1 : 0), 0);
+  return terms.reduce((n, t) => n + ([...toks].some(w => likeAny(w, t)) ? 1 : 0), 0);
 };
 
 // The sentence(s) of a passage that answer best: the best sentence, with the

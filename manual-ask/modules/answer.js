@@ -1,7 +1,7 @@
 // answer.js — the on-device AI's job, as pure logic (no model here):
 // the prompt it gets (only the numbered sources from your manuals), and the
 // [1] [2] references in what it writes turned into tappable numbers.
-import { isHebrew } from './hebrew.js?v=21';
+import { isHebrew } from './hebrew.js?v=23';
 
 // The AI's instructions. Small models need them short, firm and shown by
 // example: the direct answer first, then only the details that matter.
@@ -11,7 +11,8 @@ Rules:
 2. Then, only if useful, up to 3 short bullet points with the key details (actions, limits, conditions) that matter for this question.
 3. Use the manual's own wording. No introductions, no general statements, nothing that is not in the excerpts.
 4. After every sentence or bullet put the excerpt number in square brackets, like [1].
-5. If the excerpts do not answer the question, reply only: NOT_FOUND`;
+5. If the excerpts answer only part of the question, give that part and say in one short sentence what they do not cover.
+6. Only if the excerpts have nothing at all to do with the question, reply only: NOT_FOUND`;
 const EXAMPLE = [
   { role: 'user', content: 'Excerpts:\n\n[1] FCOM 9.9.9 — EXAMPLE SYSTEM\nThe example pump runs when its switch is ON. With the switch OFF, the standby supply takes over after 10 seconds. A LOW PRESSURE light shows pressure below 1,000 psi.\n\n[2] FCOM 9.9.8 — EXAMPLE SYSTEM\nThe example system has two pumps.\n\nQuestion: what happens when the example pump switch is off?' },
   { role: 'assistant', content: 'With the switch OFF, the standby supply takes over after 10 seconds [1].\n- A LOW PRESSURE light shows pressure below 1,000 psi [1].' },
@@ -26,6 +27,21 @@ export function messages(q, sources) {
   ];
 }
 export const notFound = (text) => /^\s*NOT[_ ]?FOUND\b/i.test(String(text || '').replace(/<think>[\s\S]*?(<\/think>|$)/g, ''));
+
+// A complex question → a few short searches in the manual's own terms
+// (system and component names), one per line.
+export function queryMessages(q) {
+  return [
+    { role: 'system', content: 'You help search a Boeing 737 NG FCOM / FCTM. Turn the pilot\'s question into 3 short English search queries of 2 to 5 words, using the manual\'s system and component names (for example: "landing gear transfer unit", "hydraulic system A pumps", "engine failure after V1"). One query per line, nothing else.' },
+    { role: 'user', content: 'Question: with both packs off what happens to the cabin pressure?' },
+    { role: 'assistant', content: 'both packs off\ncabin pressurization loss\nrecirculation fans ventilation' },
+    { role: 'user', content: 'Question: ' + q },
+  ];
+}
+export function parseQueries(text) {
+  return String(text || '').replace(/<think>[\s\S]*?(<\/think>|$)/g, '').split('\n')
+    .map(l => l.replace(/^[\s\-*•\d.)"']+|["']+$/g, '').trim()).filter(l => l && l.split(/\s+/).length <= 8).slice(0, 4);
+}
 
 // For a Hebrew question the AI can also give the English search words.
 export function keywordMessages(q) {
@@ -60,7 +76,7 @@ export function attachCites(text, sources, { drop = true } = {}) {
       src.forEach((sw, i) => { const n = w.filter(x => sw.has(x)).length / w.length; if (n > score) { score = n; best = i; } });
       if (score >= 0.45) return sent.replace(/([.!?]*)(\s*)$/, ` [${best + 1}]$1$2`);
       // Not in the excerpts: a long sentence the model made up is left out.
-      return drop && w.length >= 5 && score < 0.3 ? '' : sent;
+      return drop && w.length >= 8 && score < 0.2 ? '' : sent;
     });
   }).filter(l => l !== null && l.replace(/^[\s\-*•\d.)]*$/, '') !== '').join('\n');
 }
