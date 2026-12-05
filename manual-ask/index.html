@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="light dark" />
 <title>Ask the manuals</title>
-<link rel="stylesheet" href="app.css?v=2" />
+<link rel="stylesheet" href="app.css?v=5" />
 <script>
   // Follow Flight Card's theme (same origin): Day / Night / Cockpit / Auto.
   try { const t = localStorage.getItem('fc.theme') || 'auto';
@@ -22,7 +22,7 @@
 
   <main>
     <div class="ask">
-      <input id="q" type="search" placeholder="Ask or search the FCOM, FCTM…  e.g. both packs off" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="Ask or search the manuals" />
+      <input id="q" type="search" placeholder="Ask or search the FCOM, FCTM…  e.g. what if both packs are off" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="Ask or search the manuals" />
     </div>
     <p id="status" class="status"></p>
 
@@ -36,6 +36,8 @@
     </section>
 
     <section id="pending" class="pending" hidden></section>
+
+    <section id="answer" class="answer" hidden></section>
 
     <ol id="results" class="results"></ol>
 
@@ -51,13 +53,13 @@
     <div class="v-bar">
       <button type="button" class="chip" data-v="close">Done</button>
       <span id="v-title" class="v-title"></span>
+      <button type="button" class="chip" data-v="zoom" id="v-zoom">Zoom</button>
       <button type="button" class="chip" data-v="prev" aria-label="Previous page">‹</button>
       <button type="button" class="chip" data-v="next" aria-label="Next page">›</button>
     </div>
-    <p id="v-hit" class="v-hit"></p>
-    <div id="v-page" class="v-page"></div>
+        <div id="v-page" class="v-page"></div>
   </div>
 
-  <script type="module" src="app.js?v=2"></script>
+  <script type="module" src="app.js?v=5"></script>
 </body>
 </html>

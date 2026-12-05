@@ -1,6 +1,7 @@
-// search.js — keyword search over the passages (MiniSearch, vendored).
-// Section headings count double; fuzzy and prefix matching so "isol" or a
-// small typo still finds "isolation". All terms first; if nothing, any term.
+// search.js — keyword search over the passages (MiniSearch, vendored), then
+// re-ranked by rank.js: question words dropped, fuzzy only for long words,
+// closeness and phrase count, contents pages pushed down, weak hits cut.
+import * as rank from './rank.js?v=5';
 
 let MS = null, index = null, byId = new Map();
 
@@ -17,13 +18,19 @@ async function loadMiniSearch() {
   MS = globalThis.MiniSearch;
   return MS;
 }
+export const useMiniSearch = (M) => { MS = M; };   // tests
 
 export async function build(passages) {
   const M = await loadMiniSearch();
   index = new M({
     fields: ['text', 'section', 'label'],
     storeFields: ['id'],
-    searchOptions: { boost: { section: 2, label: 3 }, fuzzy: 0.2, prefix: true },
+    processTerm: rank.processTerm,
+    searchOptions: {
+      boost: { section: 1.5, label: 3 },
+      fuzzy: (term) => rank.fuzzyFor(term),
+      prefix: (term, i, terms) => i === terms.length - 1 && term.length >= 3,
+    },
   });
   byId = new Map(passages.map(p => [p.id, p]));
   index.addAll(passages);
@@ -31,10 +38,15 @@ export async function build(passages) {
 }
 export const size = () => byId.size;
 
-// → [{ passage, score, terms }]
-export function search(q, limit = 30) {
-  if (!index || !String(q || '').trim()) return [];
-  let hits = index.search(q, { combineWith: 'AND' });
-  if (!hits.length) hits = index.search(q, { combineWith: 'OR' });
-  return hits.slice(0, limit).map(h => ({ passage: byId.get(h.id), score: h.score, terms: h.terms })).filter(h => h.passage);
+// → [{ passage, score, terms }] best first, one per page.
+export function search(q, limit = 12) {
+  const terms = rank.queryTerms(q);
+  if (!index || !terms.length) return [];
+  const qq = terms.join(' ');
+  let hits = index.search(qq, { combineWith: 'AND' });
+  if (hits.length < 3 && terms.length > 2) hits = hits.concat(index.search(qq, { combineWith: 'OR' }));
+  const seen = new Set();
+  const list = hits.filter(h => !seen.has(h.id) && seen.add(h.id)).slice(0, 300)
+    .map(h => ({ passage: byId.get(h.id), score: h.score })).filter(h => h.passage);
+  return rank.rerank(list, q, { limit });
 }

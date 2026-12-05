@@ -44,3 +44,56 @@ test('best sentence for the result line', () => {
   const s = ch.bestSentence(PAGE.replace(/\n/g, ' '), ['both', 'packs', 'off']);
   assert.match(s, /both packs off/);
 });
+
+// ---- Precision and the answer (synthetic text only) ----
+const rank = await import('../manual-ask/modules/rank.js');
+import { createRequire } from 'node:module';
+const MiniSearch = createRequire(import.meta.url)('../manual-ask/vendor/minisearch.min.js');
+const search = await import('../manual-ask/modules/search.js');
+search.useMiniSearch(MiniSearch);
+
+const P = (id, page, section, text, label = '') => ({ id, fileId: 'f', manual: 'FCOM', page, label, section, text });
+const CORPUS = [
+  P('a', 10, 'AIR SYSTEMS', 'With both packs off, the cabin is ventilated by the recirculation fans only and pressurization is lost gradually. The crew should descend to a lower altitude when both packs are inoperative and cabin altitude cannot be kept. Each pack is controlled by its own switch on the overhead panel and supplied by bleed air from its engine.', '2.20.4'),
+  P('b', 11, 'AIR SYSTEMS', 'The isolation valve separates the left and right bleed ducts. It closes automatically when both pack switches are on and opens when a pack switch is set to high with the other one off. The valve position is shown on the overhead panel by a light.', '2.20.5'),
+  P('c', 2, 'CONTENTS', 'Packs ........ 2.20.4 Isolation valve ........ 2.20.5 Bleed air ........ 2.20.6 Pressurization ........ 2.30.1 Packs off ........ 2.20.4 Recirculation fans ........ 2.20.7', ''),
+  P('d', 40, 'HYDRAULICS', 'The standby hydraulic system is used when system A or B pressure is lost. The standby pump is electrically driven and powers the rudder, the thrust reversers and the leading edge devices. The system is pressurized when the alternate flaps switch is armed.', '3.10.2'),
+  P('e', 55, 'ELECTRICAL', 'The APU generator can supply both transfer buses on the ground. In flight the APU generator can supply one bus. The battery provides standby power when all generators are lost, and the crew should land at the nearest suitable airport.', '6.10.1'),
+];
+
+test('question words are dropped, plurals folded', () => {
+  assert.deepEqual(rank.queryTerms('What happens if both packs are off?'), ['both', 'pack', 'off']);
+  assert.equal(rank.stem('switches'), 'switch');
+  assert.equal(rank.stem('batteries'), 'battery');
+  assert.equal(rank.stem('bus'), 'bus');
+  assert.ok(rank.tocLike(CORPUS[2].text), 'a contents page is recognised');
+  assert.ok(!rank.tocLike(CORPUS[0].text));
+});
+
+test('a question finds its page first, without unrelated pages', async () => {
+  await search.build(CORPUS);
+  const r = search.search('what happens if both packs are off');
+  assert.equal(r[0].passage.id, 'a');
+  assert.ok(!r.some(h => h.passage.id === 'd' || h.passage.id === 'e'), 'hydraulics / electrical not shown');
+  assert.ok(!r.slice(0, 2).some(h => h.passage.id === 'c'), 'the contents page is not on top');
+  const iso = search.search('isolaton valve');          // a typo
+  assert.equal(iso[0].passage.id, 'b');
+  assert.equal(search.search('standby pump')[0].passage.id, 'd');
+  assert.deepEqual(search.search('what is the'), [], 'only question words: nothing');
+});
+
+test('the answer quotes the manual with its source, and the quote is found on the page', async () => {
+  await search.build(CORPUS);
+  const r = search.search('both packs off');
+  const pts = rank.insight(r);
+  assert.ok(pts.length >= 1);
+  assert.match(pts[0].quote, /both packs off/);
+  assert.equal(r[pts[0].source].passage.id, 'a');
+  // Page words as pdf.js gives them, split in items.
+  const items = ['AIR SYSTEMS', 'Pack Operation', 'With both packs off, the cabin is', 'ventilated by the recirculation fans only and', 'pressurization is lost gradually. The crew should'];
+  const words = items.flatMap((s, item) => rank.tokenize(s).map(w => ({ w, item })));
+  const span = rank.locate(words, pts[0].quote);
+  assert.ok(span, 'located');
+  const its = new Set(words.slice(span[0], span[1]).map(x => x.item));
+  assert.ok(its.has(2) && its.has(3) && !its.has(0), 'yellow on the quote lines only');
+});

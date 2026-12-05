@@ -1,0 +1,194 @@
+// rank.js — what makes the search precise, and the "insight" built from it.
+// Pure logic, no DOM (tested in tests/manual-ask.test.mjs on synthetic text).
+//
+//  - question words ("what happens if…") are dropped, plurals folded
+//  - fuzzy only for long words, prefix only for the word being typed
+//  - results re-ranked: how many of your words a passage has, how close
+//    together, exact phrase; contents / index pages pushed down
+//  - weak results cut (under a quarter of the best), one result per page
+
+const STOP = new Set(('a an the and or but if then than so of to in on at by for from with without into onto over under ' +
+  'is are was were be been being am do does did doing done have has had having can could should would will shall may might must ' +
+  'what whats which who whom whose when where why how happens happen happened occur occurs mean means meaning ' +
+  'i me my we our you your it its this that these those there here they them their he she his her ' +
+  'about tell show explain find give please want need know any some all each every no not also just only very more most ' +
+  'up down out off as such').split(/\s+/).filter(Boolean));
+// "off", "on", "up", "down", "no", "not", "all" can matter in a cockpit ("both packs off",
+// "gear up"). Kept when the question has few other words.
+const SOFT = new Set(['off', 'on', 'up', 'down', 'no', 'not', 'all', 'out', 'over', 'under']);
+
+// A light stemmer, plurals only: packs→pack, switches→switch, batteries→battery.
+export function stem(w) {
+  w = String(w || '').toLowerCase();
+  if (w.length <= 3 || /\d/.test(w)) return w;
+  if (/ies$/.test(w) && w.length > 4) return w.slice(0, -3) + 'y';
+  if (/(ss|us|is)$/.test(w)) return w;
+  if (/(ches|shes|xes|sses)$/.test(w)) return w.slice(0, -2);
+  if (/s$/.test(w)) return w.slice(0, -1);
+  return w;
+}
+
+export const tokenize = (s) => String(s || '').toLowerCase().match(/[a-z0-9]+(?:[./-][a-z0-9]+)*/g) || [];
+
+// The words of a question that matter.
+export function queryTerms(q) {
+  const toks = tokenize(q);
+  const hard = toks.filter(t => !STOP.has(t) && !SOFT.has(t));
+  const keep = toks.filter(t => !STOP.has(t) || (SOFT.has(t) && hard.length <= 3));
+  return [...new Set(keep.map(stem))].filter(t => t.length > 1 || /\d/.test(t));
+}
+
+// For MiniSearch: the same treatment when indexing and when searching.
+export function processTerm(t) {
+  t = String(t || '').toLowerCase();
+  if (STOP.has(t) && !SOFT.has(t)) return null;
+  return stem(t);
+}
+export const fuzzyFor = (term) => term.length >= 8 ? 0.2 : term.length >= 5 ? 1 : false;
+
+// A contents / index / list-of-pages page: many page labels or dot leaders.
+export function tocLike(text) {
+  const s = String(text || '');
+  const labels = (s.match(/\b(?:[A-Z]{1,3}\.)?\d{1,2}\.\d{1,2}(?:\.\d{1,3})?\b/g) || []).length;
+  const dots = (s.match(/\.{4,}|(?:\. ){4,}/g) || []).length;
+  const words = (s.match(/\S+/g) || []).length || 1;
+  return dots >= 3 || labels / words > 0.06 || /\b(table of contents|list of effective pages|effective pages)\b/i.test(s);
+}
+
+// Does a page word match a query term? Same word, a longer form ("isol" →
+// isolation), or a typo away for long words ("isolaton" → isolation).
+function near(a, b, max) {
+  if (Math.abs(a.length - b.length) > max) return false;
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i]; let lo = i;
+    for (let j = 1; j <= b.length; j++) { cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); lo = Math.min(lo, cur[j]); }
+    if (lo > max) return false;
+    prev = cur;
+  }
+  return prev[b.length] <= max;
+}
+export function like(w, t) {
+  if (w === t) return true;
+  if (t.length >= 4 && w.startsWith(t)) return true;
+  const f = fuzzyFor(t), max = f === false ? 0 : f === 1 ? 1 : 2;
+  return max > 0 && near(stem(w), t, max);
+}
+
+// Positions of the query terms in a passage → coverage and closeness.
+function proximity(text, terms) {
+  const toks = tokenize(text).map(stem);
+  const pos = terms.map(t => { const p = []; toks.forEach((w, i) => { if (like(w, t)) p.push(i); }); return p; });
+  const found = pos.filter(p => p.length).length;
+  // The tightest window holding one of each found term.
+  let best = Infinity;
+  const lists = pos.filter(p => p.length);
+  if (lists.length >= 2) {
+    const all = lists.flatMap((p, k) => p.map(i => [i, k])).sort((a, b) => a[0] - b[0]);
+    const cnt = new Map(); let have = 0, lo = 0;
+    for (let hi = 0; hi < all.length; hi++) {
+      const k = all[hi][1]; cnt.set(k, (cnt.get(k) || 0) + 1); if (cnt.get(k) === 1) have++;
+      while (have === lists.length) {
+        best = Math.min(best, all[hi][0] - all[lo][0] + 1);
+        const kl = all[lo][1]; cnt.set(kl, cnt.get(kl) - 1); if (!cnt.get(kl)) have--; lo++;
+      }
+    }
+  }
+  return { found, window: best };
+}
+
+// MiniSearch hits [{ passage, score }] → better order, weak ones dropped, one per page.
+export function rerank(hits, q, { limit = 12 } = {}) {
+  const terms = queryTerms(q);
+  if (!terms.length) return [];
+  const phrase = tokenize(q).filter(t => !STOP.has(t) || SOFT.has(t)).join(' ');
+  const scored = hits.map(h => {
+    const p = h.passage, text = `${p.section} ${p.text}`;
+    const { found, window } = proximity(text, terms);
+    const cover = found / terms.length;
+    let s = h.score * Math.pow(cover, 2);
+    if (terms.length >= 2 && window <= terms.length + 3) s *= 1.8;
+    else if (terms.length >= 2 && window <= 15) s *= 1.3;
+    if (phrase.split(' ').length >= 2 && tokenize(p.text).join(' ').includes(phrase)) s *= 1.6;
+    if (tocLike(p.text)) s *= 0.15;
+    if ((p.text.match(/\S+/g) || []).length < 25) s *= 0.6;
+    return { ...h, score: s, cover };
+  }).filter(h => h.cover >= (terms.length <= 2 ? 1 : 0.6));
+  scored.sort((a, b) => b.score - a.score);
+  const top = scored[0]?.score || 0;
+  const seen = new Set(), out = [];
+  for (const h of scored) {
+    if (h.score < top * 0.25) break;
+    const key = `${h.passage.fileId}:${h.passage.page}`;
+    if (seen.has(key)) continue;
+    seen.add(key); out.push(h);
+    if (out.length >= limit) break;
+  }
+  return out.map(h => ({ ...h, terms }));
+}
+
+const sentences = (text) => String(text || '').split(/(?<=[.;:!?])\s+(?=[A-Z0-9•(])/).map(s => s.trim()).filter(Boolean);
+const sentScore = (s, terms) => {
+  const toks = new Set(tokenize(s).map(stem));
+  return terms.reduce((n, t) => n + ([...toks].some(w => like(w, t)) ? 1 : 0), 0);
+};
+
+// The sentence(s) of a passage that answer best: the best sentence, with the
+// next one when it is short (so it reads on its own).
+export function bestQuote(text, terms) {
+  const ss = sentences(text);
+  if (!ss.length) return '';
+  let bi = 0, bs = -1;
+  ss.forEach((s, i) => { const sc = sentScore(s, terms) - (s.length > 400 ? 1 : 0); if (sc > bs) { bs = sc; bi = i; } });
+  let q = ss[bi];
+  // "It closes…" / "This valve…" reads on its own only with the sentence before.
+  if (bi > 0 && /^(it|this|these|they|that|the valve|the switch|then)\b/i.test(q)) q = ss[bi - 1] + ' ' + q;
+  if (q.split(/\s+/).length < 12 && ss[bi + 1]) q += ' ' + ss[bi + 1];
+  // A title line glued in front ("Isolation Valve The isolation valve…").
+  q = q.replace(/^(?:[A-Z][A-Za-z]*\s){1,4}(?=(?:The|A|An|Each|With|When|If|In|On)\s[a-z])/, '');
+  return q.length > 420 ? q.slice(0, 417) + '…' : q;
+}
+
+// The insight: up to 4 quoted points from the best sources, each with its
+// source number. Exact manual wording — nothing is made up.
+export function insight(results, { max = 4 } = {}) {
+  if (!results.length) return [];
+  const terms = results[0].terms || [];
+  if (terms.length < 1) return [];
+  const pts = [];
+  results.slice(0, 6).forEach((r, i) => {
+    const quote = bestQuote(r.passage.text, terms);
+    const cov = sentScore(quote, terms) / terms.length;
+    if (quote && cov >= 0.5 && !tocLike(quote)) pts.push({ quote, source: i, score: cov * (1 - i * 0.08) });
+  });
+  pts.sort((a, b) => b.score - a.score);
+  const out = [];
+  for (const p of pts) {
+    const key = tokenize(p.quote).slice(0, 8).join(' ');
+    if (out.some(o => tokenize(o.quote).slice(0, 8).join(' ') === key)) continue;
+    out.push(p);
+    if (out.length >= max) break;
+  }
+  return out.sort((a, b) => a.source - b.source);
+}
+
+// Where a quote sits among a page's words (for the yellow highlight):
+// words = [{ w, item }] from the PDF's text; returns [start, end) or null.
+export function locate(words, quote) {
+  const q = tokenize(quote);
+  if (!q.length || !words.length) return null;
+  const W = words.map(x => x.w);
+  let best = null, bestN = 0;
+  for (let i = 0; i < W.length; i++) {
+    if (W[i] !== q[0] && W[i] !== q[1]) continue;
+    let j = i, k = W[i] === q[0] ? 0 : 1, n = 0, miss = 0;
+    while (j < W.length && k < q.length && miss <= 3) {
+      if (W[j] === q[k]) { n++; j++; k++; miss = 0; }
+      else if (W[j + 1] === q[k]) { j++; miss++; }
+      else if (W[j] === q[k + 1]) { k++; miss++; }
+      else { j++; k++; miss++; }
+    }
+    if (n > bestN) { bestN = n; best = [i, j]; }
+  }
+  return bestN >= Math.min(4, q.length) ? best : null;
+}
