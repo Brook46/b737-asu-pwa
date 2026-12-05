@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light dark" />
 <meta name="theme-color" content="#000000" />
 <title>Ask the manuals</title>
-<link rel="stylesheet" href="app.css?v=18" />
+<link rel="stylesheet" href="app.css?v=20" />
 <script>
   // Follow Flight Card's theme (same origin): Day / Night / Cockpit / Auto.
   try { const t = localStorage.getItem('fc.theme') || 'auto', r = document.documentElement;
@@ -118,13 +118,13 @@
         <button type="button" class="icon-btn sm" data-v="redo" id="v-redo" aria-label="Redo" title="Redo" disabled><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg></button>
         <span class="v-hint" id="v-hint"></span>
         <button type="button" class="ghost" data-v="zoom" id="v-zoom" hidden>Fit</button>
-        <button type="button" class="ghost" data-v="original" title="Open the original PDF">Original</button>
+        <button type="button" class="v-read" data-v="read" id="v-read" title="Read aloud"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10zM16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></svg><span>Listen</span></button>
       </div>
       <div id="v-page" class="v-page"></div>
       <div id="v-toc" class="v-toc" hidden></div>
     </div>
   </div>
 
-  <script type="module" src="app.js?v=18"></script>
+  <script type="module" src="app.js?v=20"></script>
 </body>
 </html>

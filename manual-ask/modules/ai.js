@@ -1,7 +1,7 @@
 // ai.js — the optional on-device AI (WebLLM). Downloaded once on Wi-Fi from
 // the model's public host (Hugging Face) and kept on this iPad; after that it
 // works offline. Your manuals' text only ever goes into this local model.
-import * as answer from './answer.js?v=18';
+import * as answer from './answer.js?v=20';
 
 export const MODELS = {
   standard: { id: 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC', name: 'Standard', size: '≈1 GB', note: 'Hebrew and English' },
@@ -19,7 +19,7 @@ export const modelKey = () => cfg().model || 'standard';
 export const ready = () => !!engine && loadedId === MODELS[modelKey()].id;
 export const busyLoading = () => !!loading;
 
-async function lib() { return webllm ||= await import('../vendor/web-llm/index.js?v=18'); }
+async function lib() { return webllm ||= await import('../vendor/web-llm/index.js?v=20'); }
 export async function downloaded(key = modelKey()) {
   try { return await (await lib()).hasModelInCache(MODELS[key].id); } catch { return false; }
 }

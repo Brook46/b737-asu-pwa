@@ -6,13 +6,13 @@
 // highlighter. Manuals in IndexedDB, notes and highlights in localStorage:
 // nothing is sent anywhere.
 import * as pdfjs from './vendor/pdfjs/pdf.min.mjs?v=1';
-import * as lib from './modules/library.js?v=18';
-import * as chunk from './modules/chunk.js?v=18';
-import * as search from './modules/search.js?v=18';
-import * as rank from './modules/rank.js?v=18';
-import * as he from './modules/hebrew.js?v=18';
-import * as answer from './modules/answer.js?v=18';
-import * as ai from './modules/ai.js?v=18';
+import * as lib from './modules/library.js?v=20';
+import * as chunk from './modules/chunk.js?v=20';
+import * as search from './modules/search.js?v=20';
+import * as rank from './modules/rank.js?v=20';
+import * as he from './modules/hebrew.js?v=20';
+import * as answer from './modules/answer.js?v=20';
+import * as ai from './modules/ai.js?v=20';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdfjs/pdf.worker.min.mjs', import.meta.url).href;
 
@@ -342,7 +342,7 @@ function voiceFor(l) {
 }
 function speakTurn(t) {
   if (!synth) { toast('This device can’t read aloud.'); return; }
-  stopSpeaking();
+  stopSpeaking(); stopReading();
   const text = t.ai.state === 'done' && t.ai.text ? answer.speakable(answer.attachCites(t.ai.text, aiSources(t))) : t.points.map(p => p.quote).join(' ') || (t.refs[0]?.quote || '');
   if (!text) return;
   const parts = text.match(/[^.!?]+[.!?]*/g) || [text];
@@ -529,7 +529,7 @@ function openManual(id) {
   const last = store.get('ma.lastPage', {})[id] || 1;
   openPage({ fileId: id, manual: m.manual, label: '', page: Math.min(last, m.pages || 1) });
 }
-function closeViewer() { $('viewer').hidden = true; setBrush(null); io?.disconnect(); if (vw) for (const s of vw.st.values()) s.canvas?.remove(); vw = null; }
+function closeViewer() { stopReading(); $('viewer').hidden = true; setBrush(null); io?.disconnect(); if (vw) for (const s of vw.st.values()) s.canvas?.remove(); vw = null; }
 const fitWidth = () => Math.min($('v-page').clientWidth - 24, 1100);
 const scaleOf = () => (fitWidth() / vw.base.w) * vw.zoom;
 
@@ -683,15 +683,72 @@ $('v-toc').addEventListener('click', (e) => {
   const b = e.target.closest('[data-page]'); if (b && +b.dataset.page) goTo(+b.dataset.page);
 });
 
-// The original PDF, in the iPad's own viewer (Files / Books from its Share button).
-async function openOriginal() {
-  const m = manuals.find(x => x.id === vw.ref.fileId);
-  const blob = await lib.fileBlob(vw.ref.fileId); if (!blob) return;
-  const file = new File([blob], m?.name || 'manual.pdf', { type: 'application/pdf' });
-  const url = URL.createObjectURL(file);
-  const w = window.open(url + '#page=' + vw.page, '_blank');
-  if (!w && navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file] }); } catch {} }
-  setTimeout(() => URL.revokeObjectURL(url), 120000);
+// ---- Listen: the manual read aloud, sentence by sentence, page after page ----
+// The sentence being read is marked on the page and kept in view; it starts
+// at the quote when you came from an answer, else at the top of the page.
+let rd = null;   // { page, list: [{ text, items }], i }
+function pageSentences(s) {
+  let text = ''; const at = [];
+  s.items.forEach((it, k) => { const t = (it.str || '') + (it.hasEOL ? ' ' : (it.str ? ' ' : '')); for (let c = 0; c < t.length; c++) at.push(k); text += t; });
+  const out = [];
+  for (const m of text.matchAll(/[^.!?;:]+[.!?;:]*/g)) {
+    const t = m[0].replace(/\s+/g, ' ').trim();
+    if (t.split(' ').length < 3 || rank.furniture(t) || rank.tocLike(t)) continue;
+    out.push({ text: t, items: [...new Set(at.slice(m.index, m.index + m[0].length))] });
+  }
+  return out;
+}
+function paintRead() { const on = !!rd; $('v-read').classList.toggle('on', on); $('v-read').querySelector('span').textContent = on ? 'Stop' : 'Listen'; }
+function clearReading() { document.querySelectorAll('.v-sheet .reading').forEach(x => x.remove()); }
+function stopReading() { if (!rd) return; rd = null; try { synth?.cancel(); } catch {} clearReading(); paintRead(); }
+async function startReading() {
+  if (!synth) { toast('This device can’t read aloud.'); return; }
+  stopSpeaking();
+  rd = { page: currentPage(), list: null, i: 0, first: true };
+  paintRead();
+  readNext();
+}
+async function readNext() {
+  if (!rd || !vw) return;
+  const r = rd;
+  if (!r.list) {
+    await draw(r.page);
+    if (rd !== r) return;
+    const s = vw.st.get(r.page);
+    r.list = s?.items ? pageSentences(s) : [];
+    r.i = 0;
+    // From the quote, the first time, if it's on this page.
+    if (r.first && r.page === vw.ref.page && vw.ref.quote) {
+      const q = rank.tokenize(vw.ref.quote).slice(0, 6).join(' ');
+      const k = r.list.findIndex(x => rank.tokenize(x.text).join(' ').includes(q));
+      if (k > 0) r.i = k;
+    }
+    r.first = false;
+  }
+  if (r.i >= r.list.length) {
+    if (r.page >= vw.pages) { stopReading(); return; }
+    r.page++; r.list = null;
+    scrollToPage(r.page);
+    return readNext();
+  }
+  const sen = r.list[r.i];
+  // Mark it and keep it in view.
+  clearReading();
+  const s = vw.st.get(r.page), el = vw.els[r.page];
+  let top = null;
+  if (s?.canvas) for (const k of sen.items) if (s.rects[k]) { const d = s.put('reading', s.rects[k]); top = top == null ? s.rects[k].top : Math.min(top, s.rects[k].top); }
+  if (top != null) {
+    const box = $('v-page'), y = el.offsetTop + top;
+    if (y < box.scrollTop + 40 || y > box.scrollTop + box.clientHeight - 80) box.scrollTo({ top: y - box.clientHeight * 0.3, behavior: 'smooth' });
+  }
+  const u = new SpeechSynthesisUtterance(sen.text);
+  const l = he.isHebrew(sen.text) ? 'he' : 'en';
+  u.lang = l === 'he' ? 'he-IL' : 'en-US';
+  const v = voiceFor(l); if (v) u.voice = v;
+  u.rate = 1.0;
+  u.onend = () => { if (rd === r) { r.i++; readNext(); } };
+  u.onerror = (e) => { if (rd === r && e.error !== 'interrupted' && e.error !== 'canceled') { r.i++; readNext(); } };
+  synth.speak(u);
 }
 
 // ---- Zoom: pinch (two fingers, or a trackpad pinch), double-tap, Fit ----
@@ -757,7 +814,7 @@ $('viewer').addEventListener('click', (e) => {
   if (v === 'close') { closeViewer(); return; }
   if (v === 'back') { const h = vw.hist.pop(); if (h) { $('v-page').scrollTop = h.top; paintBar(); } return; }
   if (v === 'toc') { toggleToc(); return; }
-  if (v === 'original') { openOriginal(); return; }
+  if (v === 'read') { rd ? stopReading() : startReading(); return; }
   if (v === 'zoom') { setZoom(1); return; }
   if (v === 'undo') { step(undo, redo, 'before'); return; }
   if (v === 'redo') { step(redo, undo, 'after'); return; }

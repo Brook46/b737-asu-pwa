@@ -1,4 +1,4 @@
-import { stemHe } from './hebrew.js?v=18';
+import { stemHe } from './hebrew.js?v=20';
 
 // rank.js — what makes the search precise, and the "insight" built from it.
 // Pure logic, no DOM (tested in tests/manual-ask.test.mjs on synthetic text).
@@ -144,7 +144,7 @@ export function learnBoilerplate(passages) {
   BOILER = new Set([...count].filter(([, n]) => n >= min).map(([k]) => k));
   return BOILER.size;
 }
-const furniture = (s) => BOILER.has(skey(s)) || /copyright|proprietary|d6-\d{4,}|flight crew operations manual|training manual$/i.test(s) && s.split(/\s+/).length < 14;
+export const furniture = (s) => BOILER.has(skey(s)) || /copyright|proprietary|d6-\d{4,}|flight crew operations manual|training manual$/i.test(s) && s.split(/\s+/).length < 14;
 const content = (text) => sentences(text).filter(s => !furniture(s));
 
 // The part of a passage that bears on the question: the best sentences with

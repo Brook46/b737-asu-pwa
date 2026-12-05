@@ -260,3 +260,9 @@ details.more[open] summary { margin-bottom: 8px; }
 .v-toc .d1 { padding-left: 24px; font-size: 13px; } .v-toc .d2 { padding-left: 38px; font-size: 13px; color: var(--mute); }
 .src-row .src-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; border: 0; background: none; padding: 0; text-align: left; color: var(--fg); cursor: pointer; }
 .rail-list .badge { cursor: pointer; }
+
+/* Read aloud inside the manual */
+.v-read { flex: none; display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--pane); color: var(--fg); border-radius: 999px; padding: 5px 12px; font-size: 13px; font-weight: 600; cursor: pointer; }
+.v-read svg { width: 16px; height: 16px; }
+.v-read.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.v-sheet .reading { background: var(--accent-soft); box-shadow: inset 0 -2px 0 var(--accent); mix-blend-mode: normal; border-radius: 2px; }
