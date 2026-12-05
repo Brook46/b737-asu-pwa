@@ -1,4 +1,4 @@
-import { stemHe } from './hebrew.js?v=20';
+import { stemHe } from './hebrew.js?v=21';
 
 // rank.js — what makes the search precise, and the "insight" built from it.
 // Pure logic, no DOM (tested in tests/manual-ask.test.mjs on synthetic text).
@@ -14,7 +14,8 @@ const STOP = new Set(('a an the and or but if then than so of to in on at by for
   'what whats which who whom whose when where why how happens happen happened occur occurs mean means meaning ' +
   'i me my we our you your it its this that these those there here they them their he she his her ' +
   'about tell show explain find give please want need know any some all each every no not also just only very more most ' +
-  'up down out off as such').split(/\s+/).filter(Boolean));
+  'up down out off as such explain describe describes difference between purpose regarding related situation scenario case example ' +
+  'possible way ways like would affect affects effect role works work working used use using please also then').split(/\s+/).filter(Boolean));
 // "off", "on", "up", "down", "no", "not", "all" can matter in a cockpit ("both packs off",
 // "gear up"). Kept when the question has few other words.
 const SOFT = new Set(['off', 'on', 'up', 'down', 'no', 'not', 'all', 'out', 'over', 'under']);
@@ -82,7 +83,7 @@ export function like(w, t) {
 function proximity(text, terms) {
   const toks = tokenize(text).map(stem);
   const pos = terms.map(t => { const p = []; toks.forEach((w, i) => { if (like(w, t)) p.push(i); }); return p; });
-  const found = pos.filter(p => p.length).length;
+  const found = pos.filter(p => p.length).length, has = pos.map(p => p.length > 0);
   // The tightest window holding one of each found term.
   let best = Infinity;
   const lists = pos.filter(p => p.length);
@@ -97,18 +98,21 @@ function proximity(text, terms) {
       }
     }
   }
-  return { found, window: best };
+  return { found, window: best, has };
 }
 
 // MiniSearch hits [{ passage, score }] → better order, weak ones dropped, one per page.
-export function rerank(hits, q, { limit = 12 } = {}) {
+export function rerank(hits, q, { limit = 12, weights = null } = {}) {
   const terms = queryTerms(q);
   if (!terms.length) return [];
   const phrase = tokenize(q).filter(t => !STOP.has(t) || SOFT.has(t)).join(' ');
   const scored = hits.map(h => {
     const p = h.passage, text = `${p.section} ${p.text}`;
-    const { found, window } = proximity(text, terms);
-    const cover = found / terms.length;
+    const { found, window, has } = proximity(text, terms);
+    // How much of the question a passage covers, rare words counting more
+    // ("isolation" matters more than "system").
+    const w = (t) => weights?.get(t) ?? 1, all = terms.reduce((n, t) => n + w(t), 0);
+    const cover = weights ? terms.reduce((n, t, k) => n + (has[k] ? w(t) : 0), 0) / all : found / terms.length;
     let s = h.score * Math.pow(cover, 2);
     if (terms.length >= 2 && window <= terms.length + 3) s *= 1.8;
     else if (terms.length >= 2 && window <= 15) s *= 1.3;
@@ -116,7 +120,12 @@ export function rerank(hits, q, { limit = 12 } = {}) {
     if (tocLike(p.text)) s *= 0.15;
     if ((p.text.match(/\S+/g) || []).length < 25) s *= 0.6;
     return { ...h, score: s, cover };
-  }).filter(h => h.cover >= (terms.length <= 2 ? 1 : 0.6));
+  });
+  const need = terms.length <= 2 ? 1 : terms.length <= 4 ? 0.6 : 0.45;
+  let kept = scored.filter(h => h.cover >= need);
+  // A long, complex question rarely has all its words on one page: the closest pages, marked loose.
+  if (!kept.length) kept = scored.filter(h => h.cover >= 0.3).sort((a, b) => b.score - a.score).slice(0, 3).map(h => ({ ...h, loose: true }));
+  scored.length = 0; scored.push(...kept);
   scored.sort((a, b) => b.score - a.score);
   const top = scored[0]?.score || 0;
   const seen = new Set(), out = [];

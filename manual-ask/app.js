@@ -6,13 +6,13 @@
 // highlighter. Manuals in IndexedDB, notes and highlights in localStorage:
 // nothing is sent anywhere.
 import * as pdfjs from './vendor/pdfjs/pdf.min.mjs?v=1';
-import * as lib from './modules/library.js?v=20';
-import * as chunk from './modules/chunk.js?v=20';
-import * as search from './modules/search.js?v=20';
-import * as rank from './modules/rank.js?v=20';
-import * as he from './modules/hebrew.js?v=20';
-import * as answer from './modules/answer.js?v=20';
-import * as ai from './modules/ai.js?v=20';
+import * as lib from './modules/library.js?v=21';
+import * as chunk from './modules/chunk.js?v=21';
+import * as search from './modules/search.js?v=21';
+import * as rank from './modules/rank.js?v=21';
+import * as he from './modules/hebrew.js?v=21';
+import * as answer from './modules/answer.js?v=21';
+import * as ai from './modules/ai.js?v=21';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdfjs/pdf.worker.min.mjs', import.meta.url).href;
 
@@ -82,7 +82,7 @@ $('tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-t
 let manuals = [];
 let off = new Set(store.get('ma.off', []));          // sources unticked
 const only = () => off.size ? new Set(manuals.filter(m => !off.has(m.id)).map(m => m.id)) : null;
-const badge = (m) => `<span class="badge ${esc(m.manual.replace(/\s/g, ''))}${off.has(m.id) ? ' off' : ''}">${esc(m.manual.replace(' ', ''))}</span>`;
+const badge = (m) => `<span class="badge ${mcls(m.manual)}${off.has(m.id) ? ' off' : ''}">${esc(m.manual.replace(' ', ''))}</span>`;
 async function refresh() {
   manuals = await lib.files();
   $('lib-list').innerHTML = manuals.map(m => `<div class="src-row"><button type="button" class="src-open" data-open="${esc(m.id)}" aria-label="Open ${esc(m.name)}">${badge(m)}
@@ -191,6 +191,8 @@ function bold(s, terms) {
   }
   return out;
 }
+// Each manual has its colour — badge, reference numbers, source cards.
+const mcls = (m) => 'm-' + String(m || 'Other').replace(/\s/g, '');
 const where = (r) => `${esc(r.manual)}${r.label ? ' ' + esc(r.label) : ''}`;
 const cap = (s) => String(s || '').toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase());
 const dir = (s) => he.isHebrew(s) ? 'rtl' : 'ltr';
@@ -241,8 +243,10 @@ async function ask(q, { voice = false } = {}) {
 // What the AI reads: only the best-matching pages (those with nearly all your
 // words, at most 3), each cut down to the sentences about your question.
 function aiSources(t) {
+  // A long question may need more pages, each covering a part of it.
+  const long = t.terms.length > 4, max = long ? 4 : 3, need = long ? 0.45 : 0.67;
   let k = 0;
-  while (k < Math.min(3, t.refs.length) && (k === 0 || (t.refs[k].cover ?? 1) >= 0.67)) k++;
+  while (k < Math.min(max, t.refs.length) && (k === 0 || (t.refs[k].cover ?? 1) >= need)) k++;
   return t.refs.slice(0, k).map(r => ({ ...r, text: rank.focus(r.text || r.quote, t.terms) || r.quote }));
 }
 async function writeAnswer(t) {
@@ -263,7 +267,7 @@ function answerHtml(t, ti) {
     if (t.ai.state === 'loading') return `<div class="writing"><i></i><i></i></div><div class="writing-note">${esc(t.ai.msg || '')}</div>`;
     return `<p class="nothing" dir="${dir(t.q)}">${he.isHebrew(t.q) ? 'לא נמצא בספרים שנבחרו. נסה את שם המערכת — packs, bleed, APU.' : `Nothing in your ${off.size ? 'selected ' : ''}manuals matches that. Try the system’s name — packs, bleed, APU, hydraulics.`}</p>`;
   }
-  const cite = (i) => `<button type="button" class="cite" data-t="${ti}" data-r="${i}" aria-label="Source ${i + 1}">${i + 1}</button>`;
+  const cite = (i) => `<button type="button" class="cite ${mcls(t.refs[i]?.manual)}" data-t="${ti}" data-r="${i}" aria-label="Source ${i + 1}, ${esc(t.refs[i]?.manual || '')}">${i + 1}</button>`;
   const topics = [...new Set(t.refs.slice(0, 3).map(r => cap(r.section)).filter(Boolean))];
   const quotes = t.points.length
     ? `<p class="lead">From ${topics.length ? 'the ' + topics.map(esc).join(', ') + ' pages' : 'your manuals'}:</p><ul>${t.points.map(pt => `<li>${bold(pt.quote, t.terms)} ${cite(pt.ref)}</li>`).join('')}</ul>`
@@ -286,9 +290,10 @@ function answerHtml(t, ti) {
   const saved = notes.some(n => n.turn === t.id), talking = speakingId === t.id;
   const busy = a.state === 'loading' || a.state === 'writing';
   return `${body}
-    <div class="srcs">${t.refs.map((r, i) => `<button type="button" class="src-card" data-t="${ti}" data-r="${i}"><span class="n">${i + 1}</span><b>${where(r)}</b><p>${esc(r.quote)}</p></button>`).join('')}</div>
+    <div class="srcs">${t.refs.map((r, i) => `<button type="button" class="src-card" data-t="${ti}" data-r="${i}"><span class="n ${mcls(r.manual)}">${i + 1}</span><b>${where(r)}</b><p>${esc(r.quote)}</p></button>`).join('')}</div>
     <div class="a-actions"${busy ? ' hidden' : ''}>
       <button type="button" class="pill${talking ? ' on' : ''}" data-speak="${ti}">${talking ? ICON.stop + 'Stop' : ICON.speak + 'Listen'}</button>
+      ${talking ? `<button type="button" class="pill" data-rate="${ti}" aria-label="Reading speed">${rate}×</button>` : ''}
       <button type="button" class="pill${saved ? ' done' : ''}" data-save="${ti}">${saved ? ICON.check + 'Saved' : ICON.pin + 'Save to note'}</button>
       <button type="button" class="pill" data-copy="${ti}">${ICON.copy}Copy</button>
     </div>`;
@@ -321,6 +326,8 @@ $('thread').addEventListener('click', (e) => {
   if (c) { const t = turns[+c.dataset.t]; openPage({ ...t.refs[+c.dataset.r], terms: t.terms }); return; }
   const sp = e.target.closest('[data-speak]');
   if (sp) { const t = turns[+sp.dataset.speak]; speakingId === t.id ? stopSpeaking() : speakTurn(t); return; }
+  const rt = e.target.closest('[data-rate]');
+  if (rt) { rate = RATES[(RATES.indexOf(rate) + 1) % RATES.length] || 1; store.set('ma.rate', rate); speakTurn(turns[+rt.dataset.rate]); return; }
   const sv = e.target.closest('[data-save]');
   if (sv) { saveAnswer(turns[+sv.dataset.save]); paintThread(); return; }
   const cp = e.target.closest('[data-copy]');
@@ -352,7 +359,7 @@ function speakTurn(t) {
     const l = he.isHebrew(p) ? 'he' : 'en';
     u.lang = l === 'he' ? 'he-IL' : 'en-US';
     const v = voiceFor(l); if (v) u.voice = v;
-    u.rate = 1.02;
+    u.rate = rate;
     if (i === parts.length - 1) u.onend = u.onerror = () => { if (speakingId === t.id) { speakingId = null; paintTurn(t); } };
     synth.speak(u);
   });
@@ -684,9 +691,12 @@ $('v-toc').addEventListener('click', (e) => {
 });
 
 // ---- Listen: the manual read aloud, sentence by sentence, page after page ----
-// The sentence being read is marked on the page and kept in view; it starts
-// at the quote when you came from an answer, else at the top of the page.
-let rd = null;   // { page, list: [{ text, items }], i }
+// Tap Listen, then tap the sentence to start from (Listen again: from the
+// quote / the top of the page). While reading, tap any sentence to jump
+// there. The speed button sets slower / faster (answers use it too).
+let rd = null;   // { pick } | { page, list, i, tok }
+const RATES = [0.75, 1, 1.25, 1.5, 1.75, 2];
+let rate = store.get('ma.rate', 1);
 function pageSentences(s) {
   let text = ''; const at = [];
   s.items.forEach((it, k) => { const t = (it.str || '') + (it.hasEOL ? ' ' : (it.str ? ' ' : '')); for (let c = 0; c < t.length; c++) at.push(k); text += t; });
@@ -698,58 +708,97 @@ function pageSentences(s) {
   }
   return out;
 }
-function paintRead() { const on = !!rd; $('v-read').classList.toggle('on', on); $('v-read').querySelector('span').textContent = on ? 'Stop' : 'Listen'; }
+function paintRead() {
+  const on = !!rd && !rd.pick;
+  $('v-read').classList.toggle('on', !!rd);
+  $('v-read').querySelector('span').textContent = rd?.pick ? 'From top' : on ? 'Stop' : 'Listen';
+  $('v-rate').hidden = !rd; $('v-rate').textContent = rate + '×';
+  $('v-page').classList.toggle('picking', !!rd);
+  if (!brush) $('v-hint').textContent = rd?.pick ? 'Tap where to start reading' : on ? 'Tap a sentence to read from there' : '';
+}
 function clearReading() { document.querySelectorAll('.v-sheet .reading').forEach(x => x.remove()); }
 function stopReading() { if (!rd) return; rd = null; try { synth?.cancel(); } catch {} clearReading(); paintRead(); }
-async function startReading() {
+function pickToRead() {
   if (!synth) { toast('This device can’t read aloud.'); return; }
-  stopSpeaking();
-  rd = { page: currentPage(), list: null, i: 0, first: true };
-  paintRead();
-  readNext();
+  stopSpeaking(); setBrush(null);
+  rd = { pick: true }; paintRead();
 }
-async function readNext() {
-  if (!rd || !vw) return;
-  const r = rd;
-  if (!r.list) {
-    await draw(r.page);
-    if (rd !== r) return;
-    const s = vw.st.get(r.page);
-    r.list = s?.items ? pageSentences(s) : [];
+// Start (or jump) to sentence i of a page; i = null → the quote, else the top.
+async function readFrom(page, i) {
+  try { synth.cancel(); } catch {}
+  const r = { page, list: null, i, tok: 0 };
+  rd = r; paintRead();
+  await draw(page);
+  if (rd !== r) return;
+  const s = vw.st.get(page);
+  r.list = s?.items ? pageSentences(s) : [];
+  if (r.i == null) {
     r.i = 0;
-    // From the quote, the first time, if it's on this page.
-    if (r.first && r.page === vw.ref.page && vw.ref.quote) {
+    if (page === vw.ref.page && vw.ref.quote) {
       const q = rank.tokenize(vw.ref.quote).slice(0, 6).join(' ');
       const k = r.list.findIndex(x => rank.tokenize(x.text).join(' ').includes(q));
       if (k > 0) r.i = k;
     }
-    r.first = false;
   }
+  speakCurrent();
+}
+async function speakCurrent() {
+  const r = rd; if (!r || r.pick || !vw) return;
   if (r.i >= r.list.length) {
     if (r.page >= vw.pages) { stopReading(); return; }
-    r.page++; r.list = null;
-    scrollToPage(r.page);
-    return readNext();
+    r.page++; r.i = 0; scrollToPage(r.page);
+    await draw(r.page); if (rd !== r) return;
+    const s = vw.st.get(r.page); r.list = s?.items ? pageSentences(s) : [];
+    return speakCurrent();
   }
   const sen = r.list[r.i];
-  // Mark it and keep it in view.
   clearReading();
   const s = vw.st.get(r.page), el = vw.els[r.page];
   let top = null;
-  if (s?.canvas) for (const k of sen.items) if (s.rects[k]) { const d = s.put('reading', s.rects[k]); top = top == null ? s.rects[k].top : Math.min(top, s.rects[k].top); }
+  if (s?.canvas) for (const k of sen.items) if (s.rects[k]) { s.put('reading', s.rects[k]); top = top == null ? s.rects[k].top : Math.min(top, s.rects[k].top); }
   if (top != null) {
     const box = $('v-page'), y = el.offsetTop + top;
     if (y < box.scrollTop + 40 || y > box.scrollTop + box.clientHeight - 80) box.scrollTo({ top: y - box.clientHeight * 0.3, behavior: 'smooth' });
   }
+  const tok = ++r.tok;
   const u = new SpeechSynthesisUtterance(sen.text);
   const l = he.isHebrew(sen.text) ? 'he' : 'en';
   u.lang = l === 'he' ? 'he-IL' : 'en-US';
   const v = voiceFor(l); if (v) u.voice = v;
-  u.rate = 1.0;
-  u.onend = () => { if (rd === r) { r.i++; readNext(); } };
-  u.onerror = (e) => { if (rd === r && e.error !== 'interrupted' && e.error !== 'canceled') { r.i++; readNext(); } };
+  u.rate = rate;
+  const next = () => { if (rd === r && r.tok === tok) { r.i++; speakCurrent(); } };
+  u.onend = next;
+  u.onerror = (e) => { if (e.error !== 'interrupted' && e.error !== 'canceled') next(); };
   synth.speak(u);
 }
+// The sentence under a tap.
+function sentenceAt(e) {
+  const el = document.elementFromPoint(e.clientX, e.clientY)?.closest('.v-sheet'); if (!el) return null;
+  const page = +el.dataset.page, s = vw.st.get(page); if (!s?.rects) return null;
+  const r = el.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  let k = -1, best = Infinity;
+  s.rects.forEach((b, i) => {
+    if (!b) return;
+    const dx = x < b.left ? b.left - x : x > b.left + b.width ? x - b.left - b.width : 0;
+    const dy = y < b.top ? b.top - y : y > b.top + b.height ? y - b.top - b.height : 0;
+    const d = dy * 3 + dx;
+    if (d < best) { best = d; k = i; }
+  });
+  if (k < 0 || best > 60) return null;
+  const i = pageSentences(s).findIndex(x => x.items.includes(k));
+  return i < 0 ? null : { page, i };
+}
+$('v-page').addEventListener('click', (e) => {
+  if (!rd || brush || !vw) return;
+  const at = sentenceAt(e);
+  if (!at) { if (rd.pick) toast('Tap on the text', 1200); return; }
+  e.preventDefault(); e.stopPropagation();
+  readFrom(at.page, at.i);
+}, true);
+$('v-rate').onclick = () => {
+  rate = RATES[(RATES.indexOf(rate) + 1) % RATES.length] || 1; store.set('ma.rate', rate); paintRead();
+  if (rd && !rd.pick) { try { synth.cancel(); } catch {} speakCurrent(); }   // the same sentence, at the new speed
+};
 
 // ---- Zoom: pinch (two fingers, or a trackpad pinch), double-tap, Fit ----
 function setZoom(z, fx, fy) {
@@ -814,7 +863,7 @@ $('viewer').addEventListener('click', (e) => {
   if (v === 'close') { closeViewer(); return; }
   if (v === 'back') { const h = vw.hist.pop(); if (h) { $('v-page').scrollTop = h.top; paintBar(); } return; }
   if (v === 'toc') { toggleToc(); return; }
-  if (v === 'read') { rd ? stopReading() : startReading(); return; }
+  if (v === 'read') { if (!rd) pickToRead(); else if (rd.pick) readFrom(currentPage(), null); else stopReading(); return; }
   if (v === 'zoom') { setZoom(1); return; }
   if (v === 'undo') { step(undo, redo, 'before'); return; }
   if (v === 'redo') { step(redo, undo, 'after'); return; }

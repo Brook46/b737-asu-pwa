@@ -176,3 +176,11 @@ test('an echoed excerpt title is not part of the answer', () => {
   const out = ans.attachCites('FCOM 2.20.5 — AIR SYSTEMS\nThe isolation valve closes when both pack switches are ON [1].', [{ text: 'x' }]);
   assert.equal(out, 'The isolation valve closes when both pack switches are ON [1].');
 });
+
+test('a long, complex question still finds its pages', async () => {
+  await search.build(CORPUS);
+  const r = search.search('Can you explain what happens to the pressurization and the recirculation fans when both packs are inoperative during cruise?');
+  assert.ok(r.length >= 1, 'not empty');
+  assert.equal(r[0].passage.id, 'a');
+  assert.ok(!r.some(h => h.passage.id === 'd'), 'hydraulics not shown');
+});

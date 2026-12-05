@@ -1,7 +1,7 @@
 // search.js — keyword search over the passages (MiniSearch, vendored), then
 // re-ranked by rank.js: question words dropped, fuzzy only for long words,
 // closeness and phrase count, contents pages pushed down, weak hits cut.
-import * as rank from './rank.js?v=20';
+import * as rank from './rank.js?v=21';
 
 let MS = null, index = null, byId = new Map();
 
@@ -45,9 +45,12 @@ export function search(q, limit = 12, only = null) {   // only: Set of file ids 
   if (!index || !terms.length) return [];
   const qq = terms.join(' ');
   let hits = index.search(qq, { combineWith: 'AND' });
-  if (hits.length < 3 && terms.length > 2) hits = hits.concat(index.search(qq, { combineWith: 'OR' }));
+  if (hits.length < 5 && terms.length > 2) hits = hits.concat(index.search(qq, { combineWith: 'OR' }));
+  // Rare words weigh more: how many passages each word is in.
+  const N = byId.size || 1, weights = new Map();
+  for (const t of terms) { const df = index.search(t).length; weights.set(t, Math.log(1 + N / (1 + df))); }
   const seen = new Set();
   const list = hits.filter(h => !seen.has(h.id) && seen.add(h.id)).slice(0, 400)
     .map(h => ({ passage: byId.get(h.id), score: h.score })).filter(h => h.passage && (!only || only.has(h.passage.fileId)));
-  return rank.rerank(list, q, { limit });
+  return rank.rerank(list, q, { limit, weights });
 }
