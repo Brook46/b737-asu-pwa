@@ -1,25 +1,31 @@
 // answer.js — the on-device AI's job, as pure logic (no model here):
 // the prompt it gets (only the numbered sources from your manuals), and the
 // [1] [2] references in what it writes turned into tappable numbers.
-import { isHebrew } from './hebrew.js?v=11';
+import { isHebrew } from './hebrew.js?v=15';
 
+// The AI's instructions. Small models need them short, firm and shown by
+// example: the direct answer first, then only the details that matter.
+const RULES = `You answer a Boeing 737 pilot's question using ONLY the numbered excerpts from the pilot's manuals.
+Rules:
+1. Start with ONE sentence that directly answers the question.
+2. Then, only if useful, up to 3 short bullet points with the key details (actions, limits, conditions) that matter for this question.
+3. Use the manual's own wording. No introductions, no general statements, nothing that is not in the excerpts.
+4. After every sentence or bullet put the excerpt number in square brackets, like [1].
+5. If the excerpts do not answer the question, reply only: NOT_FOUND`;
+const EXAMPLE = [
+  { role: 'user', content: 'Excerpts:\n\n[1] FCOM 9.9.9 — EXAMPLE SYSTEM\nThe example pump runs when its switch is ON. With the switch OFF, the standby supply takes over after 10 seconds. A LOW PRESSURE light shows pressure below 1,000 psi.\n\n[2] FCOM 9.9.8 — EXAMPLE SYSTEM\nThe example system has two pumps.\n\nQuestion: what happens when the example pump switch is off?' },
+  { role: 'assistant', content: 'With the switch OFF, the standby supply takes over after 10 seconds [1].\n- A LOW PRESSURE light shows pressure below 1,000 psi [1].' },
+];
 export function messages(q, sources) {
   const he = isHebrew(q);
-  const sys = [
-    'You help a Boeing 737 pilot study the company manuals.',
-    'Answer ONLY from the numbered sources below. They are exact pages of the pilot\'s FCOM / FCTM.',
-    'After each sentence put the number of the source it comes from in square brackets, like [1] or [2].',
-    'If the sources do not answer the question, say that the manuals shown do not cover it. Never add facts from memory.',
-    'Be brief: 2 to 4 short sentences, or a few short bullet points for steps.',
-    'Keep switch names, limits, numbers and abbreviations exactly as written in the sources.',
-    he ? 'The question is in Hebrew: answer in Hebrew, keeping the technical terms in English.' : 'Answer in English.',
-  ].join(' ');
   const ctx = sources.map((s, i) => `[${i + 1}] ${s.manual}${s.label ? ' ' + s.label : ''}${s.section ? ' — ' + s.section : ''}\n${s.text}`).join('\n\n');
   return [
-    { role: 'system', content: sys },
-    { role: 'user', content: `Sources:\n\n${ctx}\n\nQuestion: ${q}` },
+    { role: 'system', content: RULES + (he ? '\nThe question is in Hebrew: answer in Hebrew, keeping switch names, limits and abbreviations in English.' : '') },
+    ...EXAMPLE,
+    { role: 'user', content: `Excerpts:\n\n${ctx}\n\nQuestion: ${q}` },
   ];
 }
+export const notFound = (text) => /^\s*NOT[_ ]?FOUND\b/i.test(String(text || '').replace(/<think>[\s\S]*?(<\/think>|$)/g, ''));
 
 // For a Hebrew question the AI can also give the English search words.
 export function keywordMessages(q) {
@@ -33,25 +39,30 @@ export function keywordMessages(q) {
 // otherwise the source whose words the sentence shares most (small models
 // often put the numbers on a line of their own). Lines of bare numbers go.
 const words = (s) => new Set((String(s).toLowerCase().match(/[a-z0-9\u05D0-\u05EA]{3,}/g) || []));
-export function attachCites(text, sources) {
+export function attachCites(text, sources, { drop = true } = {}) {
   const clean = String(text || '').replace(/<think>[\s\S]*?(<\/think>|$)/g, '').trim();
   const src = (sources || []).map(x => words(x.text || ''));
   const CITE = /\[(\d+(?:\s*[,–-]\s*\d+)*)\]/;
   return clean.split('\n').map(line => {
     if (/^\s*(\[\d+(?:\s*[,–-]\s*\d+)*\]\s*)+$/.test(line)) return null;
+    // An echoed excerpt title ("FCOM 2.20.5 — AIR SYSTEMS", "Excerpts:").
+    if (line.length < 80 && /^\s*(\[\d+\]\s*)?(FCOM|FCTM|QRH|OM ?A|Other)\b/.test(line) && !/[.!?]\s*(\[\d+\])?\s*$/.test(line)) return null;
+    if (/^\s*(excerpts?|answer)\s*:?\s*$/i.test(line)) return null;
     // "[1] The valve…" — a number in front: the sentence's own match decides.
     line = line.replace(/^(\s*(?:[-*•]|\d+[.)])?\s*)(?:\[\d+(?:\s*[,–-]\s*\d+)*\]\s*)+/, '$1');
     // "…light. [1] It closes" — the number belongs to the sentence before its full stop.
     line = line.replace(/([.!?])\s*((?:\[\d+(?:\s*[,–-]\s*\d+)*\]\s*)+)/g, (m, p, c) => ` ${c.trim()}${p} `).replace(/\s+$/, '');
     return line.replace(/[^.!?\n]+[.!?]*/g, (sent) => {
-      if (CITE.test(sent) || !/[A-Za-z\u05D0-\u05EA]{3}/.test(sent)) return sent;
+      if (CITE.test(sent) || isHebrew(sent) || !/[A-Za-z]{3}/.test(sent)) return sent;   // Hebrew: can't be matched to English pages
       const w = [...words(sent)];
       if (w.length < 3) return sent;
       let best = -1, score = 0;
       src.forEach((sw, i) => { const n = w.filter(x => sw.has(x)).length / w.length; if (n > score) { score = n; best = i; } });
-      return score >= 0.45 ? sent.replace(/([.!?]*)(\s*)$/, ` [${best + 1}]$1$2`) : sent;
+      if (score >= 0.45) return sent.replace(/([.!?]*)(\s*)$/, ` [${best + 1}]$1$2`);
+      // Not in the excerpts: a long sentence the model made up is left out.
+      return drop && w.length >= 5 && score < 0.3 ? '' : sent;
     });
-  }).filter(l => l !== null).join('\n');
+  }).filter(l => l !== null && l.replace(/^[\s\-*•\d.)]*$/, '') !== '').join('\n');
 }
 
 // Text with [n] → safe HTML with cite buttons; numbers outside 1..max dropped.
@@ -63,7 +74,7 @@ export function citeHtml(text, max, btn) {
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
     .replace(/\s*\[(\d+(?:\s*[,–-]\s*\d+)*)\]/g, (m, g) => ' ' + g.split(/\s*[,–-]\s*/).map(Number).filter(n => n >= 1 && n <= max).map(n => btn(n - 1)).join(''));
   const bullets = lines.filter(l => /^[-*•]\s|^\d+[.)]\s/.test(l));
-  if (bullets.length >= 2 && bullets.length >= lines.length - 1) {
+  if (bullets.length >= 1 && bullets.length >= lines.length - 1) {
     const head = lines.filter(l => !bullets.includes(l));
     return head.map(l => `<p>${inline(l)}</p>`).join('') + `<ul>${bullets.map(l => `<li>${inline(l.replace(/^[-*•]\s|^\d+[.)]\s/, ''))}</li>`).join('')}</ul>`;
   }

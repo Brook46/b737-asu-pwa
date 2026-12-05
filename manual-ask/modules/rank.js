@@ -1,4 +1,4 @@
-import { stemHe } from './hebrew.js?v=11';
+import { stemHe } from './hebrew.js?v=15';
 
 // rank.js — what makes the search precise, and the "insight" built from it.
 // Pure logic, no DOM (tested in tests/manual-ask.test.mjs on synthetic text).
@@ -130,7 +130,43 @@ export function rerank(hits, q, { limit = 12 } = {}) {
   return out.map(h => ({ ...h, terms }));
 }
 
-const sentences = (text) => String(text || '').split(/(?<=[.;:!?])\s+(?=[A-Z0-9•(])/).map(s => s.trim()).filter(Boolean);
+export const sentences = (text) => String(text || '').split(/(?<=[.;:!?])\s+(?=[A-Z0-9•(\u05D0-\u05EA])/).map(s => s.trim()).filter(Boolean);
+
+// Page furniture — running headers, footers, "Copyright…", the manual's title
+// — repeats on many pages. Learnt from the library itself, then never quoted
+// and never given to the AI.
+let BOILER = new Set();
+const skey = (s) => tokenize(s).join(' ');
+export function learnBoilerplate(passages) {
+  const count = new Map();
+  for (const p of passages) for (const s of new Set(sentences(p.text).map(skey))) if (s.length > 8) count.set(s, (count.get(s) || 0) + 1);
+  const min = Math.max(4, Math.round(passages.length * 0.02));
+  BOILER = new Set([...count].filter(([, n]) => n >= min).map(([k]) => k));
+  return BOILER.size;
+}
+const furniture = (s) => BOILER.has(skey(s)) || /copyright|proprietary|d6-\d{4,}|flight crew operations manual|training manual$/i.test(s) && s.split(/\s+/).length < 14;
+const content = (text) => sentences(text).filter(s => !furniture(s));
+
+// The part of a passage that bears on the question: the best sentences with
+// their neighbours, in page order, about maxWords long.
+export function focus(text, terms, maxWords = 140) {
+  const ss = content(text);
+  if (!ss.length) return '';
+  const sc = ss.map((s, i) => ({ i, s, n: sentScore(s, terms) }));
+  const keep = new Set();
+  let words = 0;
+  for (const x of [...sc].sort((a, b) => b.n - a.n || a.i - b.i)) {
+    if (x.n === 0 && keep.size) break;
+    for (const j of [x.i, x.i + 1, x.i - 1]) {
+      if (j < 0 || j >= ss.length || keep.has(j)) continue;
+      const w = ss[j].split(/\s+/).length;
+      if (words + w > maxWords && keep.size) continue;
+      keep.add(j); words += w;
+    }
+    if (words >= maxWords) break;
+  }
+  return [...keep].sort((a, b) => a - b).map(j => ss[j]).join(' ');
+}
 const sentScore = (s, terms) => {
   const toks = new Set(tokenize(s).map(stem));
   return terms.reduce((n, t) => n + ([...toks].some(w => like(w, t)) ? 1 : 0), 0);
@@ -139,7 +175,7 @@ const sentScore = (s, terms) => {
 // The sentence(s) of a passage that answer best: the best sentence, with the
 // next one when it is short (so it reads on its own).
 export function bestQuote(text, terms) {
-  const ss = sentences(text);
+  const ss = content(text);
   if (!ss.length) return '';
   let bi = 0, bs = -1;
   ss.forEach((s, i) => { const sc = sentScore(s, terms) - (s.length > 400 ? 1 : 0); if (sc > bs) { bs = sc; bi = i; } });
@@ -154,15 +190,15 @@ export function bestQuote(text, terms) {
 
 // The insight: up to 4 quoted points from the best sources, each with its
 // source number. Exact manual wording — nothing is made up.
-export function insight(results, { max = 4 } = {}) {
+export function insight(results, { max = 3 } = {}) {
   if (!results.length) return [];
   const terms = results[0].terms || [];
   if (terms.length < 1) return [];
   const pts = [];
-  results.slice(0, 6).forEach((r, i) => {
+  results.slice(0, 5).forEach((r, i) => {
     const quote = bestQuote(r.passage.text, terms);
     const cov = sentScore(quote, terms) / terms.length;
-    if (quote && cov >= 0.5 && !tocLike(quote)) pts.push({ quote, source: i, score: cov * (1 - i * 0.08) });
+    if (quote && cov >= (terms.length <= 2 ? 1 : 0.6) && (r.cover ?? 1) >= 0.6 && !tocLike(quote)) pts.push({ quote, source: i, score: cov * (1 - i * 0.08) });
   });
   pts.sort((a, b) => b.score - a.score);
   const out = [];

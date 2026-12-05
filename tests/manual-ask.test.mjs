@@ -120,9 +120,10 @@ test('a Hebrew question becomes the manual’s English words', async () => {
 
 test('the AI gets only the numbered sources; its [n] become references', () => {
   const m = ans.messages('What if both packs are off?', [{ manual: 'FCOM', label: '2.20.4', section: 'AIR SYSTEMS', text: 'With both packs off…' }]);
-  assert.equal(m.length, 2);
-  assert.match(m[0].content, /ONLY from the numbered sources/);
-  assert.match(m[1].content, /\[1\] FCOM 2\.20\.4 — AIR SYSTEMS\nWith both packs off/);
+  assert.equal(m.length, 4, 'rules, one worked example, the question');
+  assert.match(m[0].content, /ONLY the numbered excerpts/);
+  assert.match(m.at(-1).content, /\[1\] FCOM 2\.20\.4 — AIR SYSTEMS\nWith both packs off/);
+  assert.match(m.at(-1).content, /Question: What if both packs are off\?$/);
   assert.match(ans.messages('מה קורה?', [])[0].content, /answer in Hebrew/);
   const btn = (i) => `<b data-r="${i}"></b>`;
   const html = ans.citeHtml('Pressurization is lost gradually [1]. Descend [2, 3]. Ignore [9]. <script>', 2, btn);
@@ -145,4 +146,33 @@ test('sentences without a reference get the source they come from', () => {
 test('a reference put in front of a sentence moves after it', () => {
   const out = ans.attachCites('[1] The isolation valve separates the left and right bleed ducts.', [{ text: 'x' }, { text: 'The isolation valve separates the left and right bleed ducts.' }]);
   assert.equal(out, 'The isolation valve separates the left and right bleed ducts [2].');
+});
+
+test('page furniture is learnt and never quoted; the AI reads only the relevant sentences', () => {
+  const furn = 'Boeing 737 Operations Manual Example Airline.';
+  const ps = Array.from({ length: 10 }, (_, i) => ({ text: `${furn} Unrelated page ${i} talks about the galley and coffee maker settings for the cabin crew.` }));
+  ps.push({ text: `${furn} With both packs off, the cabin is ventilated by the recirculation fans only. Pressurization is lost gradually. The galley chiller is not affected. Coffee makers work normally.` });
+  assert.ok(rank.learnBoilerplate(ps) >= 1);
+  const f = rank.focus(ps.at(-1).text, ['both', 'pack', 'off']);
+  assert.ok(!f.includes('Operations Manual'), 'the running header is gone');
+  assert.match(f, /^With both packs off/);
+  assert.ok(!/Coffee makers/.test(f), 'unrelated sentences left out');
+  assert.ok(!rank.bestQuote(ps.at(-1).text, ['manual']).includes('Operations Manual'));
+  rank.learnBoilerplate([]);
+});
+
+test('AI: NOT_FOUND is understood, made-up sentences dropped, Hebrew kept', () => {
+  assert.ok(ans.notFound('NOT_FOUND'));
+  assert.ok(!ans.notFound('The valve closes [1].'));
+  const srcs = [{ text: 'The isolation valve separates the left and right bleed ducts.' }];
+  const out = ans.attachCites('The isolation valve separates the bleed ducts. Pilots should always consult the airline training department for guidance.', srcs);
+  assert.match(out, /bleed ducts \[1\]\./);
+  assert.ok(!/training department/.test(out), 'unsupported sentence dropped');
+  assert.match(ans.attachCites('השסתום מפריד בין הצינורות.', srcs), /השסתום/);
+  assert.match(ans.messages('q', [])[0].content, /ONE sentence that directly answers/);
+});
+
+test('an echoed excerpt title is not part of the answer', () => {
+  const out = ans.attachCites('FCOM 2.20.5 — AIR SYSTEMS\nThe isolation valve closes when both pack switches are ON [1].', [{ text: 'x' }]);
+  assert.equal(out, 'The isolation valve closes when both pack switches are ON [1].');
 });

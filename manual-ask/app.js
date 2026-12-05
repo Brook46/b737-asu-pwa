@@ -6,13 +6,13 @@
 // highlighter. Manuals in IndexedDB, notes and highlights in localStorage:
 // nothing is sent anywhere.
 import * as pdfjs from './vendor/pdfjs/pdf.min.mjs?v=1';
-import * as lib from './modules/library.js?v=11';
-import * as chunk from './modules/chunk.js?v=11';
-import * as search from './modules/search.js?v=11';
-import * as rank from './modules/rank.js?v=11';
-import * as he from './modules/hebrew.js?v=11';
-import * as answer from './modules/answer.js?v=11';
-import * as ai from './modules/ai.js?v=11';
+import * as lib from './modules/library.js?v=15';
+import * as chunk from './modules/chunk.js?v=15';
+import * as search from './modules/search.js?v=15';
+import * as rank from './modules/rank.js?v=15';
+import * as he from './modules/hebrew.js?v=15';
+import * as answer from './modules/answer.js?v=15';
+import * as ai from './modules/ai.js?v=15';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdfjs/pdf.worker.min.mjs', import.meta.url).href;
 
@@ -234,12 +234,18 @@ async function ask(q, { voice = false } = {}) {
     try { sq = await ai.keywords(q); hits = search.search(sq, 8, only()); } catch {}
   }
   t.terms = rank.queryTerms(sq);
-  t.refs = hits.map(h => ({ fileId: h.passage.fileId, manual: h.passage.manual, label: h.passage.label, section: h.passage.section, page: h.passage.page, quote: rank.bestQuote(h.passage.text, t.terms), text: h.passage.text }));
+  t.refs = hits.map(h => ({ fileId: h.passage.fileId, manual: h.passage.manual, label: h.passage.label, section: h.passage.section, page: h.passage.page, cover: h.cover, quote: rank.bestQuote(h.passage.text, t.terms), text: h.passage.text }));
   t.points = rank.insight(hits.map(h => ({ ...h, terms: t.terms }))).map(pt => ({ quote: pt.quote, ref: pt.source }));
   t.ai = { state: t.refs.length && ai.enabled() && ai.supported() ? 'loading' : 'off', text: '' };
   paintThread(true);
   if (t.ai.state === 'loading') await writeAnswer(t);
-  else if (voice) speakTurn(t);
+}
+// What the AI reads: only the best-matching pages (those with nearly all your
+// words, at most 3), each cut down to the sentences about your question.
+function aiSources(t) {
+  let k = 0;
+  while (k < Math.min(3, t.refs.length) && (k === 0 || (t.refs[k].cover ?? 1) >= 0.67)) k++;
+  return t.refs.slice(0, k).map(r => ({ ...r, text: rank.focus(r.text || r.quote, t.terms) || r.quote }));
 }
 async function writeAnswer(t) {
   const paint = () => paintTurn(t);
@@ -247,13 +253,11 @@ async function writeAnswer(t) {
     if (!ai.ready()) { t.ai.msg = 'Warming up the AI on this iPad…'; paint(); await ai.load((f) => { t.ai.msg = f < 1 ? `Warming up the AI… ${Math.round(f * 100)}%` : 'Writing…'; paint(); }); }
     t.ai.state = 'writing'; t.ai.msg = ''; paint();
     let last = 0;
-    await ai.write(t.q, t.refs.slice(0, 5), (txt) => { t.ai.text = txt; const now = performance.now(); if (now - last > 80) { last = now; paint(); } });
-    t.ai.state = 'done'; paint(); paintAiChip();
-    if (t.voice) speakTurn(t);
+    await ai.write(t.q, aiSources(t), (txt) => { t.ai.text = txt; const now = performance.now(); if (now - last > 80) { last = now; paint(); } });
+    t.ai.state = answer.notFound(t.ai.text) ? 'notfound' : 'done'; paint(); paintAiChip();
   } catch (err) {
     t.ai = { state: 'error', text: '', msg: `The AI couldn’t answer (${err?.message || err}). The quotes below are from the manuals.` };
     paint();
-    if (t.voice) speakTurn(t);
   }
 }
 function answerHtml(t, ti) {
@@ -273,9 +277,13 @@ function answerHtml(t, ti) {
     let top;
     if (a.state === 'loading' || (a.state === 'writing' && !a.text)) top = `<div class="writing"><i></i><i></i><i></i></div>${a.msg ? `<div class="writing-note">${esc(a.msg)}</div>` : ''}`;
     else if (a.state === 'error') top = `<p class="nothing">${esc(a.msg)}</p>`;
-    else top = `<div class="a-ai" dir="${dir(a.text)}">${answer.citeHtml(answer.attachCites(a.text, t.refs.slice(0, 5)), Math.min(5, t.refs.length), cite)}</div>`;
-    body = `<div class="a-label"><span class="spark">✦</span>${a.state === 'error' ? 'From the manuals' : 'AI answer · check the sources'}</div>${top}
-      ${a.state === 'error' ? `<div class="a-quotes">${quotes}</div>` : `<details class="more"><summary>The manual’s words</summary><div class="a-quotes">${quotes}</div></details>`}`;
+    else if (a.state === 'notfound') top = `<p class="nothing">${he.isHebrew(t.q) ? 'העמודים שנמצאו לא עונים על זה ישירות. אלה הקטעים הקרובים:' : 'The pages found don’t answer this directly. Here is what they say:'}</p>`;
+    else {
+      const srcs = aiSources(t), html = answer.citeHtml(answer.attachCites(a.text, srcs, { drop: a.state === 'done' }), srcs.length, cite);
+      top = html.replace(/<(p|li)>\s*<\/\1>/g, '') ? `<div class="a-ai" dir="${dir(a.text)}">${html}</div>` : `<p class="nothing">The pages found don’t answer this directly.</p>`;
+    }
+    body = `<div class="a-label"><span class="spark">✦</span>${a.state === 'error' || a.state === 'notfound' ? 'From the manuals' : 'AI answer · check the sources'}</div>${top}
+      ${a.state === 'error' || a.state === 'notfound' ? `<div class="a-quotes">${quotes}</div>` : `<details class="more"><summary>The manual’s words</summary><div class="a-quotes">${quotes}</div></details>`}`;
   }
   const saved = notes.some(n => n.turn === t.id), talking = speakingId === t.id;
   const busy = a.state === 'loading' || a.state === 'writing';
@@ -337,7 +345,7 @@ function voiceFor(l) {
 function speakTurn(t) {
   if (!synth) { toast('This device can’t read aloud.'); return; }
   stopSpeaking();
-  const text = t.ai.state === 'done' && t.ai.text ? answer.speakable(t.ai.text) : t.points.map(p => p.quote).join(' ') || (t.refs[0]?.quote || '');
+  const text = t.ai.state === 'done' && t.ai.text ? answer.speakable(answer.attachCites(t.ai.text, aiSources(t))) : t.points.map(p => p.quote).join(' ') || (t.refs[0]?.quote || '');
   if (!text) return;
   const parts = text.match(/[^.!?]+[.!?]*/g) || [text];
   speakingId = t.id; paintTurn(t);
@@ -360,8 +368,6 @@ function stopSpeaking() {
 const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null;
 $('mic').onclick = () => {
-  // A word to the speech engine now, inside the tap, so the answer may be read aloud later.
-  try { if (synth && !synth.speaking) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; synth.speak(u); } } catch {}
   if (rec) { rec.stop(); return; }
   if (!Rec) { $('q').focus(); toast('Tap the microphone on the keyboard to dictate.'); return; }
   rec = new Rec();
@@ -400,7 +406,7 @@ async function openAiSheet() {
       <span><b>${m.name} · ${m.size}</b><small>${m.note}${have[k] ? ' · on this iPad' : ''}</small></span></label>`).join('');
     const on = ai.enabled();
     $('ai-msg').textContent = msg || (!ai.supported() ? 'This iPad’s Safari can’t run it yet (it needs WebGPU, iPadOS 26).' : on ? (ai.ready() ? 'On and ready.' : 'On — it wakes up with your next question.') : '');
-    $('ai-btns').innerHTML = `${on || have.standard || have.light ? '<button type="button" class="btn danger" data-m="remove">Remove from iPad</button>' : ''}
+    $('ai-btns').innerHTML = `${on || Object.values(have).some(Boolean) ? '<button type="button" class="btn danger" data-m="remove">Remove from iPad</button>' : ''}
       ${on ? '<button type="button" class="btn" data-m="off">Turn off</button>' : ''}
       <button type="button" class="btn" data-m="close">Close</button>
       ${ai.supported() && !(on && aiPick === ai.modelKey() && ai.ready()) ? `<button type="button" class="btn primary" data-m="on">${have[aiPick] ? 'Turn on' : 'Download and turn on'}</button>` : ''}`;

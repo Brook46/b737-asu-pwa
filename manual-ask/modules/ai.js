@@ -1,10 +1,11 @@
 // ai.js — the optional on-device AI (WebLLM). Downloaded once on Wi-Fi from
 // the model's public host (Hugging Face) and kept on this iPad; after that it
 // works offline. Your manuals' text only ever goes into this local model.
-import * as answer from './answer.js?v=11';
+import * as answer from './answer.js?v=15';
 
 export const MODELS = {
   standard: { id: 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC', name: 'Standard', size: '≈1 GB', note: 'Hebrew and English' },
+  best: { id: 'Qwen2.5-3B-Instruct-q4f16_1-MLC', name: 'Best', size: '≈2 GB', note: 'Clearest answers, Hebrew and English — iPad Pro / Air (M chip)' },
   light: { id: 'Llama-3.2-1B-Instruct-q4f16_1-MLC', name: 'Light', size: '≈0.7 GB', note: 'English, for smaller iPads' },
 };
 const KEY = 'ma.ai';
@@ -18,7 +19,7 @@ export const modelKey = () => cfg().model || 'standard';
 export const ready = () => !!engine && loadedId === MODELS[modelKey()].id;
 export const busyLoading = () => !!loading;
 
-async function lib() { return webllm ||= await import('../vendor/web-llm/index.js?v=11'); }
+async function lib() { return webllm ||= await import('../vendor/web-llm/index.js?v=15'); }
 export async function downloaded(key = modelKey()) {
   try { return await (await lib()).hasModelInCache(MODELS[key].id); } catch { return false; }
 }
@@ -61,7 +62,7 @@ export async function keywords(q) {
 // The written answer, streamed: onText(full text so far).
 export async function write(q, sources, onText, signal) {
   const e = await load();
-  const stream = await e.chat.completions.create({ messages: answer.messages(q, sources), temperature: 0.2, max_tokens: 380, stream: true });
+  const stream = await e.chat.completions.create({ messages: answer.messages(q, sources), temperature: 0, frequency_penalty: 0.3, max_tokens: 260, stream: true });
   let text = '';
   for await (const chunk of stream) {
     if (signal?.aborted) { try { e.interruptGenerate(); } catch {} break; }

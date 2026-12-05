@@ -1,7 +1,7 @@
 // search.js — keyword search over the passages (MiniSearch, vendored), then
 // re-ranked by rank.js: question words dropped, fuzzy only for long words,
 // closeness and phrase count, contents pages pushed down, weak hits cut.
-import * as rank from './rank.js?v=11';
+import * as rank from './rank.js?v=15';
 
 let MS = null, index = null, byId = new Map();
 
@@ -33,6 +33,7 @@ export async function build(passages) {
     },
   });
   byId = new Map(passages.map(p => [p.id, p]));
+  rank.learnBoilerplate(passages);
   index.addAll(passages);
   return passages.length;
 }
