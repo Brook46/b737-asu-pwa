@@ -416,3 +416,28 @@ test('defaults: bottom bar and apps', async () => {
   la.seed();
   assert.deepEqual(la.list().map(a => a.name), ['Update all', 'SkyPath Pro']);
 });
+
+// v356 — backup on an Android phone: "Backup failed: permission denied"
+// (Chrome won't share .json); a backup sent on through Mail / WhatsApp
+// couldn't be read on another device (BOM / .txt / picker filter).
+test('backup file shares on Android as .txt, else downloads; parse tolerates a BOM', async () => {
+  const sf = await import('../flight-card-pwa/modules/share-file.js');
+  const shared = [];
+  const nav = { userAgent: 'Mozilla/5.0 (Linux; Android 14) Chrome/130', platform: 'Linux armv8l', maxTouchPoints: 5,
+    canShare: ({ files }) => true,
+    share: async ({ files }) => { if (/json/.test(files[0].type)) { const e = new Error('Permission denied'); e.name = 'NotAllowedError'; throw e; } shared.push(files[0]); } };
+  const saved = globalThis.navigator;
+  Object.defineProperty(globalThis, 'navigator', { value: nav, configurable: true });
+  try {
+    assert.equal(await sf.shareFile('{"a":1}', 'flightcard-backup-2026-12-06-3legs.json'), 'shared');
+    assert.equal(shared[0].name, 'flightcard-backup-2026-12-06-3legs.txt');
+    assert.equal(shared[0].type, 'text/plain');
+    assert.equal(await shared[0].text(), '{"a":1}', 'same content');
+    // The pilot closing the sheet is not an error to report.
+    nav.share = async () => { const e = new Error('x'); e.name = 'AbortError'; throw e; };
+    await assert.rejects(sf.shareFile('{}', 'b.json'), { name: 'AbortError' });
+  } finally { Object.defineProperty(globalThis, 'navigator', { value: saved, configurable: true }); }
+  const bk = await import('../flight-card-pwa/modules/backup.js');
+  const b = bk.parse('﻿  {"app":"flightcard-backup","v":1,"at":"","counts":{},"keys":{}}\n');
+  assert.equal(b.app, 'flightcard-backup');
+});
