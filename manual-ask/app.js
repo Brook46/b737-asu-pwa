@@ -6,13 +6,13 @@
 // highlighter. Manuals in IndexedDB, notes and highlights in localStorage:
 // nothing is sent anywhere.
 import * as pdfjs from './vendor/pdfjs/pdf.min.mjs?v=1';
-import * as lib from './modules/library.js?v=28';
-import * as chunk from './modules/chunk.js?v=28';
-import * as search from './modules/search.js?v=28';
-import * as rank from './modules/rank.js?v=28';
-import * as he from './modules/hebrew.js?v=28';
-import * as answer from './modules/answer.js?v=28';
-import * as ai from './modules/ai.js?v=28';
+import * as lib from './modules/library.js?v=30';
+import * as chunk from './modules/chunk.js?v=30';
+import * as search from './modules/search.js?v=30';
+import * as rank from './modules/rank.js?v=30';
+import * as he from './modules/hebrew.js?v=30';
+import * as answer from './modules/answer.js?v=30';
+import * as ai from './modules/ai.js?v=30';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdfjs/pdf.worker.min.mjs', import.meta.url).href;
 
@@ -35,6 +35,10 @@ const ICON = {
   light: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
   dark: '<svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>',
   cockpit: '<svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 13l4-4M7 13h1M16 13h1M12 8v1"/></svg>',
+  edit: '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg>',
+  redo: '<svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>',
+  alert: '<svg viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg>',
+  tag: '<svg viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/></svg>',
 };
 const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
@@ -85,6 +89,8 @@ const only = () => off.size ? new Set(manuals.filter(m => !off.has(m.id)).map(m 
 const badge = (m) => `<span class="badge ${mcls(m.manual)}${off.has(m.id) ? ' off' : ''}">${esc(m.manual.replace(' ', ''))}</span>`;
 async function refresh() {
   manuals = await lib.files();
+  noticeChanges(); paintNotes();
+  dtabs = dtabs.filter(d => manuals.some(m => m.id === d.fileId)); saveTabs(); paintDocTabs();
   $('lib-list').innerHTML = manuals.map(m => `<div class="src-row"><button type="button" class="src-open" data-open="${esc(m.id)}" aria-label="Open ${esc(m.name)}">${badge(m)}
       <span class="src-name"><b>${esc(m.name.replace(/\.pdf$/i, ''))}</b><small>${m.revision ? esc(m.revision) + ' · ' : ''}${m.pages} pages</small></span></button>
       <button type="button" class="src-del" data-del="${esc(m.id)}" aria-label="Remove ${esc(m.name)}">${ICON.trash}</button>
@@ -97,6 +103,26 @@ async function refresh() {
   $('status').textContent = manuals.length ? `${[...new Set(used.map(m => m.manual))].join(' · ') || 'No source ticked'} · ${n.toLocaleString()} passages · on this iPad` : 'On this iPad';
   if (!manuals.length) { tab('sources'); setClosed('src', false); }
   if (!turns.length) paintWelcome();
+}
+// A manual added, removed or replaced (a new revision) since last time:
+// say which, and mark the answers that came from before.
+function noticeChanges() {
+  const now = manuals.map(m => ({ id: m.id, manual: m.manual, rev: m.revision || '' }));
+  const before = store.get('ma.libKnown', null);
+  store.set('ma.libKnown', now);
+  if (!before) return;
+  const was = new Set(before.map(x => x.id)), is = new Set(now.map(x => x.id));
+  const gone = before.filter(x => !is.has(x.id)), added = now.filter(x => !was.has(x.id));
+  if (!gone.length && !added.length) return;
+  const types = [...new Set([...gone, ...added].map(x => x.manual))];
+  const msg = types.map(ty => {
+    const g = gone.filter(x => x.manual === ty), a = added.filter(x => x.manual === ty);
+    if (g.length && a.length) return `${ty} replaced${a[0].rev ? ' (' + a[0].rev + ')' : ''}`;
+    return a.length ? `${ty} added` : `${ty} removed`;
+  }).join(' · ');
+  const affected = turns.length + notes.filter(n => n.kind === 'answer').length;
+  toast(`${msg}.${affected ? ' Earlier answers are marked — tap Refresh to answer them again.' : ''}`, 6000);
+  paintNotes(); if (turns.length) paintThread();
 }
 $('lib-list').addEventListener('click', async (e) => {
   const o = e.target.closest('[data-open]'); if (o) { openManual(o.dataset.open); return; }
@@ -222,17 +248,21 @@ function paintWelcome() {
   $('clear').hidden = true;
 }
 
-async function ask(q) {
+// A question → its answer. With t0 (Edit / Refresh) the same turn is answered
+// again in place, with the manuals as they are now.
+async function ask(q, t0) {
   q = String(q || '').trim(); if (!q) return;
   stopSpeaking();
   let { sq, hits } = searchFor(q);
-  const t = { id: 't' + Date.now().toString(36), q, terms: rank.queryTerms(sq), refs: [], points: [], ai: { state: 'off', text: '' } };
-  turns.push(t);
+  const t = t0 || { id: 't' + Date.now().toString(36) };
+  Object.assign(t, { q, terms: rank.queryTerms(sq), refs: [], points: [], ai: { state: 'off', text: '' }, searched: null, wide: false, lib: libSig(), editing: false });
+  if (!t0) turns.push(t);
+  const paintAll = () => t0 ? paintThread() : paintThread(true);
   const useAi = ai.enabled() && ai.supported();
   // A complex (or Hebrew) question: the AI first turns it into a few searches
   // in the manual's own terms; the results are merged with the plain search.
   if (useAi && (t.terms.length >= 5 || he.isHebrew(q) || hits.length < 2)) {
-    t.ai = { state: 'loading', text: '', msg: 'Understanding the question…' }; paintThread(true);
+    t.ai = { state: 'loading', text: '', msg: 'Understanding the question…' }; paintAll();
     try {
       if (!ai.ready()) await ai.load((f) => { t.ai.msg = f < 1 ? `Warming up the AI… ${Math.round(f * 100)}%` : 'Understanding the question…'; paintTurn(t); });
       t.ai.msg = 'Searching the manuals…'; paintTurn(t);
@@ -245,8 +275,22 @@ async function ask(q) {
   t.refs = hits.map(h => ({ fileId: h.passage.fileId, manual: h.passage.manual, label: h.passage.label, section: h.passage.section, page: h.passage.page, cover: h.cover, quote: rank.bestQuote(h.passage.text, t.terms), text: h.passage.text }));
   t.points = rank.insight(hits.map(h => ({ ...h, terms: quoteTerms }))).map(pt => ({ quote: pt.quote, ref: pt.source }));
   t.ai = { state: t.refs.length && useAi ? 'loading' : 'off', text: '' };
-  paintThread(true);
+  paintAll();
   if (t.ai.state === 'loading') await writeAnswer(t);
+  syncSaved(t);
+}
+// The manuals on this iPad, as one string: an answer remembers it, so it
+// can say when a manual was added, removed or replaced since.
+const libSig = () => manuals.map(m => m.id).sort().join('|');
+function libChange(t) {
+  if (!t.lib || t.lib === libSig()) return '';
+  const now = new Set(manuals.map(m => m.id));
+  const gone = [...new Set(t.refs.filter(r => !now.has(r.fileId)).map(r => r.manual))];
+  const was = new Set(t.lib.split('|'));
+  const added = [...new Set(manuals.filter(m => !was.has(m.id)).map(m => m.manual))];
+  if (gone.length) return `${gone.join(', ')} changed since this answer`;
+  if (added.length) return `${added.join(', ')} added since this answer`;
+  return 'Your manuals changed since this answer';
 }
 // What the AI reads: only the best-matching pages (those with nearly all your
 // words, at most 3), each cut down to the sentences about your question.
@@ -306,25 +350,26 @@ function answerHtml(t, ti) {
     main = pts.length
       ? `<div class="a-main quoted">${pts.map(pt => `<p>${esc(rank.cleanQuote(pt.quote))}</p>`).join('')}</div>`
       : `<p class="nothing">${isHe ? 'אין משפט שעונה ישירות — העמודים האלה מזכירים את זה:' : 'No sentence answers it directly — these pages mention it:'}</p>`;
-    note = a.state === 'error' ? esc(a.msg) : a.state === 'notfound' ? (isHe ? 'ה-AI לא מצא תשובה ישירה — אלה מילות הספר' : 'The AI found no direct answer — these are the manual’s words') : (isHe ? 'מילות הספר' : 'The manual’s words');
+    note = a.state === 'error' ? esc(a.msg) : a.state === 'notfound' ? (isHe ? 'ה-AI לא מצא תשובה ישירה — אלה מילות הספר' : 'The AI found no direct answer — these are the manual’s words') : (pts.length ? (isHe ? 'מילות הספר' : 'The manual’s words') : '');
   }
   const ref = (i, quote, big) => { const r = t.refs[i]; const sec = cap(r.section);
     return `<button type="button" class="ref${big ? '' : ' sm'} ${mcls(r.manual)}" data-t="${ti}" data-r="${i}"${quote ? ` data-q="${esc(quote)}"` : ''}><span class="m">${esc(r.manual)}</span><span class="w">${esc(sec || 'Page')}</span>${r.label ? `<span class="pg">${esc(r.label)}</span>` : `<span class="pg">p. ${r.page}</span>`}<span class="go">›</span></button>`; };
   const used = busy ? [] : usedRefs(t);
+  const changed = busy ? '' : libChange(t);
   const rest = t.refs.map((r, i) => i).filter(i => !used.some(u => u.i === i));
   const saved = notes.some(n => n.turn === t.id), talking = speakingId === t.id;
-  return `${main}
+  return `${changed ? `<div class="changed">${ICON.alert}<span>${esc(changed)}.</span><button type="button" class="ghost" data-again="${ti}">${ICON.redo}Refresh</button></div>` : ''}${main}
+    <div class="a-foot"${busy ? ' hidden' : ''}>
+      <div class="a-actions">
+        <button type="button" class="pill${talking ? ' on' : ''}" data-speak="${ti}" aria-label="${talking ? 'Stop' : 'Listen'}">${talking ? ICON.stop + 'Stop' : ICON.speak + 'Listen'}</button>
+        ${talking ? `<button type="button" class="pill" data-rate="${ti}" aria-label="Reading speed">${rate}×</button>` : ''}
+        <button type="button" class="pill${saved ? ' done' : ''}" data-save="${ti}">${saved ? ICON.check + 'Saved' : ICON.pin + 'Save'}</button>
+        <button type="button" class="pill" data-copy="${ti}">${ICON.copy}Copy</button>
+      </div>
+    </div>
     ${used.length ? `<div class="refs">${used.map(u => ref(u.i, u.quote, true)).join('')}</div>` : ''}
     ${!busy && rest.length ? `<details class="more"><summary>${isHe ? `עוד ${rest.length} עמודים` : `${rest.length} more page${rest.length > 1 ? 's' : ''}`}</summary><div class="refs list">${rest.map(i => ref(i, '', false)).join('')}</div></details>` : ''}
-    <div class="a-foot"${busy ? ' hidden' : ''}>
-      <span class="a-note">${note}</span>
-      <div class="a-actions">
-        <button type="button" class="pill${talking ? ' on' : ''}" data-speak="${ti}" aria-label="${talking ? 'Stop' : 'Listen'}">${talking ? ICON.stop : ICON.speak}</button>
-        ${talking ? `<button type="button" class="pill" data-rate="${ti}" aria-label="Reading speed">${rate}×</button>` : ''}
-        <button type="button" class="pill${saved ? ' done' : ''}" data-save="${ti}" aria-label="${saved ? 'Saved' : 'Save to note'}">${saved ? ICON.check : ICON.pin}</button>
-        <button type="button" class="pill" data-copy="${ti}" aria-label="Copy">${ICON.copy}</button>
-      </div>
-    </div>`;
+    ${!busy && note ? `<div class="a-note">${note}</div>` : ''}`;
 }
 function paintTurn(t) {
   const ti = turns.indexOf(t), el = $('ans-' + t.id);
@@ -335,13 +380,29 @@ function paintTurn(t) {
 }
 function paintThread(scroll) {
   if (!turns.length) { paintWelcome(); return; }
-  $('thread').innerHTML = turns.map((t, i) => `<div class="q-bubble" dir="${dir(t.q)}">${esc(t.q)}</div><div class="answer" id="ans-${t.id}">${answerHtml(t, i)}</div>`).join('');
+  $('thread').innerHTML = turns.map((t, i) => `${qHtml(t, i)}<div class="answer" id="ans-${t.id}">${answerHtml(t, i)}</div>`).join('');
   $('clear').hidden = false;
   if (scroll) {
     const qs = $('thread').querySelectorAll('.q-bubble');
     qs[qs.length - 1]?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
 }
+// The question, with Edit and Refresh beside it (or the edit box).
+function qHtml(t, i) {
+  if (t.editing) return `<form class="q-edit" data-qedit="${i}"><input type="text" dir="auto" value="${esc(t.q)}" enterkeyhint="send" aria-label="Edit the question" />
+    <button type="button" class="ghost" data-qcancel="${i}">Cancel</button><button type="submit" class="btn primary">Ask</button></form>`;
+  const busy = t.ai.state === 'loading' || t.ai.state === 'writing';
+  return `<div class="q-row"><div class="q-tools"${busy ? ' hidden' : ''}>
+      <button type="button" class="q-tool" data-edit="${i}" aria-label="Edit the question" title="Edit">${ICON.edit}</button>
+      <button type="button" class="q-tool" data-again="${i}" aria-label="Ask again" title="Ask again">${ICON.redo}</button></div>
+    <div class="q-bubble" dir="${dir(t.q)}">${esc(t.q)}</div></div>`;
+}
+$('thread').addEventListener('submit', (e) => {
+  const f = e.target.closest('[data-qedit]'); if (!f) return;
+  e.preventDefault();
+  const t = turns[+f.dataset.qedit], q = f.querySelector('input').value.trim();
+  if (q) ask(q, t); else { t.editing = false; paintThread(); }
+});
 $('composer').addEventListener('submit', (e) => {
   e.preventDefault();
   const q = $('q').value; $('q').value = ''; $('q').blur();
@@ -350,6 +411,10 @@ $('composer').addEventListener('submit', (e) => {
 $('clear').onclick = () => { stopSpeaking(); turns = []; paintThread(); };
 $('thread').addEventListener('click', (e) => {
   const s = e.target.closest('[data-ask]'); if (s) { ask(s.dataset.ask); return; }
+  const ed = e.target.closest('[data-edit]');
+  if (ed) { const t = turns[+ed.dataset.edit]; stopSpeaking(); t.editing = true; paintThread(); const inp = $('thread').querySelector('.q-edit input'); inp?.focus(); inp?.setSelectionRange(inp.value.length, inp.value.length); return; }
+  const qc = e.target.closest('[data-qcancel]'); if (qc) { turns[+qc.dataset.qcancel].editing = false; paintThread(); return; }
+  const ag = e.target.closest('[data-again]'); if (ag) { const t = turns[+ag.dataset.again]; ask(t.q, t); return; }
   const c = e.target.closest('[data-r]');
   if (c) { const t = turns[+c.dataset.t], r = t.refs[+c.dataset.r]; openPage({ ...r, quote: c.dataset.q || r.quote, terms: t.terms }); return; }
   const sp = e.target.closest('[data-speak]');
@@ -357,13 +422,13 @@ $('thread').addEventListener('click', (e) => {
   const rt = e.target.closest('[data-rate]');
   if (rt) { rate = RATES[(RATES.indexOf(rate) + 1) % RATES.length] || 1; store.set('ma.rate', rate); speakTurn(turns[+rt.dataset.rate]); return; }
   const sv = e.target.closest('[data-save]');
-  if (sv) { saveAnswer(turns[+sv.dataset.save]); paintThread(); return; }
+  if (sv) { const t = turns[+sv.dataset.save]; const n = notes.find(x => x.turn === t.id); if (n) openNoteMeta(n); else { saveAnswer(t); paintThread(); openNoteMeta(notes[0]); } return; }
   const cp = e.target.closest('[data-copy]');
   if (cp) {
     const t = turns[+cp.dataset.copy];
     const main = t.ai.state === 'done' ? answer.speakable(answer.attachCites(t.ai.text, aiSources(t))) : t.points.slice(0, 2).map(pt => rank.cleanQuote(pt.quote)).join('\n');
     const txt = `${t.q}\n\n${main}\n\n${usedRefs(t).map(u => { const r = t.refs[u.i]; return `${r.manual}${r.section ? ' · ' + cap(r.section) : ''}${r.label ? ' · ' + r.label : ''}`; }).join('\n')}`;
-    navigator.clipboard?.writeText(txt).then(() => { cp.innerHTML = ICON.check; setTimeout(() => { cp.innerHTML = ICON.copy; }, 1500); }).catch(() => {});
+    navigator.clipboard?.writeText(txt).then(() => { cp.innerHTML = ICON.check + 'Copied'; setTimeout(() => { cp.innerHTML = ICON.copy + 'Copy'; }, 1500); }).catch(() => {});
   }
 });
 
@@ -514,26 +579,93 @@ let marks = store.get('ma.marks', {});   // `${fileId}:${page}` → { itemIndex:
 const saveNotes = () => store.set('ma.notes', notes);
 function saveAnswer(t) {
   if (notes.some(n => n.turn === t.id)) return;
-  notes.unshift({ id: 'n' + Date.now().toString(36), kind: 'answer', turn: t.id, q: t.q, terms: t.terms, refs: t.refs.map(({ text, ...r }) => r), points: t.points, ai: t.ai.state === 'done' ? t.ai.text : '', at: Date.now() });
+  notes.unshift({ id: 'n' + Date.now().toString(36), kind: 'answer', turn: t.id, at: Date.now(), color: '', group: '' });
+  syncSaved(t);
+}
+// A saved answer follows its question when it is edited or refreshed.
+function syncSaved(t) {
+  const n = notes.find(x => x.turn === t.id); if (!n) return;
+  Object.assign(n, { q: t.q, terms: t.terms, refs: t.refs.map(({ text, ...r }) => r), points: t.points, ai: t.ai.state === 'done' ? t.ai.text : '', lib: t.lib, at: Date.now() });
   saveNotes(); paintNotes();
+}
+// Colours and subjects, as in Flight Card's notes.
+const NOTE_COLOURS = [
+  ['yellow', '#facc15', 'Yellow'], ['orange', '#f97316', 'Orange'], ['red', '#ef4444', 'Red'], ['pink', '#ec4899', 'Pink'],
+  ['purple', '#a855f7', 'Purple'], ['blue', '#3b82f6', 'Blue'], ['green', '#22c55e', 'Green'], ['grey', '#9ca3af', 'Grey'],
+];
+const noteColour = (k) => NOTE_COLOURS.find(c => c[0] === k);
+let notesView = store.get('ma.notesView', 'all');   // all | subject | colour
+let notesFold = new Set(store.get('ma.notesFold', []));
+function noteCard(n, i) {
+  const c = noteColour(n.color), style = c ? ` style="--tc:${c[1]}"` : '';
+  const tag = `<button type="button" class="nt" data-meta="${i}" aria-label="Colour and subject">${ICON.tag}</button>`;
+  const sub = n.group && notesView !== 'subject' ? `<span class="n-sub">${esc(n.group)}</span>` : '';
+  if (n.kind === 'answer') {
+    const changed = n.lib && n.lib !== libSig();
+    return `<div class="note${c ? ' tinted' : ''}" data-note="${i}"${style}><button type="button" class="x" data-xn="${i}" aria-label="Delete note">${ICON.x}</button>${tag}
+      <div class="kind">${ICON.pin}Saved answer${sub}</div><h4 dir="${dir(n.q)}">${esc(n.q)}</h4><p dir="auto">${esc(n.ai ? answer.speakable(answer.attachCites(n.ai, [])) : rank.cleanQuote(n.points?.[0]?.quote || n.refs?.[0]?.quote || ''))}</p>
+      ${changed ? `<div class="n-changed">${ICON.alert}Manuals changed — open to refresh</div>` : ''}</div>`;
+  }
+  const words = n.snips || [];
+  return `<div class="note${c ? ' tinted' : ''}" data-note="${i}"${style}><button type="button" class="x" data-xn="${i}" aria-label="Delete highlight">${ICON.x}</button>${tag}
+    <div class="kind">${ICON.marker}Highlight${sub}</div><h4>${esc(n.manual)}${n.label ? ' ' + esc(n.label) : ''} · page ${n.page}</h4>
+    <p>${words.map(w => `<span class="c-${esc(w.c)}">${esc(w.t)}</span>`).join(' … ') || '<i>(empty)</i>'}</p></div>`;
 }
 function paintNotes() {
   const box = $('notes');
   $('notes-count').textContent = notes.length || '';
   if (!notes.length) {
-    box.innerHTML = `<div class="note-empty">${ICON.marker}<br>Saved answers and your highlights show here.<br>Tap <b>Save to note</b> under an answer, or pick a colour on a page and brush over the words.</div>`;
+    box.innerHTML = `<div class="note-empty">${ICON.marker}<br>Saved answers and your highlights show here.<br>Tap <b>Save</b> under an answer, or pick a colour on a page and brush over the words.</div>`;
     return;
   }
-  box.innerHTML = notes.map((n, i) => {
-    if (n.kind === 'answer') return `<div class="note" data-note="${i}"><button type="button" class="x" data-xn="${i}" aria-label="Delete note">${ICON.x}</button>
-      <div class="kind">${ICON.pin}Saved answer</div><h4 dir="${dir(n.q)}">${esc(n.q)}</h4><p dir="auto">${esc(n.ai ? answer.speakable(n.ai) : n.points[0]?.quote || n.refs[0]?.quote || '')}</p></div>`;
-    const words = n.snips || [];
-    return `<div class="note" data-note="${i}"><button type="button" class="x" data-xn="${i}" aria-label="Delete highlight">${ICON.x}</button>
-      <div class="kind">${ICON.marker}Highlight</div><h4>${esc(n.manual)}${n.label ? ' ' + esc(n.label) : ''} · page ${n.page}</h4>
-      <p>${words.map(w => `<span class="c-${esc(w.c)}">${esc(w.t)}</span>`).join(' … ') || '<i>(empty)</i>'}</p></div>`;
+  const seg = `<div class="n-views" role="tablist">${[['all', 'All'], ['subject', 'Subject'], ['colour', 'Colour']].map(([k, l]) => `<button type="button" data-nview="${k}" class="${notesView === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  const list = notes.map((n, i) => ({ n, i }));
+  if (notesView === 'all') { box.innerHTML = seg + list.map(x => noteCard(x.n, x.i)).join(''); return; }
+  const groups = new Map();
+  if (notesView === 'colour') {
+    for (const [k, hex, name] of NOTE_COLOURS) groups.set('c:' + k, { name, hex, items: [] });
+    groups.set('c:', { name: 'No colour', hex: '', items: [] });
+    for (const x of list) groups.get('c:' + (noteColour(x.n.color) ? x.n.color : '')).items.push(x);
+  } else {
+    for (const x of list) { const k = 's:' + (x.n.group || '').toLowerCase(); if (!groups.has(k)) groups.set(k, { name: x.n.group || 'No subject', hex: '', items: [] }); groups.get(k).items.push(x); }
+    const none = groups.get('s:'); if (none) { groups.delete('s:'); groups.set('s:', none); }
+  }
+  box.innerHTML = seg + [...groups].filter(([, g]) => g.items.length).map(([k, g]) => {
+    const folded = notesFold.has(notesView + k);
+    return `<div class="n-group${folded ? ' folded' : ''}"><button type="button" class="n-ghead" data-nfold="${esc(notesView + k)}" aria-expanded="${!folded}">
+      ${g.hex ? `<span class="n-gdot" style="--tc:${g.hex}"></span>` : ''}<span>${esc(g.name)}</span><span class="n-gcount">${g.items.length}</span><span class="n-gchev">▾</span></button>
+      <div class="n-gbody">${g.items.map(x => noteCard(x.n, x.i)).join('')}</div></div>`;
   }).join('');
 }
+let metaNote = null, metaColour = '';
+function openNoteMeta(n) {
+  if (!n) return;
+  metaNote = n; metaColour = noteColour(n.color) ? n.color : '';
+  $('nm-what').textContent = n.kind === 'answer' ? n.q : `${n.manual}${n.label ? ' ' + n.label : ''} · page ${n.page}`;
+  $('nm-group').value = n.group || '';
+  const subjects = [...new Set(notes.map(x => x.group).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  $('nm-groups').innerHTML = subjects.map(g => `<option value="${esc(g)}"></option>`).join('');
+  $('nm-subjects').innerHTML = subjects.map(g => `<button type="button" class="nm-subj" data-nsubj="${esc(g)}">${esc(g)}</button>`).join('');
+  paintMetaColours();
+  $('note-meta').hidden = false;
+}
+function paintMetaColours() {
+  $('nm-colours').innerHTML = `<button type="button" class="nm-sw none${metaColour ? '' : ' on'}" data-ncol="" aria-label="No colour">∅</button>`
+    + NOTE_COLOURS.map(([k, hex, name]) => `<button type="button" class="nm-sw${metaColour === k ? ' on' : ''}" data-ncol="${k}" style="--tc:${hex}" aria-label="${name}"></button>`).join('');
+}
+$('note-meta').addEventListener('click', (e) => {
+  const col = e.target.closest('[data-ncol]'); if (col) { metaColour = col.dataset.ncol; paintMetaColours(); return; }
+  const sj = e.target.closest('[data-nsubj]'); if (sj) { $('nm-group').value = sj.dataset.nsubj; return; }
+  const b = e.target.closest('[data-nm]'); if (!b) return;
+  if (b.dataset.nm === 'save' && metaNote) { metaNote.color = metaColour; metaNote.group = $('nm-group').value.trim(); saveNotes(); paintNotes(); }
+  $('note-meta').hidden = true; metaNote = null;
+});
+$('nm-group').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('note-meta').querySelector('[data-nm="save"]').click(); } });
 $('notes').addEventListener('click', (e) => {
+  const v = e.target.closest('[data-nview]'); if (v) { notesView = v.dataset.nview; store.set('ma.notesView', notesView); paintNotes(); return; }
+  const f = e.target.closest('[data-nfold]');
+  if (f) { const k = f.dataset.nfold; notesFold.has(k) ? notesFold.delete(k) : notesFold.add(k); store.set('ma.notesFold', [...notesFold]); paintNotes(); return; }
+  const mt = e.target.closest('[data-meta]'); if (mt) { openNoteMeta(notes[+mt.dataset.meta]); return; }
   const x = e.target.closest('[data-xn]');
   if (x) {
     const n = notes[+x.dataset.xn];
@@ -544,7 +676,7 @@ $('notes').addEventListener('click', (e) => {
   const c = e.target.closest('[data-note]'); if (!c) return;
   const n = notes[+c.dataset.note];
   if (n.kind === 'answer') {
-    if (!turns.some(t => t.id === n.turn)) turns.push({ id: n.turn, q: n.q, terms: n.terms, refs: n.refs, points: n.points, ai: n.ai ? { state: 'done', text: n.ai } : { state: 'off', text: '' } });
+    if (!turns.some(t => t.id === n.turn)) turns.push({ id: n.turn, q: n.q, terms: n.terms, refs: n.refs, points: n.points, lib: n.lib, ai: n.ai ? { state: 'done', text: n.ai } : { state: 'off', text: '' } });
     tab('chat'); paintThread(true);
   } else openPage({ fileId: n.fileId, manual: n.manual, label: n.label, page: n.page });
 });
@@ -580,27 +712,78 @@ async function docOf(fileId) {
   if (!docs.has(fileId)) docs.set(fileId, (async () => pdfjs.getDocument({ data: await (await lib.fileBlob(fileId)).arrayBuffer() }).promise)());
   return docs.get(fileId);
 }
-async function openPage(ref) {
+// Documents open as tabs: a reference always opens a new one (the same
+// manual can be open on several pages), full screen. ⌄ keeps it in the tab
+// strip at the bottom, ✕ closes it.
+let dtabs = store.get('ma.docTabs', []);   // { id, fileId, manual, label, section, page, quote, terms, cur, zoom, top }
+let activeTab = null;
+const saveTabs = () => store.set('ma.docTabs', dtabs);
+function openPage(ref) {
   const m = manuals.find(x => x.id === ref.fileId);
   if (!m) { alert('That manual is no longer on this iPad.'); return; }
+  const tb = { id: 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), fileId: ref.fileId, manual: ref.manual || m.manual, label: ref.label || '', section: ref.section || '',
+    page: ref.page || 1, quote: ref.quote || '', terms: ref.terms || [], cur: ref.page || 1, zoom: 1, top: null };
+  saveActive();
+  dtabs.push(tb);
+  while (dtabs.length > 12) dtabs.splice(dtabs.findIndex(d => d.id !== tb.id), 1);
+  saveTabs();
+  return showTab(tb.id);
+}
+function saveActive() {
+  const tb = dtabs.find(d => d.id === activeTab);
+  if (!tb || !vw || $('viewer').hidden) return;
+  tb.cur = vw.page; tb.zoom = vw.zoom; tb.top = $('v-page').scrollTop; saveTabs();
+}
+async function showTab(id) {
+  const tb = dtabs.find(d => d.id === id); if (!tb) return;
+  if (activeTab !== id) saveActive();
+  releaseView();
+  activeTab = id;
   $('viewer').hidden = false; $('v-toc').hidden = true;
-  const doc = await docOf(ref.fileId);
-  const p1 = await doc.getPage(Math.min(ref.page || 1, doc.numPages));
+  paintDocTabs();
+  const doc = await docOf(tb.fileId);
+  if (activeTab !== id) return;
+  const p1 = await doc.getPage(Math.min(tb.page || 1, doc.numPages));
   const v = p1.getViewport({ scale: 1 });
-  vw = { ref, doc, pages: doc.numPages, page: ref.page || 1, zoom: 1, base: { w: v.width, h: v.height }, st: new Map(), hist: [], seq: 0 };
+  const ref = { fileId: tb.fileId, manual: tb.manual, label: tb.label, section: tb.section, page: tb.page, quote: tb.quote, terms: tb.terms };
+  vw = { ref, doc, pages: doc.numPages, page: tb.cur || tb.page || 1, zoom: tb.zoom || 1, base: { w: v.width, h: v.height }, st: new Map(), hist: [], seq: 0 };
   undo.length = 0; redo.length = 0; paintUndo();
   layout();
-  scrollToPage(vw.page, true);
+  if (tb.top == null) scrollToPage(vw.page, true); else { $('v-page').scrollTop = tb.top; }
   paintBar();
   doc.getOutline().then(o => { $('v-toc-btn').hidden = !(o && o.length); }).catch(() => {});
 }
+function releaseView() { stopReading(); setBrush(null); io?.disconnect(); if (vw) for (const s of vw.st.values()) s.canvas?.remove(); vw = null; }
+// ⌄ — back to the chat; the document stays in the tab strip.
+function minimizeViewer() { saveActive(); releaseView(); $('viewer').hidden = true; paintDocTabs(); }
+// ✕ — this document's tab closes; the next one opens, or the chat.
+function closeTab(id) {
+  const i = dtabs.findIndex(d => d.id === id); if (i < 0) return;
+  dtabs.splice(i, 1); saveTabs();
+  if (id !== activeTab) { paintDocTabs(); return; }
+  activeTab = null;
+  const next = dtabs[Math.min(i, dtabs.length - 1)];
+  if (next && !$('viewer').hidden) showTab(next.id); else { releaseView(); $('viewer').hidden = true; paintDocTabs(); }
+}
+function closeViewer() { if (activeTab) closeTab(activeTab); else minimizeViewer(); }
+function paintDocTabs() {
+  const html = dtabs.map(d => `<div class="dtab ${mcls(d.manual)}${d.id === activeTab && !$('viewer').hidden ? ' on' : ''}" data-dtab="${d.id}" role="button" tabindex="0">
+      <span class="m">${esc(d.manual)}</span><span class="w">${esc(cap(d.section) || d.label || '')}</span><span class="pg">p. ${d.cur || d.page}</span>
+      <button type="button" class="dx" data-dx="${d.id}" aria-label="Close ${esc(d.manual)} page ${d.cur || d.page}">${ICON.x}</button></div>`).join('');
+  $('doc-tabs').innerHTML = html; $('v-tabs').innerHTML = html;
+  $('doc-tabs').hidden = !dtabs.length || !$('viewer').hidden;
+  $('v-tabs').hidden = dtabs.length < 2;
+}
+for (const id of ['doc-tabs', 'v-tabs']) $(id).addEventListener('click', (e) => {
+  const x = e.target.closest('[data-dx]'); if (x) { e.stopPropagation(); closeTab(x.dataset.dx); return; }
+  const t = e.target.closest('[data-dtab]'); if (t && (t.dataset.dtab !== activeTab || $('viewer').hidden)) showTab(t.dataset.dtab);
+});
 // A manual from Sources: where you left it, or its first page.
 function openManual(id) {
   const m = manuals.find(x => x.id === id); if (!m) return;
   const last = store.get('ma.lastPage', {})[id] || 1;
   openPage({ fileId: id, manual: m.manual, label: '', page: Math.min(last, m.pages || 1) });
 }
-function closeViewer() { stopReading(); $('viewer').hidden = true; setBrush(null); io?.disconnect(); if (vw) for (const s of vw.st.values()) s.canvas?.remove(); vw = null; }
 const fitWidth = () => Math.min($('v-page').clientWidth - 24, 1100);
 const scaleOf = () => (fitWidth() / vw.base.w) * vw.zoom;
 
@@ -720,6 +903,8 @@ function paintBar() {
   $('v-back').hidden = !back; if (back) $('v-back').querySelector('span').textContent = `p. ${back.page}`;
   $('v-zoom').hidden = vw.zoom === 1;
   const lp = store.get('ma.lastPage', {}); lp[vw.ref.fileId] = p; store.set('ma.lastPage', lp);
+  const tb = dtabs.find(d => d.id === activeTab);
+  if (tb && tb.cur !== p) { tb.cur = p; saveTabs(); paintDocTabs(); }
 }
 let barT = 0;
 $('v-page').addEventListener('scroll', () => { cancelAnimationFrame(barT); barT = requestAnimationFrame(paintBar); }, { passive: true });
@@ -927,6 +1112,7 @@ $('viewer').addEventListener('click', (e) => {
   const b = e.target.closest('[data-v]'); if (!b || !vw) return;
   const v = b.dataset.v;
   if (v === 'close') { closeViewer(); return; }
+  if (v === 'min') { minimizeViewer(); return; }
   if (v === 'back') { const h = vw.hist.pop(); if (h) { $('v-page').scrollTop = h.top; paintBar(); } return; }
   if (v === 'toc') { toggleToc(); return; }
   if (v === 'read') { if (!rd) pickToRead(); else if (rd.pick) readFrom(currentPage(), null); else stopReading(); return; }
@@ -937,7 +1123,7 @@ $('viewer').addEventListener('click', (e) => {
   if (next >= 1 && next <= vw.pages) { scrollToPage(next); paintBar(); }
 });
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { if (!$('ai-sheet').hidden) $('ai-sheet').hidden = true; else if (!$('viewer').hidden) closeViewer(); return; }
+  if (e.key === 'Escape') { if (!$('note-meta').hidden) $('note-meta').hidden = true; else if (!$('ai-sheet').hidden) $('ai-sheet').hidden = true; else if (!$('viewer').hidden) minimizeViewer(); return; }
   if (!vw || $('viewer').hidden) return;
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? step(redo, undo, 'after') : step(undo, redo, 'before'); }
 });

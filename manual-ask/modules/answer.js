@@ -1,7 +1,7 @@
 // answer.js — the on-device AI's job, as pure logic (no model here):
 // the prompt it gets (only the numbered sources from your manuals), and the
 // [1] [2] references in what it writes turned into tappable numbers.
-import { isHebrew } from './hebrew.js?v=28';
+import { isHebrew } from './hebrew.js?v=30';
 
 // The AI's instructions. Small models need them short, firm and shown by
 // example: the direct answer first, then only the details that matter.

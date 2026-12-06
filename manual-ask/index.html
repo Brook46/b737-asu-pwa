@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light dark" />
 <meta name="theme-color" content="#000000" />
 <title>Ask the manuals</title>
-<link rel="stylesheet" href="app.css?v=28" />
+<link rel="stylesheet" href="app.css?v=30" />
 <script>
   // Follow Flight Card's theme (same origin): Day / Night / Cockpit / Auto.
   try { const t = localStorage.getItem('fc.theme') || 'auto', r = document.documentElement;
@@ -76,6 +76,7 @@
     </aside>
   </div>
 
+  <nav id="doc-tabs" class="doc-tabs" aria-label="Open documents" hidden></nav>
   <nav class="tabs" id="tabs" aria-label="Sections">
     <button type="button" data-tab="sources">Sources</button>
     <button type="button" data-tab="chat" class="on">Chat</button>
@@ -96,17 +97,34 @@
     </div>
   </div>
 
+  <!-- A saved note: colour and subject (as in Flight Card's notes) -->
+  <div id="note-meta" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="nm-h">
+    <div class="m-scrim" data-nm="cancel"></div>
+    <div class="m-card nm-card">
+      <h3 id="nm-h">Colour and subject</h3>
+      <p class="nm-what" id="nm-what"></p>
+      <div class="nm-label">Colour</div>
+      <div class="nm-colours" id="nm-colours"></div>
+      <div class="nm-label">Subject</div>
+      <input id="nm-group" type="text" list="nm-groups" placeholder="e.g. Hydraulics, Engine failure, Sim check" autocomplete="off" />
+      <datalist id="nm-groups"></datalist>
+      <div class="nm-subjects" id="nm-subjects"></div>
+      <div class="m-btns"><button type="button" class="btn" data-nm="cancel">Skip</button><button type="button" class="btn primary" data-nm="save">Save</button></div>
+    </div>
+  </div>
+
   <!-- A source page: opened on the quote, with the highlighter -->
   <div id="viewer" class="viewer" hidden role="dialog" aria-modal="true" aria-label="Manual page">
     <div class="v-scrim" data-v="close"></div>
     <div class="v-panel">
       <div class="v-bar">
-        <button type="button" class="ghost" data-v="close">Done</button>
+        <button type="button" class="icon-btn sm" data-v="min" aria-label="Keep in tabs and go back" title="Keep in tabs"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
         <button type="button" class="v-back" data-v="back" id="v-back" hidden>‹ <span></span></button>
         <span id="v-title" class="v-title"></span>
         <button type="button" class="ghost" data-v="toc" id="v-toc-btn" hidden>Contents</button>
         <button type="button" class="round" data-v="prev" aria-label="Previous page">‹</button>
         <button type="button" class="round" data-v="next" aria-label="Next page">›</button>
+        <button type="button" class="icon-btn sm" data-v="close" aria-label="Close this document" title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </div>
       <div class="v-tools">
         <button type="button" class="dot" data-brush="yellow" aria-label="Yellow highlighter"></button>
@@ -123,9 +141,10 @@
       </div>
       <div id="v-page" class="v-page"></div>
       <div id="v-toc" class="v-toc" hidden></div>
+      <nav id="v-tabs" class="doc-tabs" aria-label="Open documents" hidden></nav>
     </div>
   </div>
 
-  <script type="module" src="app.js?v=28"></script>
+  <script type="module" src="app.js?v=30"></script>
 </body>
 </html>
