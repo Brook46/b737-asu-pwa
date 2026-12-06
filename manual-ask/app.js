@@ -6,13 +6,13 @@
 // highlighter. Manuals in IndexedDB, notes and highlights in localStorage:
 // nothing is sent anywhere.
 import * as pdfjs from './vendor/pdfjs/pdf.min.mjs?v=1';
-import * as lib from './modules/library.js?v=27';
-import * as chunk from './modules/chunk.js?v=27';
-import * as search from './modules/search.js?v=27';
-import * as rank from './modules/rank.js?v=27';
-import * as he from './modules/hebrew.js?v=27';
-import * as answer from './modules/answer.js?v=27';
-import * as ai from './modules/ai.js?v=27';
+import * as lib from './modules/library.js?v=28';
+import * as chunk from './modules/chunk.js?v=28';
+import * as search from './modules/search.js?v=28';
+import * as rank from './modules/rank.js?v=28';
+import * as he from './modules/hebrew.js?v=28';
+import * as answer from './modules/answer.js?v=28';
+import * as ai from './modules/ai.js?v=28';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdfjs/pdf.worker.min.mjs', import.meta.url).href;
 

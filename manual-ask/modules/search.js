@@ -1,7 +1,7 @@
 // search.js — keyword search over the passages (MiniSearch, vendored), then
 // re-ranked by rank.js: question words dropped, fuzzy only for long words,
 // closeness and phrase count, contents pages pushed down, weak hits cut.
-import * as rank from './rank.js?v=27';
+import * as rank from './rank.js?v=28';
 
 let MS = null, index = null, byId = new Map();
 

@@ -232,3 +232,12 @@ test('the highlight starts at the quote\'s first word', () => {
   const span = rank.locate(words, 'If the No. 1 engine RPM drops, the transfer unit supplies the fluid.');
   assert.equal(words.slice(span[0], span[1]).map(x => x.w).join(' '), 'if the no 1 engine rpm drops the transfer unit supplies the fluid');
 });
+test('a heading glued to its own sentence is said once', () => {
+  assert.equal(rank.cleanQuote('Engine Failure Recognition Engine failure recognition is done by the PF.'), 'Engine failure recognition is done by the PF.');
+  assert.equal(rank.dedupe('both packs off'), 'both packs off');
+});
+test('the AI saying the same sentence twice shows it once', () => {
+  const out = ans.attachCites('Engine failure recognition is done by the PF [1].\nEngine failure recognition is done by the PF [1].\nThe PM confirms [1].', [{ text: 'Engine failure recognition is done by the PF. The PM confirms.' }]);
+  assert.equal(out.match(/recognition/g).length, 1);
+  assert.match(out, /PM confirms/);
+});

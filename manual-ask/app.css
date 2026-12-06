@@ -293,7 +293,7 @@ details.more[open] summary { margin-bottom: 8px; }
 .a-main.quoted p { border-inline-start: 3px solid var(--line); padding-inline-start: 12px; color: var(--fg); }
 .refs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .refs.list { flex-direction: column; gap: 6px; margin-top: 6px; }
-.ref { --mc: var(--c-other); display: inline-flex; align-items: center; gap: 8px; max-width: 100%; min-height: 40px; padding: 7px 12px 7px 10px; border: 1px solid var(--line); border-inline-start: 4px solid var(--mc); border-radius: 12px; background: var(--raise); color: var(--fg); font: 500 14px/1.2 -apple-system, system-ui, sans-serif; text-align: start; cursor: pointer; }
+.ref { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; min-height: 40px; padding: 7px 12px 7px 10px; border: 1px solid var(--line); border-inline-start: 4px solid var(--mc); border-radius: 12px; background: var(--raise); color: var(--fg); font: 500 14px/1.2 -apple-system, system-ui, sans-serif; text-align: start; cursor: pointer; }
 .ref:hover, .ref:active { border-color: var(--mc); }
 .ref .m { font-weight: 750; font-size: 12px; letter-spacing: .03em; color: var(--mc); }
 .ref .w { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -306,3 +306,10 @@ details.more[open] summary { margin-bottom: 8px; }
 .a-note { font-size: 12px; color: var(--mute); display: inline-flex; align-items: center; gap: 5px; }
 .a-foot .a-actions { margin-top: 0; }
 .a-foot .pill { min-width: 38px; justify-content: center; }
+
+/* Each reference in its manual's colour (FCOM blue, FCTM green, QRH red, OM A purple). */
+.ref:not([class*="m-"]) { --mc: var(--c-other); }
+.ref[class*="m-"] { background: color-mix(in srgb, var(--mc) 12%, var(--raise)); border-color: color-mix(in srgb, var(--mc) 45%, var(--line)); border-inline-start-color: var(--mc); }
+.ref[class*="m-"] .m { background: var(--mc); color: #fff; padding: 3px 7px; border-radius: 6px; }
+:root[data-cockpit] .ref[class*="m-"] .m { color: #0b0806; }
+.ref[class*="m-"] .go { color: var(--mc); }

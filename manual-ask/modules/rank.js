@@ -1,4 +1,4 @@
-import { stemHe } from './hebrew.js?v=27';
+import { stemHe } from './hebrew.js?v=28';
 
 // rank.js — what makes the search precise, and the "insight" built from it.
 // Pure logic, no DOM (tested in tests/manual-ask.test.mjs on synthetic text).
@@ -229,8 +229,8 @@ export function insight(results, { max = 3 } = {}) {
   pts.sort((a, b) => b.score - a.score);
   const out = [];
   for (const p of pts) {
-    const key = tokenize(p.quote).slice(0, 8).join(' ');
-    if (out.some(o => tokenize(o.quote).slice(0, 8).join(' ') === key)) continue;
+    const key = tokenize(p.quote).slice(0, 8).join(' '), all = tokenize(p.quote).join(' ');
+    if (out.some(o => { const oa = tokenize(o.quote).join(' '); return tokenize(o.quote).slice(0, 8).join(' ') === key || oa.includes(all) || all.includes(oa); })) continue;
     out.push(p);
     if (out.length >= max) break;
   }
@@ -291,8 +291,16 @@ export function support(text, claim) {
 
 // A quote as the pilot should see it: no revision, dates, document numbers
 // or page furniture stuck to it.
+// A heading the PDF glues in front of its own sentence ("Engine Failure
+// Recognition Engine failure recognition is…") — a phrase said twice in a row
+// is said once.
+export function dedupe(s) {
+  let out = String(s || ''), prev;
+  do { prev = out; out = out.replace(/\b((?:[\w./-]+\s+){0,7}[\w./-]+)\s+\1\b/gi, (m, g) => m.slice(m.length - g.length)); } while (out !== prev);
+  return out;
+}
 export function cleanQuote(s) {
-  return String(s || '')
+  return dedupe(String(s || ''))
     .replace(/\b(?:Copyright|©)[^.]*\.?/gi, ' ')
     .replace(/\bD6-\d{4,}[\w-]*/gi, ' ')
     .replace(/\b(?:Rev(?:ision)?\.?\s*(?:No\.?\s*)?\d+[A-Z]?)\b/gi, ' ')

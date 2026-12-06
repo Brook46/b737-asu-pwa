@@ -1,7 +1,7 @@
 // answer.js — the on-device AI's job, as pure logic (no model here):
 // the prompt it gets (only the numbered sources from your manuals), and the
 // [1] [2] references in what it writes turned into tappable numbers.
-import { isHebrew } from './hebrew.js?v=27';
+import { isHebrew } from './hebrew.js?v=28';
 
 // The AI's instructions. Small models need them short, firm and shown by
 // example: the direct answer first, then only the details that matter.
@@ -56,6 +56,7 @@ export function keywordMessages(q) {
 // often put the numbers on a line of their own). Lines of bare numbers go.
 const words = (s) => new Set((String(s).toLowerCase().match(/[a-z0-9\u05D0-\u05EA]{3,}/g) || []));
 export function attachCites(text, sources, { drop = true } = {}) {
+  seenS = new Set();
   const clean = String(text || '').replace(/<think>[\s\S]*?(<\/think>|$)/g, '').trim();
   const src = (sources || []).map(x => words(x.text || ''));
   const CITE = /\[(\d+(?:\s*[,–-]\s*\d+)*)\]/;
@@ -78,8 +79,14 @@ export function attachCites(text, sources, { drop = true } = {}) {
       // Not in the excerpts: a long sentence the model made up is left out.
       return drop && w.length >= 8 && score < 0.2 ? '' : sent;
     });
-  }).filter(l => l !== null && l.replace(/^[\s\-*•\d.)]*$/, '') !== '').join('\n');
+  }).filter(l => l !== null && l.replace(/^[\s\-*•\d.)]*$/, '') !== '').map(l => dedupePhrase(l)).join('\n')
+    // The same sentence twice (models copy a heading or repeat a line): once.
+    .replace(/[^.!?\n]+[.!?]*/g, (sent) => { const k = norm(sent); if (k.length < 12) return sent; if (seenS.has(k)) return ''; seenS.add(k); return sent; })
+    .split('\n').filter(l => l.replace(/^[\s\-*•\d.)]*$/, '') !== '').join('\n');
 }
+const norm = (s) => String(s).toLowerCase().replace(/\[\d+(?:\s*[,–-]\s*\d+)*\]/g, '').replace(/[^a-z0-9\u05D0-\u05EA]+/g, ' ').trim();
+let seenS = new Set();
+const dedupePhrase = (s) => { let out = s, prev; do { prev = out; out = out.replace(/\b((?:[\w./-]+\s+){0,7}[\w./-]+)\s+\1\b/gi, (m, g) => m.slice(m.length - g.length)); } while (out !== prev); return out; };
 
 // Text with [n] → safe HTML with cite buttons; numbers outside 1..max dropped.
 export function citeHtml(text, max, btn) {
