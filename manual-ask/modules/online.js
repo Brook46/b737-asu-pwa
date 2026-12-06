@@ -3,7 +3,7 @@
 // or the repo) and the iPad talks straight to that provider. With internet the
 // question and the few manual passages found go to the provider; without it
 // the on-device model (ai.js) answers instead.
-import * as answer from './answer.js?v=33';
+import * as answer from './answer.js?v=34';
 
 export const PROVIDERS = {
   gemini: { name: 'Google Gemini', keyUrl: 'https://aistudio.google.com/apikey', note: 'Free key available. On the free tier Google may use what is sent to improve its models; a key with billing on is not used that way.' },
@@ -91,16 +91,29 @@ async function chat(msgs, onText, { max = 1200, signal } = {}) {
   let text = '';
   const add = (t) => { if (t) { text += t; onText?.(text); } };
   if (p === 'gemini') {
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(c.model)}:streamGenerateContent?alt=sse`, {
+    // Newer Gemini models think first, and thinking counts against the output
+    // limit — so no low limit, and thinking kept short where the model allows.
+    const think = /2\.5-flash/.test(c.model) ? { thinkingBudget: 0 } : /gemini-3/.test(c.model) ? { thinkingLevel: 'low' } : null;
+    const send = (withThink) => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(c.model)}:streamGenerateContent?alt=sse`, {
       method: 'POST', headers: headers(p, c.key), signal,
-      body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents: rest.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })), generationConfig: { temperature: 0, maxOutputTokens: max * 3 } }),
+      body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents: rest.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
+        generationConfig: { temperature: 0, ...(withThink && think ? { thinkingConfig: think } : {}) } }),
     });
+    let res = await send(true);
+    if (res.status === 400 && think) res = await send(false);   // a model that doesn't take the thinking setting
     if (!res.ok) await fail(res, p);
-    await sse(res, (j) => { for (const part of j.candidates?.[0]?.content?.parts || []) if (!part.thought) add(part.text); });
+    let why = '';
+    await sse(res, (j) => {
+      const cand = j.candidates?.[0];
+      for (const part of cand?.content?.parts || []) if (!part.thought) add(part.text);
+      if (cand?.finishReason && cand.finishReason !== 'STOP') why = cand.finishReason;
+      if (j.promptFeedback?.blockReason) why = j.promptFeedback.blockReason;
+    });
+    if (!text.trim()) throw new Error(`Gemini sent no answer${why ? ' (' + why.toLowerCase().replace(/_/g, ' ') + ')' : ''}`);
   } else if (p === 'anthropic') {
     const res = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST', headers: headers(p, c.key), signal,
-      body: JSON.stringify({ model: c.model, max_tokens: max, system: sys, messages: rest, stream: true }),
+      body: JSON.stringify({ model: c.model, max_tokens: Math.max(max, 1024), system: sys, messages: rest, stream: true }),
     });
     if (!res.ok) await fail(res, p);
     await sse(res, (j) => { if (j.type === 'content_block_delta' && j.delta?.type === 'text_delta') add(j.delta.text); });
@@ -112,7 +125,9 @@ async function chat(msgs, onText, { max = 1200, signal } = {}) {
     if (!res.ok) await fail(res, p);
     await sse(res, (j) => add(j.choices?.[0]?.delta?.content));
   }
-  return text.replace(/<think>[\s\S]*?(<\/think>|$)/g, '').trim();
+  const out = text.replace(/<think>[\s\S]*?(<\/think>|$)/g, '').trim();
+  if (!out) throw new Error(`${PROVIDERS[p].name} sent no answer`);
+  return out;
 }
 
 export async function queries(q) { return answer.parseQueries(await chat(answer.queryMessages(q), null, { max: 120 })); }

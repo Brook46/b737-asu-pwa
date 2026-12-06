@@ -6,14 +6,14 @@
 // highlighter. Manuals in IndexedDB, notes and highlights in localStorage:
 // nothing is sent anywhere.
 import * as pdfjs from './vendor/pdfjs/pdf.min.mjs?v=1';
-import * as lib from './modules/library.js?v=33';
-import * as chunk from './modules/chunk.js?v=33';
-import * as search from './modules/search.js?v=33';
-import * as rank from './modules/rank.js?v=33';
-import * as he from './modules/hebrew.js?v=33';
-import * as answer from './modules/answer.js?v=33';
-import * as online from './modules/online.js?v=33';
-import * as ai from './modules/ai.js?v=33';
+import * as lib from './modules/library.js?v=34';
+import * as chunk from './modules/chunk.js?v=34';
+import * as search from './modules/search.js?v=34';
+import * as rank from './modules/rank.js?v=34';
+import * as he from './modules/hebrew.js?v=34';
+import * as answer from './modules/answer.js?v=34';
+import * as online from './modules/online.js?v=34';
+import * as ai from './modules/ai.js?v=34';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdfjs/pdf.worker.min.mjs', import.meta.url).href;
 
@@ -314,7 +314,7 @@ async function writeAnswer(t) {
   let last = 0;
   const onText = (txt) => { t.ai.text = txt; const now = performance.now(); if (now - last > 80) { last = now; paint(); } };
   const finish = () => {
-    const usable = answer.speakable(answer.attachCites(t.ai.text, aiSources(t))).length > 12;
+    const usable = answer.speakable(answer.attachCites(t.ai.text, aiSources(t), { drop: (t.ai.via || 'iPad') === 'iPad' })).length > 12;
     t.ai.state = answer.notFound(t.ai.text) || !usable ? 'notfound' : 'done'; paint(); paintAiChip();
   };
   // Online first when there's internet and a key; the iPad model if that fails.
@@ -347,7 +347,7 @@ function usedRefs(t) {
   const a = t.ai, out = [];
   if ((a.state === 'done' || a.state === 'writing') && a.text) {
     const srcs = aiSources(t);
-    for (const u of answer.usedSources(answer.attachCites(a.text, srcs, { drop: a.state === 'done' }))) {
+    for (const u of answer.usedSources(answer.attachCites(a.text, srcs, { drop: a.state === 'done' && (a.via || 'iPad') === 'iPad' }))) {
       const r = t.refs[u.n]; if (!r || out.some(o => o.i === u.n)) continue;
       out.push({ i: u.n, quote: rank.support(r.text || '', u.said) || r.quote });
     }
@@ -366,7 +366,7 @@ function answerHtml(t, ti) {
   let main = '', note = '';
   if (busy) main = `<div class="writing"><i></i><i></i><i></i></div>${a.msg ? `<div class="writing-note">${esc(a.msg)}</div>` : ''}`;
   else if (a.state === 'done' || a.state === 'writing') {
-    const html = answer.citeHtml(answer.attachCites(a.text, aiSources(t), { drop: a.state === 'done' }), 0, () => '');
+    const html = answer.citeHtml(answer.attachCites(a.text, aiSources(t), { drop: a.state === 'done' && (a.via || 'iPad') === 'iPad' }), 0, () => '');
     main = `<div class="a-main" dir="${dir(a.text)}">${html}</div>`;
     const via = a.via && a.via !== 'iPad' ? `${a.via}, online` : 'on this iPad';
     note = `<span class="spark">✦</span>${isHe ? `תשובת AI (${via}) — בדוק בעמוד` : `AI answer (${via}) — check the page`}${a.fellBack ? ` · ${isHe ? 'אין חיבור לשירות, נענה במכשיר' : 'online didn’t answer, so the iPad did'}` : ''}`;
@@ -452,7 +452,7 @@ $('thread').addEventListener('click', (e) => {
   const cp = e.target.closest('[data-copy]');
   if (cp) {
     const t = turns[+cp.dataset.copy];
-    const main = t.ai.state === 'done' ? answer.speakable(answer.attachCites(t.ai.text, aiSources(t))) : t.points.slice(0, 2).map(pt => rank.cleanQuote(pt.quote)).join('\n');
+    const main = t.ai.state === 'done' ? answer.speakable(answer.attachCites(t.ai.text, aiSources(t), { drop: (t.ai.via || 'iPad') === 'iPad' })) : t.points.slice(0, 2).map(pt => rank.cleanQuote(pt.quote)).join('\n');
     const txt = `${t.q}\n\n${main}\n\n${usedRefs(t).map(u => { const r = t.refs[u.i]; return `${r.manual}${r.section ? ' · ' + cap(r.section) : ''}${r.label ? ' · ' + r.label : ''}`; }).join('\n')}`;
     navigator.clipboard?.writeText(txt).then(() => { cp.innerHTML = ICON.check + 'Copied'; setTimeout(() => { cp.innerHTML = ICON.copy + 'Copy'; }, 1500); }).catch(() => {});
   }
@@ -469,7 +469,7 @@ function voiceFor(l) {
 function speakTurn(t) {
   if (!synth) { toast('This device can’t read aloud.'); return; }
   stopSpeaking(); stopReading();
-  const text = t.ai.state === 'done' && t.ai.text ? answer.speakable(answer.attachCites(t.ai.text, aiSources(t))) : t.points.slice(0, 2).map(p => rank.cleanQuote(p.quote)).join(' ') || (t.refs[0]?.quote || '');
+  const text = t.ai.state === 'done' && t.ai.text ? answer.speakable(answer.attachCites(t.ai.text, aiSources(t), { drop: (t.ai.via || 'iPad') === 'iPad' })) : t.points.slice(0, 2).map(p => rank.cleanQuote(p.quote)).join(' ') || (t.refs[0]?.quote || '');
   if (!text) return;
   const parts = text.match(/[^.!?]+[.!?]*/g) || [text];
   speakingId = t.id; paintTurn(t);

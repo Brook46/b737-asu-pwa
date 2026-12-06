@@ -271,3 +271,20 @@ test('online: models ranked, answer streamed, key never needed in the code', asy
     assert.equal(out, 'The pump stops [1].'); assert.equal(seen, out);
   } finally { globalThis.fetch = real; }
 });
+test('online: Gemini thinking kept short, and an empty reply says why instead of showing nothing', async () => {
+  const real = globalThis.fetch; let body;
+  globalThis.fetch = async (url, opt) => { body = JSON.parse(opt.body); return new Response('data: {"candidates":[{"content":{"parts":[]},"finishReason":"MAX_TOKENS"}]}\n\n'); };
+  try {
+    const online = await import('../manual-ask/modules/online.js');
+    online.setSettings({ provider: 'gemini', key: 'TEST-KEY', model: 'gemini-2.5-flash', on: true });
+    await assert.rejects(online.write('why', [{ manual: 'FCOM', text: 'x' }], () => {}), /no answer \(max tokens\)/);
+    assert.deepEqual(body.generationConfig.thinkingConfig, { thinkingBudget: 0 });
+    assert.equal(body.generationConfig.maxOutputTokens, undefined);
+  } finally { globalThis.fetch = real; }
+});
+test('an online model’s own wording is kept (no sentence dropped)', () => {
+  const src = [{ text: 'The transfer unit supplies fluid for gear retraction from system B when engine No. 1 RPM drops.' }];
+  const said = 'Pilots should always brief carefully before every single departure in poor weather.';
+  assert.equal(ans.attachCites(said, src, { drop: true }), '');
+  assert.match(ans.attachCites(said, src, { drop: false }), /brief carefully/);
+});
