@@ -9,7 +9,7 @@
 // The file goes where the pilot sends it from the share sheet (Save to Files
 // → iCloud Drive, or Mail). Nothing is uploaded anywhere by the app.
 
-import * as storage from './storage.js?v=354';
+import * as storage from './storage.js?v=357';
 
 const TAG = 'flightcard-backup';
 // Caches and this module's own bookkeeping: never in a backup, never
@@ -61,6 +61,8 @@ export function filename(b) {
 // Read a picked file: a full backup, or an older plain "Export & share" file
 // (just the main store).
 export function parse(text) {
+  // A file that went through Mail / WhatsApp / Drive may carry a BOM or spaces, or be named .txt.
+  text = String(text || '').replace(/^\uFEFF/, '').trim();
   const o = JSON.parse(text);
   // A file from Export (export.js): just the parts picked, added on import.
   if (o && o.app === 'flightcard-export' && o.parts && typeof o.parts === 'object') return { ...o, exp: true };

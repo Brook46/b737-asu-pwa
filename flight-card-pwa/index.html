@@ -20,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./app.css?v=354" />
+  <link rel="stylesheet" href="./app.css?v=357" />
 </head>
 <body>
   <!-- Pinned as one block, so the flight strip never slides behind the bar. -->
@@ -716,7 +716,7 @@
         <div class="settings-row-btns">
           <button id="backup-now" class="btn primary" type="button">Back up now</button>
           <label class="btn">
-            <input id="backup-pick" type="file" accept="application/json,.json" hidden />
+            <input id="backup-pick" type="file" hidden />
             Restore or import a file…
           </label>
         </div>
@@ -824,7 +824,7 @@
       </div>
       <div id="mynotes-edit-hint" class="mynotes-edit-hint" hidden><span id="mn-hint-txt">Drag a tab to move it · tap it for name, colour and subject · ✕ to delete</span>
         <label class="btn mynotes-import">
-          <input id="mynotes-file" type="file" accept="application/json,.json" hidden />
+          <input id="mynotes-file" type="file" hidden />
           Import notes…
         </label>
       </div>
@@ -1151,6 +1151,6 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./app.js?v=354"></script>
+  <script type="module" src="./app.js?v=357"></script>
 </body>
 </html>
