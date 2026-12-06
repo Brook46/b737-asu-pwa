@@ -1,21 +1,21 @@
 // answer.js — the on-device AI's job, as pure logic (no model here):
 // the prompt it gets (only the numbered sources from your manuals), and the
 // [1] [2] references in what it writes turned into tappable numbers.
-import { isHebrew } from './hebrew.js?v=23';
+import { isHebrew } from './hebrew.js?v=27';
 
 // The AI's instructions. Small models need them short, firm and shown by
 // example: the direct answer first, then only the details that matter.
 const RULES = `You answer a Boeing 737 pilot's question using ONLY the numbered excerpts from the pilot's manuals.
 Rules:
-1. Start with ONE sentence that directly answers the question.
-2. Then, only if useful, up to 3 short bullet points with the key details (actions, limits, conditions) that matter for this question.
-3. Use the manual's own wording. No introductions, no general statements, nothing that is not in the excerpts.
-4. After every sentence or bullet put the excerpt number in square brackets, like [1].
+1. Answer in 2 to 4 short, plain sentences. The first sentence answers the question directly. The next ones explain it: why it happens, what the pilot sees, or what to do — only what the excerpts say.
+2. Write like a captain explaining to a first officer: simple words, no introductions, no general statements, no page or revision numbers.
+3. Keep the manual's names for switches, lights, systems and limits.
+4. After every sentence put the excerpt number in square brackets, like [1].
 5. If the excerpts answer only part of the question, give that part and say in one short sentence what they do not cover.
 6. Only if the excerpts have nothing at all to do with the question, reply only: NOT_FOUND`;
 const EXAMPLE = [
   { role: 'user', content: 'Excerpts:\n\n[1] FCOM 9.9.9 — EXAMPLE SYSTEM\nThe example pump runs when its switch is ON. With the switch OFF, the standby supply takes over after 10 seconds. A LOW PRESSURE light shows pressure below 1,000 psi.\n\n[2] FCOM 9.9.8 — EXAMPLE SYSTEM\nThe example system has two pumps.\n\nQuestion: what happens when the example pump switch is off?' },
-  { role: 'assistant', content: 'With the switch OFF, the standby supply takes over after 10 seconds [1].\n- A LOW PRESSURE light shows pressure below 1,000 psi [1].' },
+  { role: 'assistant', content: 'The standby supply takes over after 10 seconds [1]. Until it does, pressure can drop, and the LOW PRESSURE light comes on below 1,000 psi [1].' },
 ];
 export function messages(q, sources) {
   const he = isHebrew(q);
@@ -88,7 +88,7 @@ export function citeHtml(text, max, btn) {
   const lines = clean.split(/\n+/).map(l => l.trim()).filter(Boolean);
   const inline = (l) => esc(l)
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-    .replace(/\s*\[(\d+(?:\s*[,–-]\s*\d+)*)\]/g, (m, g) => ' ' + g.split(/\s*[,–-]\s*/).map(Number).filter(n => n >= 1 && n <= max).map(n => btn(n - 1)).join(''));
+    .replace(/\s*\[(\d+(?:\s*[,–-]\s*\d+)*)\]/g, (m, g) => { const b = g.split(/\s*[,–-]\s*/).map(Number).filter(n => n >= 1 && n <= max).map(n => btn(n - 1)).join(''); return b ? ' ' + b : ''; });
   const bullets = lines.filter(l => /^[-*•]\s|^\d+[.)]\s/.test(l));
   if (bullets.length >= 1 && bullets.length >= lines.length - 1) {
     const head = lines.filter(l => !bullets.includes(l));
@@ -100,4 +100,16 @@ export function citeHtml(text, max, btn) {
 // What is read aloud: no reference numbers, no markup.
 export function speakable(text) {
   return String(text || '').replace(/<think>[\s\S]*?(<\/think>|$)/g, '').replace(/\s*\[\d+(?:\s*[,–-]\s*\d+)*\]/g, '').replace(/\*\*/g, '').replace(/^[-*•]\s/gm, '').replace(/\s+/g, ' ').trim();
+}
+
+// Which sources the answer leans on, in order, with the sentences each one
+// backs: [{ n: 0-based source, said: 'sentence…' }].
+export function usedSources(text) {
+  const out = new Map();
+  for (const sent of String(text || '').split(/(?<=[.!?\]])\s+|\n+/)) {
+    const ns = [...sent.matchAll(/\[(\d+(?:\s*[,–-]\s*\d+)*)\]/g)].flatMap(m => m[1].split(/\s*[,–-]\s*/).map(Number));
+    const said = sent.replace(/\s*\[\d+(?:\s*[,–-]\s*\d+)*\]/g, '').replace(/^[-*•]\s*/, '').trim();
+    for (const n of ns) { if (!out.has(n - 1)) out.set(n - 1, []); if (said) out.get(n - 1).push(said); }
+  }
+  return [...out].filter(([n]) => n >= 0).map(([n, said]) => ({ n, said: said.join(' ') }));
 }

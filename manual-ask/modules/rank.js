@@ -1,4 +1,4 @@
-import { stemHe } from './hebrew.js?v=23';
+import { stemHe } from './hebrew.js?v=27';
 
 // rank.js — what makes the search precise, and the "insight" built from it.
 // Pure logic, no DOM (tested in tests/manual-ask.test.mjs on synthetic text).
@@ -155,7 +155,7 @@ export function rerank(hits, q, { limit = 12, weights = null } = {}) {
   return out.map(h => ({ ...h, terms }));
 }
 
-export const sentences = (text) => String(text || '').split(/(?<=[.;:!?])\s+(?=[A-Z0-9•(\u05D0-\u05EA])/).map(s => s.trim()).filter(Boolean);
+export const sentences = (text) => String(text || '').split(/(?<=[.;:!?])(?<!\b(?:[Nn]o|NO|[Nn]r|[Nn]os|approx|[Ff]ig|[Rr]ef|para|[Vv]ol|ch|e\.g|i\.e|etc|vs)\.)\s+(?=[A-Z0-9•(\u05D0-\u05EA])/).map(s => s.trim()).filter(Boolean);
 
 // Page furniture — running headers, footers, "Copyright…", the manual's title
 // — repeats on many pages. Learnt from the library itself, then never quoted
@@ -210,6 +210,7 @@ export function bestQuote(text, terms) {
   if (q.split(/\s+/).length < 12 && ss[bi + 1]) q += ' ' + ss[bi + 1];
   // A title line glued in front ("Isolation Valve The isolation valve…").
   q = q.replace(/^(?:[A-Z][A-Za-z]*\s){1,4}(?=(?:The|A|An|Each|With|When|If|In|On)\s[a-z])/, '');
+  q = cleanQuote(q);
   return q.length > 420 ? q.slice(0, 417) + '…' : q;
 }
 
@@ -238,21 +239,64 @@ export function insight(results, { max = 3 } = {}) {
 
 // Where a quote sits among a page's words (for the yellow highlight):
 // words = [{ w, item }] from the PDF's text; returns [start, end) or null.
+// The window of the quote's length holding most of its meaningful words wins,
+// so a common word ("the", "valve") elsewhere on the page can't pull the
+// highlight to the wrong sentence.
 export function locate(words, quote) {
   const q = tokenize(quote);
   if (!q.length || !words.length) return null;
   const W = words.map(x => x.w);
-  let best = null, bestN = 0;
-  for (let i = 0; i < W.length; i++) {
-    if (W[i] !== q[0] && W[i] !== q[1]) continue;
-    let j = i, k = W[i] === q[0] ? 0 : 1, n = 0, miss = 0;
-    while (j < W.length && k < q.length && miss <= 3) {
-      if (W[j] === q[k]) { n++; j++; k++; miss = 0; }
-      else if (W[j + 1] === q[k]) { j++; miss++; }
-      else if (W[j] === q[k + 1]) { k++; miss++; }
-      else { j++; k++; miss++; }
-    }
-    if (n > bestN) { bestN = n; best = [i, j]; }
+  const key = new Set(q.filter(t => !STOP.has(t) && t.length > 1));
+  if (!key.size) q.forEach(t => key.add(t));
+  const L = Math.max(q.length, 3);
+  const count = new Map();
+  let have = 0, best = null, bestN = 0;
+  const add = (w, d) => { if (!key.has(w)) return; const c = (count.get(w) || 0) + d; count.set(w, c); if (d > 0 && c === 1) have++; if (d < 0 && c === 0) have--; };
+  for (let j = 0; j < W.length; j++) {
+    add(W[j], 1);
+    if (j >= L) add(W[j - L], -1);
+    if (have > bestN) { bestN = have; best = j; }
   }
-  return bestN >= Math.min(4, q.length) ? best : null;
+  if (bestN < Math.min(key.size, Math.max(3, Math.ceil(key.size * 0.6)))) return null;
+  // Trim the window to its first and last meaningful word.
+  let a = Math.max(0, best - L + 1), b = best;
+  // Drop words in front that come again later in the window (the tail of the sentence before).
+  while (a < b && (!key.has(W[a]) || W.slice(a + 1, b + 1).includes(W[a]))) a++;
+  while (b > a && !key.has(W[b])) b--;
+  // Then grow back out over the quote's small words ("If the No. 1 engine…").
+  let k = q.indexOf(W[a]);
+  while (k > 0 && a > 0 && W[a - 1] === q[k - 1]) { a--; k--; }
+  k = q.lastIndexOf(W[b]);
+  while (k >= 0 && k < q.length - 1 && b < W.length - 1 && W[b + 1] === q[k + 1]) { b++; k++; }
+  return [a, b + 1];
+}
+
+// The sentence of a passage that backs a sentence of the answer: the one
+// sharing most of its meaningful words (for the highlight when a reference
+// under an AI answer is opened).
+export function support(text, claim) {
+  const ss = content(text);
+  if (!ss.length) return '';
+  const cw = new Set(tokenize(claim).filter(t => !STOP.has(t) && t.length > 2).map(stem));
+  if (!cw.size) return '';
+  let best = '', bs = 0;
+  for (const s of ss) {
+    if (tocLike(s)) continue;
+    const sw = new Set(tokenize(s).map(stem));
+    const n = [...cw].filter(w => sw.has(w)).length / cw.size;
+    if (n > bs) { bs = n; best = s; }
+  }
+  return bs >= 0.3 ? best : '';
+}
+
+// A quote as the pilot should see it: no revision, dates, document numbers
+// or page furniture stuck to it.
+export function cleanQuote(s) {
+  return String(s || '')
+    .replace(/\b(?:Copyright|©)[^.]*\.?/gi, ' ')
+    .replace(/\bD6-\d{4,}[\w-]*/gi, ' ')
+    .replace(/\b(?:Rev(?:ision)?\.?\s*(?:No\.?\s*)?\d+[A-Z]?)\b/gi, ' ')
+    .replace(/\b(?:\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+\d{1,2},?\s+\d{4})\b/g, ' ')
+    .replace(/\bPage\s+[\w.-]+\b/gi, ' ')
+    .replace(/\s+([,.;:])/g, '$1').replace(/\s{2,}/g, ' ').trim();
 }

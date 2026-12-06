@@ -285,3 +285,24 @@ details.more[open] summary { margin-bottom: 8px; }
 :root[data-theme="dark"] { --reading: rgba(138, 180, 248, .22); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --reading: rgba(138, 180, 248, .22); } }
 :root[data-theme="dark"][data-cockpit] { --reading: rgba(200, 134, 43, .22); }
+
+/* v24 — a clean answer: a few plain sentences, then the page(s) it's from. */
+.a-main { font-size: 17px; line-height: 1.6; }
+.a-main p { margin: 0 0 8px; }
+.a-main ul { margin: 0 0 8px; padding-inline-start: 20px; display: flex; flex-direction: column; gap: 6px; }
+.a-main.quoted p { border-inline-start: 3px solid var(--line); padding-inline-start: 12px; color: var(--fg); }
+.refs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.refs.list { flex-direction: column; gap: 6px; margin-top: 6px; }
+.ref { --mc: var(--c-other); display: inline-flex; align-items: center; gap: 8px; max-width: 100%; min-height: 40px; padding: 7px 12px 7px 10px; border: 1px solid var(--line); border-inline-start: 4px solid var(--mc); border-radius: 12px; background: var(--raise); color: var(--fg); font: 500 14px/1.2 -apple-system, system-ui, sans-serif; text-align: start; cursor: pointer; }
+.ref:hover, .ref:active { border-color: var(--mc); }
+.ref .m { font-weight: 750; font-size: 12px; letter-spacing: .03em; color: var(--mc); }
+.ref .w { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ref .pg { font-variant-numeric: tabular-nums; color: var(--mute); font-size: 13px; }
+.ref .go { color: var(--dim); font-size: 18px; line-height: 1; }
+.ref.sm { min-height: 34px; font-size: 13px; padding: 5px 10px 5px 8px; border-inline-start-width: 3px; }
+.refs.list .ref { width: 100%; }
+.answer details.more { margin-top: 8px; }
+.a-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.a-note { font-size: 12px; color: var(--mute); display: inline-flex; align-items: center; gap: 5px; }
+.a-foot .a-actions { margin-top: 0; }
+.a-foot .pill { min-width: 38px; justify-content: center; }

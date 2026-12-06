@@ -6,13 +6,13 @@
 // highlighter. Manuals in IndexedDB, notes and highlights in localStorage:
 // nothing is sent anywhere.
 import * as pdfjs from './vendor/pdfjs/pdf.min.mjs?v=1';
-import * as lib from './modules/library.js?v=23';
-import * as chunk from './modules/chunk.js?v=23';
-import * as search from './modules/search.js?v=23';
-import * as rank from './modules/rank.js?v=23';
-import * as he from './modules/hebrew.js?v=23';
-import * as answer from './modules/answer.js?v=23';
-import * as ai from './modules/ai.js?v=23';
+import * as lib from './modules/library.js?v=27';
+import * as chunk from './modules/chunk.js?v=27';
+import * as search from './modules/search.js?v=27';
+import * as rank from './modules/rank.js?v=27';
+import * as he from './modules/hebrew.js?v=27';
+import * as answer from './modules/answer.js?v=27';
+import * as ai from './modules/ai.js?v=27';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdfjs/pdf.worker.min.mjs', import.meta.url).href;
 
@@ -271,42 +271,59 @@ async function writeAnswer(t) {
     paint();
   }
 }
+// The references an answer leans on: [{ i: source index, quote: sentence to
+// highlight }]. AI: the sources it cited, each with the page sentence that
+// backs what it said. Quotes: the sources of the quotes shown. At most 2.
+function usedRefs(t) {
+  const a = t.ai, out = [];
+  if ((a.state === 'done' || a.state === 'writing') && a.text) {
+    const srcs = aiSources(t);
+    for (const u of answer.usedSources(answer.attachCites(a.text, srcs, { drop: a.state === 'done' }))) {
+      const r = t.refs[u.n]; if (!r || out.some(o => o.i === u.n)) continue;
+      out.push({ i: u.n, quote: rank.support(r.text || '', u.said) || r.quote });
+    }
+  } else for (const pt of t.points.slice(0, 2)) if (!out.some(o => o.i === pt.ref)) out.push({ i: pt.ref, quote: pt.quote });
+  if (!out.length && t.refs.length) out.push({ i: 0, quote: t.refs[0].quote });
+  return out.slice(0, 2);
+}
 function answerHtml(t, ti) {
   if (!t.refs.length) {
     if (t.ai.state === 'loading') return `<div class="writing"><i></i><i></i></div><div class="writing-note">${esc(t.ai.msg || '')}</div>`;
     if (t.ai.state === 'error') return `<p class="nothing">${esc(t.ai.msg)}</p>`;
     return `<p class="nothing" dir="${dir(t.q)}">${he.isHebrew(t.q) ? 'לא נמצא בספרים שנבחרו. נסה את שם המערכת — packs, bleed, APU.' : `Nothing in your ${off.size ? 'selected ' : ''}manuals matches that. Try the system’s name — packs, bleed, APU, hydraulics.`}</p>`;
   }
-  const cite = (i) => `<button type="button" class="cite ${mcls(t.refs[i]?.manual)}" data-t="${ti}" data-r="${i}" aria-label="Source ${i + 1}, ${esc(t.refs[i]?.manual || '')}">${i + 1}</button>`;
-  const topics = [...new Set(t.refs.slice(0, 3).map(r => cap(r.section)).filter(Boolean))];
-  const quotes = t.points.length
-    ? `<p class="lead">From ${topics.length ? 'the ' + topics.map(esc).join(', ') + ' pages' : 'your manuals'}:</p><ul>${t.points.map(pt => `<li>${bold(pt.quote, t.terms)} ${cite(pt.ref)}</li>`).join('')}</ul>`
-    : `<p class="lead">No sentence answers it directly — these pages mention it:</p>`;
-  let body;
-  const a = t.ai;
-  if (a.state === 'off') body = `<div class="a-quotes">${quotes}</div>`;
-  else {
-    let top;
-    if (a.state === 'loading' || (a.state === 'writing' && !a.text)) top = `<div class="writing"><i></i><i></i><i></i></div>${a.msg ? `<div class="writing-note">${esc(a.msg)}</div>` : ''}`;
-    else if (a.state === 'error') top = `<p class="nothing">${esc(a.msg)}</p>`;
-    else if (a.state === 'notfound') top = `<p class="nothing">${he.isHebrew(t.q) ? 'העמודים שנמצאו לא עונים על זה ישירות. אלה הקטעים הקרובים:' : 'The pages found don’t answer this directly. Here is what they say:'}</p>`;
-    else {
-      const srcs = aiSources(t), html = answer.citeHtml(answer.attachCites(a.text, srcs, { drop: a.state === 'done' }), srcs.length, cite);
-      top = html.replace(/<(p|li)>\s*<\/\1>/g, '') ? `<div class="a-ai" dir="${dir(a.text)}">${html}</div>` : `<p class="nothing">The pages found don’t answer this directly.</p>`;
-    }
-    const searched = t.searched?.length ? `<div class="a-searched">Searched: ${t.searched.map(esc).join(' · ')}</div>` : '';
-    body = `${searched}<div class="a-label"><span class="spark">✦</span>${a.state === 'error' || a.state === 'notfound' ? 'From the manuals' : 'AI answer · check the sources'}</div>${top}
-      ${a.state === 'error' || a.state === 'notfound' ? `<div class="a-quotes">${quotes}</div>` : `<details class="more"><summary>The manual’s words</summary><div class="a-quotes">${quotes}</div></details>`}`;
+  const a = t.ai, isHe = he.isHebrew(t.q);
+  const busy = a.state === 'loading' || (a.state === 'writing' && !a.text);
+  let main = '', note = '';
+  if (busy) main = `<div class="writing"><i></i><i></i><i></i></div>${a.msg ? `<div class="writing-note">${esc(a.msg)}</div>` : ''}`;
+  else if (a.state === 'done' || a.state === 'writing') {
+    const html = answer.citeHtml(answer.attachCites(a.text, aiSources(t), { drop: a.state === 'done' }), 0, () => '');
+    main = `<div class="a-main" dir="${dir(a.text)}">${html}</div>`;
+    note = `<span class="spark">✦</span>${isHe ? 'תשובת AI — בדוק בעמוד' : 'AI answer — check the page'}`;
+  } else {
+    // No AI (or it found nothing): the manual's own sentence(s), clean.
+    const pts = t.points.slice(0, 2);
+    main = pts.length
+      ? `<div class="a-main quoted">${pts.map(pt => `<p>${esc(rank.cleanQuote(pt.quote))}</p>`).join('')}</div>`
+      : `<p class="nothing">${isHe ? 'אין משפט שעונה ישירות — העמודים האלה מזכירים את זה:' : 'No sentence answers it directly — these pages mention it:'}</p>`;
+    note = a.state === 'error' ? esc(a.msg) : a.state === 'notfound' ? (isHe ? 'ה-AI לא מצא תשובה ישירה — אלה מילות הספר' : 'The AI found no direct answer — these are the manual’s words') : (isHe ? 'מילות הספר' : 'The manual’s words');
   }
+  const ref = (i, quote, big) => { const r = t.refs[i]; const sec = cap(r.section);
+    return `<button type="button" class="ref${big ? '' : ' sm'} ${mcls(r.manual)}" data-t="${ti}" data-r="${i}"${quote ? ` data-q="${esc(quote)}"` : ''}><span class="m">${esc(r.manual)}</span><span class="w">${esc(sec || 'Page')}</span>${r.label ? `<span class="pg">${esc(r.label)}</span>` : `<span class="pg">p. ${r.page}</span>`}<span class="go">›</span></button>`; };
+  const used = busy ? [] : usedRefs(t);
+  const rest = t.refs.map((r, i) => i).filter(i => !used.some(u => u.i === i));
   const saved = notes.some(n => n.turn === t.id), talking = speakingId === t.id;
-  const busy = a.state === 'loading' || a.state === 'writing';
-  return `${body}
-    <div class="srcs">${t.refs.map((r, i) => `<button type="button" class="src-card" data-t="${ti}" data-r="${i}"><span class="n ${mcls(r.manual)}">${i + 1}</span><b>${where(r)}</b><p>${esc(r.quote)}</p></button>`).join('')}</div>
-    <div class="a-actions"${busy ? ' hidden' : ''}>
-      <button type="button" class="pill${talking ? ' on' : ''}" data-speak="${ti}">${talking ? ICON.stop + 'Stop' : ICON.speak + 'Listen'}</button>
-      ${talking ? `<button type="button" class="pill" data-rate="${ti}" aria-label="Reading speed">${rate}×</button>` : ''}
-      <button type="button" class="pill${saved ? ' done' : ''}" data-save="${ti}">${saved ? ICON.check + 'Saved' : ICON.pin + 'Save to note'}</button>
-      <button type="button" class="pill" data-copy="${ti}">${ICON.copy}Copy</button>
+  return `${main}
+    ${used.length ? `<div class="refs">${used.map(u => ref(u.i, u.quote, true)).join('')}</div>` : ''}
+    ${!busy && rest.length ? `<details class="more"><summary>${isHe ? `עוד ${rest.length} עמודים` : `${rest.length} more page${rest.length > 1 ? 's' : ''}`}</summary><div class="refs list">${rest.map(i => ref(i, '', false)).join('')}</div></details>` : ''}
+    <div class="a-foot"${busy ? ' hidden' : ''}>
+      <span class="a-note">${note}</span>
+      <div class="a-actions">
+        <button type="button" class="pill${talking ? ' on' : ''}" data-speak="${ti}" aria-label="${talking ? 'Stop' : 'Listen'}">${talking ? ICON.stop : ICON.speak}</button>
+        ${talking ? `<button type="button" class="pill" data-rate="${ti}" aria-label="Reading speed">${rate}×</button>` : ''}
+        <button type="button" class="pill${saved ? ' done' : ''}" data-save="${ti}" aria-label="${saved ? 'Saved' : 'Save to note'}">${saved ? ICON.check : ICON.pin}</button>
+        <button type="button" class="pill" data-copy="${ti}" aria-label="Copy">${ICON.copy}</button>
+      </div>
     </div>`;
 }
 function paintTurn(t) {
@@ -334,7 +351,7 @@ $('clear').onclick = () => { stopSpeaking(); turns = []; paintThread(); };
 $('thread').addEventListener('click', (e) => {
   const s = e.target.closest('[data-ask]'); if (s) { ask(s.dataset.ask); return; }
   const c = e.target.closest('[data-r]');
-  if (c) { const t = turns[+c.dataset.t]; openPage({ ...t.refs[+c.dataset.r], terms: t.terms }); return; }
+  if (c) { const t = turns[+c.dataset.t], r = t.refs[+c.dataset.r]; openPage({ ...r, quote: c.dataset.q || r.quote, terms: t.terms }); return; }
   const sp = e.target.closest('[data-speak]');
   if (sp) { const t = turns[+sp.dataset.speak]; speakingId === t.id ? stopSpeaking() : speakTurn(t); return; }
   const rt = e.target.closest('[data-rate]');
@@ -344,9 +361,9 @@ $('thread').addEventListener('click', (e) => {
   const cp = e.target.closest('[data-copy]');
   if (cp) {
     const t = turns[+cp.dataset.copy];
-    const main = t.ai.state === 'done' ? answer.speakable(t.ai.text) : t.points.map(pt => `• ${pt.quote} [${pt.ref + 1}]`).join('\n');
-    const txt = `${t.q}\n\n${main}\n\n${t.refs.map((r, i) => `[${i + 1}] ${r.manual}${r.label ? ' ' + r.label : ''}, page ${r.page}`).join('\n')}`;
-    navigator.clipboard?.writeText(txt).then(() => { cp.innerHTML = ICON.check + 'Copied'; setTimeout(() => { cp.innerHTML = ICON.copy + 'Copy'; }, 1500); }).catch(() => {});
+    const main = t.ai.state === 'done' ? answer.speakable(answer.attachCites(t.ai.text, aiSources(t))) : t.points.slice(0, 2).map(pt => rank.cleanQuote(pt.quote)).join('\n');
+    const txt = `${t.q}\n\n${main}\n\n${usedRefs(t).map(u => { const r = t.refs[u.i]; return `${r.manual}${r.section ? ' · ' + cap(r.section) : ''}${r.label ? ' · ' + r.label : ''}`; }).join('\n')}`;
+    navigator.clipboard?.writeText(txt).then(() => { cp.innerHTML = ICON.check; setTimeout(() => { cp.innerHTML = ICON.copy; }, 1500); }).catch(() => {});
   }
 });
 
@@ -361,7 +378,7 @@ function voiceFor(l) {
 function speakTurn(t) {
   if (!synth) { toast('This device can’t read aloud.'); return; }
   stopSpeaking(); stopReading();
-  const text = t.ai.state === 'done' && t.ai.text ? answer.speakable(answer.attachCites(t.ai.text, aiSources(t))) : t.points.map(p => p.quote).join(' ') || (t.refs[0]?.quote || '');
+  const text = t.ai.state === 'done' && t.ai.text ? answer.speakable(answer.attachCites(t.ai.text, aiSources(t))) : t.points.slice(0, 2).map(p => rank.cleanQuote(p.quote)).join(' ') || (t.refs[0]?.quote || '');
   if (!text) return;
   const parts = text.match(/[^.!?]+[.!?]*/g) || [text];
   speakingId = t.id; paintTurn(t);
@@ -651,13 +668,15 @@ async function draw(p) {
     for (const i in m) if (s.rects[i]) s.markEls[i] = put('c-' + m[i], s.rects[i]);
     s.hitTop = null;
     if (p === vw.ref.page && vw.ref.quote) {
-      const words = []; tc.items.forEach((it, item) => { for (const w of rank.tokenize(it.str || '')) words.push({ w, item }); });
+      const words = []; tc.items.forEach((it, item) => { for (const m of String(it.str || '').toLowerCase().matchAll(/[a-z0-9\u05D0-\u05EA]+(?:[./-][a-z0-9\u05D0-\u05EA]+)*/g)) words.push({ w: m[0], item, at: m.index, end: m.index + m[0].length }); });
       const span = rank.locate(words, vw.ref.quote);
-      const strong = new Set(span ? words.slice(span[0], span[1]).map(x => x.item) : []);
+      // Only the quote's own words are marked, not the rest of a line it shares.
+      const strong = new Map();
+      if (span) for (const x of words.slice(span[0], span[1])) { const g = strong.get(x.item); strong.set(x.item, g ? [Math.min(g[0], x.at), Math.max(g[1], x.end)] : [x.at, x.end]); }
       const terms = vw.ref.terms || [];
       tc.items.forEach((it, i) => {
         if (!s.rects[i]) return;
-        if (strong.has(i)) { put('hit', s.rects[i]); if (s.hitTop == null || s.rects[i].top < s.hitTop) s.hitTop = s.rects[i].top; return; }
+        if (strong.has(i)) { const [a, b] = strong.get(i); const r = a === 0 && b >= it.str.trimEnd().length ? s.rects[i] : rect(it, a, b); put('hit', r); if (s.hitTop == null || r.top < s.hitTop) s.hitTop = r.top; return; }
         for (const mm of it.str.matchAll(/[A-Za-z0-9א-ת]+/g)) if (terms.some(t => rank.like(mm[0].toLowerCase(), t))) put('term', rect(it, mm.index, mm.index + mm[0].length));
       });
     }

@@ -169,7 +169,7 @@ test('AI: NOT_FOUND is understood, made-up sentences dropped, Hebrew kept', () =
   assert.match(out, /bleed ducts \[1\]\./);
   assert.ok(!/training department/.test(out), 'unsupported sentence dropped');
   assert.match(ans.attachCites('השסתום מפריד בין הצינורות.', srcs), /השסתום/);
-  assert.match(ans.messages('q', [])[0].content, /ONE sentence that directly answers/);
+  assert.match(ans.messages('q', [])[0].content, /first sentence answers the question directly/);
 });
 
 test('an echoed excerpt title is not part of the answer', () => {
@@ -199,4 +199,36 @@ test('the pilot’s words find the manual’s words (gear question, synthetic pa
   const fused = search.fuse([search.search('engine failure takeoff'), search.search('landing gear transfer unit'), search.search('hydraulic system B gear retraction')]);
   assert.equal(fused[0].passage.id, 'g', 'found by more searches → first');
   assert.ok(rank.likeAny('raise', 'retract') && rank.likeAny('loss', 'failure'));
+});
+
+// v24 — the answer box: clean answer, the right reference, the right sentence lit.
+test('locate lights the sentence that matches, not an earlier one sharing common words', () => {
+  const page = 'The valve opens when the switch is ON and the duct has pressure. Electrical power is needed to open the valve. ' +
+    'The isolation valve closes automatically when both packs are switched OFF and the APU bleed valve is open.';
+  const words = rank.tokenize(page).map((w, i) => ({ w, item: i }));
+  const span = rank.locate(words, 'The isolation valve closes automatically when both packs are switched OFF.');
+  assert.ok(span);
+  const lit = words.slice(span[0], span[1]).map(x => x.w).join(' ');
+  assert.match(lit, /^the isolation valve closes/);
+});
+test('support finds the page sentence behind an answer sentence', () => {
+  const text = 'The transfer unit supplies the volume of fluid needed to raise the landing gear at the normal rate. It operates when system B engine-driven pump pressure drops. The brakes use system B.';
+  assert.match(rank.support(text, 'If engine No. 1 fails, the transfer unit gives the fluid to raise the gear.'), /transfer unit supplies/);
+});
+test('quotes come without revision, dates or document numbers', () => {
+  assert.equal(rank.cleanQuote('The pack valve closes. Revision 57 D6-27370-858-ELA 05/15/2025'), 'The pack valve closes.');
+});
+test('usedSources lists the cited sources in order with what they back', () => {
+  const u = ans.usedSources('The standby supply takes over [2]. The light comes on below 1,000 psi [1][2].');
+  assert.deepEqual(u.map(x => x.n), [1, 0]);
+  assert.match(u[0].said, /standby supply/);
+});
+test('"No. 1" does not end a sentence', () => {
+  assert.equal(rank.sentences('If the No. 1 engine fails, the transfer unit works. Next.').length, 2);
+});
+test('the highlight starts at the quote\'s first word', () => {
+  const page = 'Hydraulic system A normally raises the gear. If the No. 1 engine RPM drops, the transfer unit supplies the fluid. It works automatically.';
+  const words = rank.tokenize(page).map((w, i) => ({ w, item: i }));
+  const span = rank.locate(words, 'If the No. 1 engine RPM drops, the transfer unit supplies the fluid.');
+  assert.equal(words.slice(span[0], span[1]).map(x => x.w).join(' '), 'if the no 1 engine rpm drops the transfer unit supplies the fluid');
 });
