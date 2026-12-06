@@ -6,13 +6,14 @@
 // highlighter. Manuals in IndexedDB, notes and highlights in localStorage:
 // nothing is sent anywhere.
 import * as pdfjs from './vendor/pdfjs/pdf.min.mjs?v=1';
-import * as lib from './modules/library.js?v=30';
-import * as chunk from './modules/chunk.js?v=30';
-import * as search from './modules/search.js?v=30';
-import * as rank from './modules/rank.js?v=30';
-import * as he from './modules/hebrew.js?v=30';
-import * as answer from './modules/answer.js?v=30';
-import * as ai from './modules/ai.js?v=30';
+import * as lib from './modules/library.js?v=32';
+import * as chunk from './modules/chunk.js?v=32';
+import * as search from './modules/search.js?v=32';
+import * as rank from './modules/rank.js?v=32';
+import * as he from './modules/hebrew.js?v=32';
+import * as answer from './modules/answer.js?v=32';
+import * as online from './modules/online.js?v=32';
+import * as ai from './modules/ai.js?v=32';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdfjs/pdf.worker.min.mjs', import.meta.url).href;
 
@@ -258,15 +259,21 @@ async function ask(q, t0) {
   Object.assign(t, { q, terms: rank.queryTerms(sq), refs: [], points: [], ai: { state: 'off', text: '' }, searched: null, wide: false, lib: libSig(), editing: false });
   if (!t0) turns.push(t);
   const paintAll = () => t0 ? paintThread() : paintThread(true);
-  const useAi = ai.enabled() && ai.supported();
+  const useOnline = online.usable(), useAi = useOnline || (ai.enabled() && ai.supported());
+  t.online = useOnline;
   // A complex (or Hebrew) question: the AI first turns it into a few searches
   // in the manual's own terms; the results are merged with the plain search.
   if (useAi && (t.terms.length >= 5 || he.isHebrew(q) || hits.length < 2)) {
     t.ai = { state: 'loading', text: '', msg: 'Understanding the question…' }; paintAll();
     try {
-      if (!ai.ready()) await ai.load((f) => { t.ai.msg = f < 1 ? `Warming up the AI… ${Math.round(f * 100)}%` : 'Understanding the question…'; paintTurn(t); });
-      t.ai.msg = 'Searching the manuals…'; paintTurn(t);
-      const qs = await ai.queries(q);
+      let qs;
+      if (useOnline) { t.ai.msg = 'Searching the manuals…'; paintTurn(t); qs = await online.queries(q).catch(() => null); }
+      if (!qs && ai.enabled() && ai.supported()) {
+        if (!ai.ready()) await ai.load((f) => { t.ai.msg = f < 1 ? `Warming up the AI… ${Math.round(f * 100)}%` : 'Understanding the question…'; paintTurn(t); });
+        t.ai.msg = 'Searching the manuals…'; paintTurn(t);
+        qs = await ai.queries(q);
+      }
+      qs = qs || [];
       const lists = [hits, ...qs.map(x => search.search(x, 8, only()))].filter(l => l.length);
       if (lists.length) { hits = search.fuse(lists, 8, t.terms); t.searched = qs; t.wide = true; t.terms = [...new Set([...t.terms, ...qs.flatMap(x => rank.queryTerms(x))])]; }
     } catch {}
@@ -296,22 +303,40 @@ function libChange(t) {
 // words, at most 3), each cut down to the sentences about your question.
 function aiSources(t) {
   // A long question may need more pages, each covering a part of it.
-  const long = t.terms.length > 4, max = long || t.wide ? 4 : 3, need = long ? 0.45 : 0.67;
+  // An online model reads more, and more of each page.
+  const long = t.terms.length > 4, max = t.online ? 6 : long || t.wide ? 4 : 3, need = t.online ? 0.34 : long ? 0.45 : 0.67;
   let k = 0;
   while (k < Math.min(max, t.refs.length) && (k === 0 || t.wide || (t.refs[k].cover ?? 1) >= need)) k++;
-  return t.refs.slice(0, k).map(r => ({ ...r, text: rank.focus(r.text || r.quote, t.terms) || r.quote }));
+  return t.refs.slice(0, k).map(r => ({ ...r, text: rank.focus(r.text || r.quote, t.terms, t.online ? 300 : 140) || r.quote }));
 }
 async function writeAnswer(t) {
   const paint = () => paintTurn(t);
-  try {
-    if (!ai.ready()) { t.ai.msg = 'Warming up the AI on this iPad…'; paint(); await ai.load((f) => { t.ai.msg = f < 1 ? `Warming up the AI… ${Math.round(f * 100)}%` : 'Writing…'; paint(); }); }
-    t.ai.state = 'writing'; t.ai.msg = ''; paint();
-    let last = 0;
-    await ai.write(t.q, aiSources(t), (txt) => { t.ai.text = txt; const now = performance.now(); if (now - last > 80) { last = now; paint(); } });
+  let last = 0;
+  const onText = (txt) => { t.ai.text = txt; const now = performance.now(); if (now - last > 80) { last = now; paint(); } };
+  const finish = () => {
     const usable = answer.speakable(answer.attachCites(t.ai.text, aiSources(t))).length > 12;
     t.ai.state = answer.notFound(t.ai.text) || !usable ? 'notfound' : 'done'; paint(); paintAiChip();
+  };
+  // Online first when there's internet and a key; the iPad model if that fails.
+  if (t.online) {
+    try {
+      t.ai.state = 'writing'; t.ai.msg = `Asking ${online.label()}…`; t.ai.via = online.label(); paint();
+      await online.write(t.q, aiSources(t), onText);
+      return finish();
+    } catch (err) {
+      t.online = false; t.ai.text = '';
+      if (!(ai.enabled() && ai.supported())) { t.ai = { state: 'error', text: '', msg: `Online AI didn’t answer (${String(err?.message || err).replace(/^.*?: /, '')}) — these are the manual’s own words` }; paint(); return; }
+      t.ai.fellBack = String(err?.message || err);
+    }
+  }
+  try {
+    t.ai.via = 'iPad';
+    if (!ai.ready()) { t.ai.state = 'loading'; t.ai.msg = 'Warming up the AI on this iPad…'; paint(); await ai.load((f) => { t.ai.msg = f < 1 ? `Warming up the AI… ${Math.round(f * 100)}%` : 'Writing…'; paint(); }); }
+    t.ai.state = 'writing'; t.ai.msg = ''; paint();
+    await ai.write(t.q, aiSources(t), onText);
+    finish();
   } catch (err) {
-    t.ai = { state: 'error', text: '', msg: `The AI couldn’t answer (${err?.message || err}). The quotes below are from the manuals.` };
+    t.ai = { state: 'error', text: '', msg: `The AI couldn’t answer (${err?.message || err}) — these are the manual’s own words` };
     paint();
   }
 }
@@ -343,7 +368,8 @@ function answerHtml(t, ti) {
   else if (a.state === 'done' || a.state === 'writing') {
     const html = answer.citeHtml(answer.attachCites(a.text, aiSources(t), { drop: a.state === 'done' }), 0, () => '');
     main = `<div class="a-main" dir="${dir(a.text)}">${html}</div>`;
-    note = `<span class="spark">✦</span>${isHe ? 'תשובת AI — בדוק בעמוד' : 'AI answer — check the page'}`;
+    const via = a.via && a.via !== 'iPad' ? `${a.via}, online` : 'on this iPad';
+    note = `<span class="spark">✦</span>${isHe ? `תשובת AI (${via}) — בדוק בעמוד` : `AI answer (${via}) — check the page`}${a.fellBack ? ` · ${isHe ? 'אין חיבור לשירות, נענה במכשיר' : 'online didn’t answer, so the iPad did'}` : ''}`;
   } else {
     // No AI (or it found nothing): the manual's own sentence(s), clean.
     const pts = t.points.slice(0, 2);
@@ -525,13 +551,13 @@ $('mic').onclick = () => {
 
 // ---- AI answers: set up ----
 async function paintAiChip() {
-  const on = ai.enabled() && ai.supported();
+  const ol = online.usable(), on = ol || (ai.enabled() && ai.supported());
   $('ai-chip').classList.toggle('on', on);
-  $('ai-chip-t').textContent = on ? 'AI answers on' : 'AI answers';
+  $('ai-chip-t').textContent = ol ? `AI · ${online.label()}` : on ? 'AI · on iPad' : 'AI answers';
 }
 let aiPick = ai.modelKey();
 async function openAiSheet() {
-  $('ai-sheet').hidden = false;
+  $('ai-sheet').hidden = false; paintOnline();
   aiPick = ai.modelKey();
   const have = {};
   for (const k of Object.keys(ai.MODELS)) have[k] = await ai.downloaded(k);
@@ -570,6 +596,41 @@ async function openAiSheet() {
   };
 }
 $('ai-chip').onclick = openAiSheet;
+window.addEventListener('online', paintAiChip); window.addEventListener('offline', paintAiChip);
+
+// Online AI with the pilot's own key.
+function paintOnline(msg) {
+  const c = online.settings();
+  const prov = c.provider || 'gemini';
+  $('ol-prov').innerHTML = Object.entries(online.PROVIDERS).map(([k, p]) => `<option value="${k}"${k === prov ? ' selected' : ''}>${esc(p.name)}</option>`).join('');
+  const P = online.PROVIDERS[prov];
+  $('ol-note').innerHTML = `${esc(P.note)} <a href="${P.keyUrl}" target="_blank" rel="noopener">Get a key ›</a>`;
+  if (document.activeElement !== $('ol-key')) $('ol-key').value = c.key || '';
+  const models = c.models || (c.model ? [c.model] : []);
+  $('ol-model').innerHTML = models.length ? models.map(m => `<option${m === c.model ? ' selected' : ''}>${esc(m)}</option>`).join('') : '<option value="">Check the key first</option>';
+  $('ol-on').checked = !!c.on; $('ol-on').disabled = !c.model;
+  $('ol-msg').textContent = msg ?? (online.ready() ? (navigator.onLine === false ? 'No internet now — the iPad model answers.' : `On: answers come from ${online.label()} when there's internet.`) : '');
+}
+$('ol-prov').onchange = () => { online.setSettings({ provider: $('ol-prov').value, key: '', model: '', models: null, on: false }); paintOnline(''); };
+$('ol-key').onchange = () => { online.setSettings({ key: $('ol-key').value.trim(), model: '', models: null, on: false }); paintOnline('Tap Check key.'); };
+$('ol-model').onchange = () => { online.setSettings({ model: $('ol-model').value }); paintOnline(); };
+$('ol-on').onchange = () => { online.setSettings({ on: $('ol-on').checked }); paintOnline(); paintAiChip(); };
+$('ol').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-ol]'); if (!b) return;
+  if (b.dataset.ol === 'forget') { online.setSettings({ key: '', model: '', models: null, on: false }); paintOnline('Key removed from this device.'); paintAiChip(); return; }
+  const prov = $('ol-prov').value, key = $('ol-key').value.trim();
+  if (!key) { paintOnline('Paste your key first.'); return; }
+  b.disabled = true; $('ol-msg').textContent = 'Checking…';
+  try {
+    const models = await online.listModels(prov, key);
+    if (!models.length) throw new Error('no chat models found for this key');
+    online.setSettings({ provider: prov, key, models, model: models[0] });
+    await online.test();
+    online.setSettings({ on: true });
+    paintOnline(`Key works — using ${models[0]}. You can pick another model.`); paintAiChip();
+  } catch (err) { paintOnline(`Couldn’t use it: ${err?.message || err}`); }
+  b.disabled = false;
+});
 paintAiChip();
 
 // ---- Notes: saved answers and your highlights ----
@@ -585,7 +646,7 @@ function saveAnswer(t) {
 // A saved answer follows its question when it is edited or refreshed.
 function syncSaved(t) {
   const n = notes.find(x => x.turn === t.id); if (!n) return;
-  Object.assign(n, { q: t.q, terms: t.terms, refs: t.refs.map(({ text, ...r }) => r), points: t.points, ai: t.ai.state === 'done' ? t.ai.text : '', lib: t.lib, at: Date.now() });
+  Object.assign(n, { q: t.q, terms: t.terms, refs: t.refs.map(({ text, ...r }) => r), points: t.points, ai: t.ai.state === 'done' ? t.ai.text : '', via: t.ai.state === 'done' ? t.ai.via || '' : '', lib: t.lib, at: Date.now() });
   saveNotes(); paintNotes();
 }
 // Colours and subjects, as in Flight Card's notes.
@@ -676,7 +737,7 @@ $('notes').addEventListener('click', (e) => {
   const c = e.target.closest('[data-note]'); if (!c) return;
   const n = notes[+c.dataset.note];
   if (n.kind === 'answer') {
-    if (!turns.some(t => t.id === n.turn)) turns.push({ id: n.turn, q: n.q, terms: n.terms, refs: n.refs, points: n.points, lib: n.lib, ai: n.ai ? { state: 'done', text: n.ai } : { state: 'off', text: '' } });
+    if (!turns.some(t => t.id === n.turn)) turns.push({ id: n.turn, q: n.q, terms: n.terms, refs: n.refs, points: n.points, lib: n.lib, ai: n.ai ? { state: 'done', text: n.ai, via: n.via || '' } : { state: 'off', text: '' } });
     tab('chat'); paintThread(true);
   } else openPage({ fileId: n.fileId, manual: n.manual, label: n.label, page: n.page });
 });

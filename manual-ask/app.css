@@ -385,3 +385,12 @@ body > .doc-tabs { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 6px);
 .dtab .dx { border: 0; background: none; color: var(--dim); width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; cursor: pointer; }
 .dtab .dx:hover { background: var(--chip); color: var(--fg); }
 .dtab .dx svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+
+/* v31 — online AI with your own key */
+.ol { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+.ol h3 { font-size: 17px; }
+.ol-row { display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 10px; margin: 8px 0; font-size: 14px; color: var(--mute); }
+.ol-row select, .ol-row input { min-width: 0; font: inherit; font-size: 16px; padding: 9px 11px; border-radius: 12px; border: 1px solid var(--line); background: var(--raise); color: var(--fg); }
+.ol-on { display: flex; align-items: center; gap: 8px; margin: 10px 0 4px; font-size: 15px; }
+.ol-on input { width: 20px; height: 20px; accent-color: var(--accent); }
+#ol-note a { color: var(--accent); font-weight: 600; }

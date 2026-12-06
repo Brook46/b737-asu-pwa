@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light dark" />
 <meta name="theme-color" content="#000000" />
 <title>Ask the manuals</title>
-<link rel="stylesheet" href="app.css?v=30" />
+<link rel="stylesheet" href="app.css?v=32" />
 <script>
   // Follow Flight Card's theme (same origin): Day / Night / Cockpit / Auto.
   try { const t = localStorage.getItem('fc.theme') || 'auto', r = document.documentElement;
@@ -94,6 +94,17 @@
       <p class="m-msg" id="ai-msg"></p>
       <p class="m-small">The model is downloaded once (on Wi-Fi) from its public host and kept on this iPad. AI can be wrong — the quotes and pages under each answer are the authority.</p>
       <div class="m-btns" id="ai-btns"></div>
+      <section class="ol" id="ol">
+        <h3><span class="spark">✦</span> Online AI, with your own key</h3>
+        <p class="m-text">Much better answers when there's internet. Your key stays on this device and the iPad talks straight to the provider. With internet, your question and the few manual passages found are sent to that provider; without internet, the iPad model above answers.</p>
+        <label class="ol-row"><span>Provider</span><select id="ol-prov"></select></label>
+        <label class="ol-row"><span>Your key</span><input id="ol-key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste your API key" /></label>
+        <p class="m-small" id="ol-note"></p>
+        <label class="ol-row"><span>Model</span><select id="ol-model"><option value="">Check the key first</option></select></label>
+        <label class="ol-on"><input type="checkbox" id="ol-on" /> <span>Use online when there's internet</span></label>
+        <p class="m-msg" id="ol-msg"></p>
+        <div class="m-btns"><button type="button" class="btn danger" data-ol="forget">Remove key</button><button type="button" class="btn" data-ol="check">Check key</button></div>
+      </section>
     </div>
   </div>
 
@@ -145,6 +156,6 @@
     </div>
   </div>
 
-  <script type="module" src="app.js?v=30"></script>
+  <script type="module" src="app.js?v=32"></script>
 </body>
 </html>

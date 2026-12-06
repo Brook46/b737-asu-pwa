@@ -241,3 +241,33 @@ test('the AI saying the same sentence twice shows it once', () => {
   assert.equal(out.match(/recognition/g).length, 1);
   assert.match(out, /PM confirms/);
 });
+
+// v31 — online AI with the pilot's own key (fake provider, no network).
+test('online: models ranked, answer streamed, key never needed in the code', async () => {
+  const mem = {};
+  globalThis.localStorage ??= { getItem: k => mem[k] ?? null, setItem: (k, v) => { mem[k] = String(v); }, removeItem: k => { delete mem[k]; } };
+  const real = globalThis.fetch;
+  globalThis.fetch = async (url, opt) => {
+    if (/\/models\?/.test(url)) return new Response(JSON.stringify({ models: [
+      { name: 'models/gemini-1.5-pro', supportedGenerationMethods: ['generateContent'] },
+      { name: 'models/gemini-2.5-flash-lite', supportedGenerationMethods: ['generateContent'] },
+      { name: 'models/gemini-2.5-flash', supportedGenerationMethods: ['generateContent'] },
+      { name: 'models/text-embedding-004', supportedGenerationMethods: ['embedContent'] }] }));
+    assert.equal(opt.headers['x-goog-api-key'], 'TEST-KEY');
+    assert.ok(!url.includes('TEST-KEY'), 'key not in the URL');
+    const body = JSON.parse(opt.body);
+    assert.match(body.contents.at(-1).parts[0].text, /Question: why/);
+    return new Response('data: {"candidates":[{"content":{"parts":[{"text":"The pump stops "}]}}]}\n\ndata: {"candidates":[{"content":{"parts":[{"text":"[1]."}]}}]}\n\n');
+  };
+  try {
+    const online = await import('../manual-ask/modules/online.js');
+    const models = await online.listModels('gemini', 'TEST-KEY');
+    assert.equal(models[0], 'gemini-2.5-flash');
+    assert.ok(!models.some(m => /embedding/.test(m)));
+    online.setSettings({ provider: 'gemini', key: 'TEST-KEY', model: models[0], on: true });
+    assert.ok(online.ready());
+    let seen = '';
+    const out = await online.write('why', [{ manual: 'FCOM', label: '9.9', section: 'X', text: 'The pump stops.' }], (t) => { seen = t; });
+    assert.equal(out, 'The pump stops [1].'); assert.equal(seen, out);
+  } finally { globalThis.fetch = real; }
+});
