@@ -394,3 +394,6 @@ body > .doc-tabs { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 6px);
 .ol-on { display: flex; align-items: center; gap: 8px; margin: 10px 0 4px; font-size: 15px; }
 .ol-on input { width: 20px; height: 20px; accent-color: var(--accent); }
 #ol-note a { color: var(--accent); font-weight: 600; }
+.n-book { --mc: var(--c-other); padding: 2px 8px; border-radius: 6px; background: var(--mc); color: #fff; font-size: 12px; font-weight: 750; letter-spacing: .03em; }
+:root[data-cockpit] .n-book { color: #0b0806; }
+.n-views button { padding: 6px 4px; }

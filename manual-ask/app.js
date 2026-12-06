@@ -6,14 +6,14 @@
 // highlighter. Manuals in IndexedDB, notes and highlights in localStorage:
 // nothing is sent anywhere.
 import * as pdfjs from './vendor/pdfjs/pdf.min.mjs?v=1';
-import * as lib from './modules/library.js?v=32';
-import * as chunk from './modules/chunk.js?v=32';
-import * as search from './modules/search.js?v=32';
-import * as rank from './modules/rank.js?v=32';
-import * as he from './modules/hebrew.js?v=32';
-import * as answer from './modules/answer.js?v=32';
-import * as online from './modules/online.js?v=32';
-import * as ai from './modules/ai.js?v=32';
+import * as lib from './modules/library.js?v=33';
+import * as chunk from './modules/chunk.js?v=33';
+import * as search from './modules/search.js?v=33';
+import * as rank from './modules/rank.js?v=33';
+import * as he from './modules/hebrew.js?v=33';
+import * as answer from './modules/answer.js?v=33';
+import * as online from './modules/online.js?v=33';
+import * as ai from './modules/ai.js?v=33';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdfjs/pdf.worker.min.mjs', import.meta.url).href;
 
@@ -679,11 +679,15 @@ function paintNotes() {
     box.innerHTML = `<div class="note-empty">${ICON.marker}<br>Saved answers and your highlights show here.<br>Tap <b>Save</b> under an answer, or pick a colour on a page and brush over the words.</div>`;
     return;
   }
-  const seg = `<div class="n-views" role="tablist">${[['all', 'All'], ['subject', 'Subject'], ['colour', 'Colour']].map(([k, l]) => `<button type="button" data-nview="${k}" class="${notesView === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  const seg = `<div class="n-views" role="tablist">${[['all', 'All'], ['subject', 'Subject'], ['colour', 'Colour'], ['book', 'Book']].map(([k, l]) => `<button type="button" data-nview="${k}" class="${notesView === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   const list = notes.map((n, i) => ({ n, i }));
   if (notesView === 'all') { box.innerHTML = seg + list.map(x => noteCard(x.n, x.i)).join(''); return; }
   const groups = new Map();
-  if (notesView === 'colour') {
+  if (notesView === 'book') {
+    // By manual: a highlight's own manual; a saved answer's main reference.
+    for (const ty of TYPES) groups.set('b:' + ty, { name: ty, book: ty, items: [] });
+    for (const x of list) { const ty = x.n.kind === 'answer' ? x.n.refs?.[0]?.manual : x.n.manual; groups.get('b:' + (TYPES.includes(ty) ? ty : 'Other')).items.push(x); }
+  } else if (notesView === 'colour') {
     for (const [k, hex, name] of NOTE_COLOURS) groups.set('c:' + k, { name, hex, items: [] });
     groups.set('c:', { name: 'No colour', hex: '', items: [] });
     for (const x of list) groups.get('c:' + (noteColour(x.n.color) ? x.n.color : '')).items.push(x);
@@ -694,7 +698,7 @@ function paintNotes() {
   box.innerHTML = seg + [...groups].filter(([, g]) => g.items.length).map(([k, g]) => {
     const folded = notesFold.has(notesView + k);
     return `<div class="n-group${folded ? ' folded' : ''}"><button type="button" class="n-ghead" data-nfold="${esc(notesView + k)}" aria-expanded="${!folded}">
-      ${g.hex ? `<span class="n-gdot" style="--tc:${g.hex}"></span>` : ''}<span>${esc(g.name)}</span><span class="n-gcount">${g.items.length}</span><span class="n-gchev">▾</span></button>
+      ${g.hex ? `<span class="n-gdot" style="--tc:${g.hex}"></span>` : ''}${g.book ? `<span class="n-book ${mcls(g.book)}">${esc(g.book)}</span>` : `<span>${esc(g.name)}</span>`}<span class="n-gcount">${g.items.length}</span><span class="n-gchev">▾</span></button>
       <div class="n-gbody">${g.items.map(x => noteCard(x.n, x.i)).join('')}</div></div>`;
   }).join('');
 }
