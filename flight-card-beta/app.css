@@ -5691,3 +5691,6 @@ body.tb-editing .tab.is-lift { color: #ff3b30; opacity: .85; }
 .wn-next { -webkit-appearance: none; appearance: none; border: 0; background: none; cursor: pointer; padding: 4px 2px; min-width: 0;
   font-family: inherit; font-size: 19px; font-weight: 700; color: #e0302f; }
 @media (prefers-reduced-motion: reduce) { .wn-pen { animation: none; stroke-dashoffset: 0; } }
+
+/* Links in notes and Social notes (made when shown, never stored) */
+#airport-notes a.note-link, #airport-social a.note-link, #mynote-body a.note-link { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; cursor: pointer; }
