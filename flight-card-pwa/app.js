@@ -1,22 +1,22 @@
 // app.js — bootstrap: theme, header (clocks + tail/flt), sections, overlays, SW.
 
-import { DUTY_KINDS } from './modules/duties.js?v=357';
-import { CREW_KEYS, crewShort, crewLabel, slotsToShow } from './modules/crew.js?v=357';
-import * as storage from './modules/storage.js?v=357';
-import { shareFile } from './modules/share-file.js?v=357';
-import * as socialChanges from './modules/social-changes.js?v=357';
-import * as dataCard from './modules/data-card.js?v=357';
-import * as checklist from './modules/checklist.js?v=357';
-import * as speeches from './modules/speeches.js?v=357';
-import { lookupRoute, normaliseFlightNumber, displayFlight } from './modules/ly-routes.js?v=357';
-import * as strip from './modules/flight-strip.js?v=357';
-import * as al from './modules/altn.js?v=357';
-import * as tabbar from './modules/tabbar.js?v=357';
-import * as launcher from './modules/launcher.js?v=357';
-import * as whatsnew from './modules/whatsnew.js?v=357';
-import { autoPhase } from './modules/phase.js?v=357';
-import { initTheme, cycleTheme, setTheme, toast, showOverlay, hideOverlay, raiseOverlay } from './modules/ui.js?v=357';
-import { rollingTs, dateTs, yearOf, yearPast, legTs, legPlanActual } from './modules/dates.js?v=357';
+import { DUTY_KINDS } from './modules/duties.js?v=360';
+import { CREW_KEYS, crewShort, crewLabel, slotsToShow } from './modules/crew.js?v=360';
+import * as storage from './modules/storage.js?v=360';
+import { shareFile } from './modules/share-file.js?v=360';
+import * as socialChanges from './modules/social-changes.js?v=360';
+import * as dataCard from './modules/data-card.js?v=360';
+import * as checklist from './modules/checklist.js?v=360';
+import * as speeches from './modules/speeches.js?v=360';
+import { lookupRoute, normaliseFlightNumber, displayFlight } from './modules/ly-routes.js?v=360';
+import * as strip from './modules/flight-strip.js?v=360';
+import * as al from './modules/altn.js?v=360';
+import * as tabbar from './modules/tabbar.js?v=360';
+import * as launcher from './modules/launcher.js?v=360';
+import * as whatsnew from './modules/whatsnew.js?v=360';
+import { autoPhase } from './modules/phase.js?v=360';
+import { initTheme, cycleTheme, setTheme, toast, showOverlay, hideOverlay, raiseOverlay } from './modules/ui.js?v=360';
+import { rollingTs, dateTs, yearOf, yearPast, legTs, legPlanActual } from './modules/dates.js?v=360';
 
 const $ = (id) => document.getElementById(id);
 
@@ -29,7 +29,7 @@ window.fcToast = toast;  // expose for modules that don't import ui
 // silently in the console and the tapped button just does nothing.
 // Throttled: an offline burst shows ONE toast, not ten.
 // Errors kept for "Report an issue" (modules/report.js), from the first moment.
-import('./modules/report.js?v=357').then(m => m.watch()).catch(() => {});
+import('./modules/report.js?v=360').then(m => m.watch()).catch(() => {});
 let lastRejToastAt = 0;
 window.addEventListener('unhandledrejection', (e) => {
   console.warn('[fc] unhandled rejection', e.reason);
@@ -337,7 +337,7 @@ queueMicrotask(() => { try {
 // Logbook auto-push (hosted .ics the calendar apps subscribe to) — wired
 // off the critical path; the module further defers its first push by 8s
 // and only hits the network when the calendar content actually changed.
-import('./modules/logbook-push.js?v=357').then(m => m.init())
+import('./modules/logbook-push.js?v=360').then(m => m.init())
   .catch(err => console.warn('logbook-push init failed', err));
 // If this load came from tapping the header ↻, refresh every remote source
 // too. Deferred so it never competes with first paint (and so the functions
@@ -354,7 +354,7 @@ async function consumeRosterFromUrl() {
   const raw = q.get('roster');
   if (!raw) return;
   try {
-    const { parseRoster } = await import('./modules/roster.js?v=357');
+    const { parseRoster } = await import('./modules/roster.js?v=360');
     const parsed = parseRoster(raw);
     if (parsed) {
       await applyRoster(parsed);
@@ -487,7 +487,7 @@ async function syncRouteDock(key, focus) {
   const was = dockedKey;
   dockedKey = key;
   try {
-    const ru = await import('./modules/route-ui.js?v=357');
+    const ru = await import('./modules/route-ui.js?v=360');
     ru.wire();
     if (key && key === was) ru.focusAirport(focus);
     else if (key) await ru.dock({ focus });
@@ -543,7 +543,7 @@ async function wxTimeFor(end, leg = storage.getLegs()[storage.getLegIndex()] || 
   const alt = code || altnFor(arr);
   if (!Number.isFinite(base) || !alt) return { ms: NaN };
   try {
-    const [ri, pr] = await Promise.all([import('./modules/route-info.js?v=357'), import('./modules/plan-route.js?v=357')]);
+    const [ri, pr] = await Promise.all([import('./modules/route-info.js?v=360'), import('./modules/plan-route.js?v=360')]);
     const db = await ri.loadDb();
     const a = ri.findAirport(db, arr), b = ri.findAirport(db, alt);
     if (!a || !b) return { ms: NaN };
@@ -572,9 +572,9 @@ async function paintBeforeWx(leg, force = false) {
     .map(([src, name, code]) => [src, name, String(code || '').toUpperCase()]).filter(e => e[2]);
   let wx, ru;
   try {
-    wx = await import('./modules/wx.js?v=357');
-    ru = await import('./modules/route-ui.js?v=357');
-    seenMod ||= await import('./modules/seen.js?v=357');
+    wx = await import('./modules/wx.js?v=360');
+    ru = await import('./modules/route-ui.js?v=360');
+    seenMod ||= await import('./modules/seen.js?v=360');
     await wx.codesReady();
   } catch { return; }
   // Coloured by the Route card's own rules, so the two always agree.
@@ -662,7 +662,7 @@ function atisAirports() {
 async function refreshAtisAll(force = false) {
   if (navigator.onLine === false || document.visibilityState === 'hidden') return;
   let wx;
-  try { wx = await import('./modules/wx.js?v=357'); await wx.codesReady(); } catch { return; }
+  try { wx = await import('./modules/wx.js?v=360'); await wx.codesReady(); } catch { return; }
   await Promise.all(atisAirports().map(c => wx.fetchWx(c, { force }).catch(() => null)));
   syncCardAtis(wx);
   try { window.dispatchEvent(new CustomEvent('fc:atis-updated')); } catch {}
@@ -723,7 +723,7 @@ $('before-wx').addEventListener('submit', async (e) => {
   if (code) {
     // An airport the app knows (either code), or any four letters.
     let known = /^[A-Z]{4}$/.test(code);
-    try { const ri = await import('./modules/route-info.js?v=357'); known = known || !!ri.findAirport(await ri.loadDb(), code); } catch {}
+    try { const ri = await import('./modules/route-info.js?v=360'); known = known || !!ri.findAirport(await ri.loadDb(), code); } catch {}
     if (!known) { toast(`${code} isn't an airport the app knows`); return; }
   }
   if (!code) { altnEditing = false; paintBeforeWx(leg); return; }
@@ -835,7 +835,7 @@ async function paintTlvBoard(force = false) {
   const seq = (paintTlvBoard.seq = (paintTlvBoard.seq || 0) + 1);
   const leg = storage.getLegs()[storage.getLegIndex()] || null;
   let tb = null;
-  try { tb = await import('./modules/tlv-board.js?v=357'); } catch {}
+  try { tb = await import('./modules/tlv-board.js?v=360'); } catch {}
   if (!leg || !tb || !tb.applies(leg)) { el.hidden = true; return; }
   const b = await tb.boardFor(leg, { force });
   if (seq !== paintTlvBoard.seq) return;          // the leg changed meanwhile
@@ -871,7 +871,7 @@ async function paintFdpChip() {
   if (!el) return;
   const seq = (paintFdpChip.seq = (paintFdpChip.seq || 0) + 1);
   try {
-    const ftl = await import('./modules/ftl.js?v=357');
+    const ftl = await import('./modules/ftl.js?v=360');
     if (seq !== paintFdpChip.seq) return;
     const now = Date.now();
     const r = ftl.evaluate({ legs: storage.everyLeg(), duties: [], activeLeg: storage.getLegs()[storage.getLegIndex()], opts: { extOf: ftlExtOf, etaOf: ftlEtaOf }, taxiOf: taxiMinutes, now });
@@ -1994,7 +1994,7 @@ async function reportIssue() {
   $('report-share').disabled = true;
   box.hidden = false;
   try {
-    const rp = await import('./modules/report.js?v=357');
+    const rp = await import('./modules/report.js?v=360');
     reportPack = await rp.build('');
     $('report-status').textContent = `Ready: ${reportPack.name} (${Math.round(reportPack.json.length / 1024)} KB)`;
     $('report-share').disabled = false;
@@ -2112,7 +2112,7 @@ $('clear-overlay').addEventListener('click', (e) => {
 let printMod = null;
 async function openPrintSheet() {
   try {
-    printMod = printMod || await import('./modules/print.js?v=357');
+    printMod = printMod || await import('./modules/print.js?v=360');
   } catch (err) {
     console.warn('print module failed to load', err);
     toast('Print unavailable — check connection');
@@ -2704,7 +2704,7 @@ $('print-pdf').addEventListener('click', async () => {
   btn.textContent = 'Preparing PDF\u2026';
   let pdfMod;
   try {
-    pdfMod = pdfModule = pdfModule || await import('./modules/print-pdf.js?v=357');
+    pdfMod = pdfModule = pdfModule || await import('./modules/print-pdf.js?v=360');
   } catch {
     resetPdfButton();
     toast('PDF unavailable \u2014 check connection');
@@ -2870,7 +2870,7 @@ let calPromptShown = false;
 async function maybeCalPrompt(lookingForFlights = false) {
   if (calPromptShown) return false;
   try {
-    const { isConfigured } = await import('./modules/calendar.js?v=357');
+    const { isConfigured } = await import('./modules/calendar.js?v=360');
     if (isConfigured()) return false;
   } catch { return false; }
   const hasFlights = storage.everyLeg().some(l => l && l.dep_date);
@@ -3255,7 +3255,7 @@ async function paintSettingsStatus() {
     const m = Math.round((Date.now() - ms) / 60000);
     return m < 2 ? 'just now' : m < 90 ? `${m} min ago` : m < 2160 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`;
   };
-  const cal = await import('./modules/calendar.js?v=357');
+  const cal = await import('./modules/calendar.js?v=360');
   const at = cal.getLastSyncAt();
   put('calendar', !cal.isConfigured() ? 'Not set up' : at ? `Synced ${ago(at)}` : 'Not synced yet');
   await paintSensorsPanel();
@@ -3263,7 +3263,7 @@ async function paintSettingsStatus() {
   put('sensors', `GPS ${sensor('geolocation')} · Motion ${sensor('motion')}`);
   // A count, not the whole list — it's all inside.
   try {
-    const r = (await import('./modules/route-info.js?v=357')).getCountryRules();
+    const r = (await import('./modules/route-info.js?v=360')).getCountryRules();
     const n = r.exclude.length, f = Object.keys(r.penalty).length;
     put('route', `${n} excluded · ${f} factor${f === 1 ? '' : 's'}`);
   } catch { put('route', ''); }
@@ -3338,11 +3338,11 @@ $('roster-parse').addEventListener('click', async () => {
   const text = $('roster-text').value || '';
   if (!text.trim()) { toast('Paste your roster first'); return; }
   try {
-    const { parseRoster } = await import('./modules/roster.js?v=357');
+    const { parseRoster } = await import('./modules/roster.js?v=360');
     const parsed = parseRoster(text);
     if (!parsed || !parsed.flights?.length) {
       // Not a roster — maybe the slot message (ACARS SAM, dispatch text).
-      const { parseFmcText } = await import('./modules/ocr.js?v=357');
+      const { parseFmcText } = await import('./modules/ocr.js?v=360');
       const ctot = parseFmcText(text).ctot;
       if (ctot) {
         storage.setDataField('ctot', ctot);
@@ -3392,7 +3392,7 @@ $('settings-overlay').addEventListener('click', (e) => {
 // the calendar module's setCalendarUrl helper. paintCalendarSection
 // loads any previously-saved URL back into the field when the sheet opens.
 async function paintCalendarSection() {
-  const { getCalendarUrl, getLastSyncAt } = await import('./modules/calendar.js?v=357');
+  const { getCalendarUrl, getLastSyncAt } = await import('./modules/calendar.js?v=360');
   const input = $('cal-url');
   if (input && document.activeElement !== input) input.value = getCalendarUrl();
   const status = $('cal-status');
@@ -3405,7 +3405,7 @@ async function paintCalendarSection() {
   }
   // Logbook auto-push panel — URL + last-push status.
   try {
-    const lp = await import('./modules/logbook-push.js?v=357');
+    const lp = await import('./modules/logbook-push.js?v=360');
     const urlInput = $('lbpush-url');
     if (urlInput) urlInput.value = lp.subscribeUrls().https;
     paintLbPushStatus(lp.lastPushedAt());
@@ -3422,7 +3422,7 @@ function paintLbPushStatus(at, errText = '') {
 }
 $('lbpush-copy').addEventListener('click', async () => {
   try {
-    const lp = await import('./modules/logbook-push.js?v=357');
+    const lp = await import('./modules/logbook-push.js?v=360');
     // Copy the https form — iOS Settings' "Add Subscribed Calendar" wants
     // a URL it can paste; webcal:// only helps as a tappable link.
     await navigator.clipboard.writeText(lp.subscribeUrls().https);
@@ -3434,7 +3434,7 @@ $('lbpush-copy').addEventListener('click', async () => {
 });
 $('cal-url').addEventListener('input', async () => {
   try {
-    const { setCalendarUrl } = await import('./modules/calendar.js?v=357');
+    const { setCalendarUrl } = await import('./modules/calendar.js?v=360');
     setCalendarUrl($('cal-url').value);
   } catch (err) {
     console.warn('cal url save failed', err);
@@ -3457,7 +3457,7 @@ async function runCalendarSync(source) {
   }
   calSyncRunning = true;
   try {
-    const cal = await import('./modules/calendar.js?v=357');
+    const cal = await import('./modules/calendar.js?v=360');
     // Save current input first in case the user just edited but didn't blur.
     if (source === 'manual') cal.setCalendarUrl($('cal-url').value);
     // NOT `source` — this function's own parameter is called `source`, and a
@@ -3575,14 +3575,14 @@ async function runFullSync({ quiet = false } = {}) {
   if (!quiet) toast('Refreshing…');
   const done = [];
   try {
-    const { isConfigured } = await import('./modules/calendar.js?v=357');
+    const { isConfigured } = await import('./modules/calendar.js?v=360');
     if (isConfigured() && await runCalendarSync('auto')) done.push('calendar');
   } catch (err) { console.warn('refresh: calendar sync failed', err); }
   try {
     if (await maybeSyncSocialNotes(true)) done.push('notes');
   } catch (err) { console.warn('refresh: social sync failed', err); }
   try {
-    const lp = await import('./modules/logbook-push.js?v=357');
+    const lp = await import('./modules/logbook-push.js?v=360');
     const res = await lp.pushNow({ force: true });
     if (res?.ok && !res.skipped) done.push('logbook');
   } catch (err) { console.warn('refresh: logbook push failed', err); }
@@ -3594,7 +3594,7 @@ async function runFullSync({ quiet = false } = {}) {
     const leg = storage.getLegs()[storage.getLegIndex()] || null;
     const std = leg ? legTs(leg.dep_date, leg.dep_time, leg.dep_year) : NaN;
     if (leg && leg.dep && leg.arr && Number.isFinite(std) && Date.now() < std + 20 * 3600000) {
-      const ru = await import('./modules/route-ui.js?v=357');
+      const ru = await import('./modules/route-ui.js?v=360');
       ru.wire();
       await ru.ensureSaved();
       if (await ru.refresh(false)) done.push('route weather');
@@ -3708,7 +3708,7 @@ const AUTO_SYNC_WINDOW_MS   = 3 * 60 * 60 * 1000;   // 3h pre-departure
 const AUTO_SYNC_COOLDOWN_MS = 60 * 60 * 1000;       // at most once / hr
 async function maybeAutoSyncCalendar() {
   try {
-    const { isConfigured, getLastSyncAt } = await import('./modules/calendar.js?v=357');
+    const { isConfigured, getLastSyncAt } = await import('./modules/calendar.js?v=360');
     if (!isConfigured()) return;
     const now = Date.now();
     if (now - getLastSyncAt() < AUTO_SYNC_COOLDOWN_MS) return;
@@ -3763,7 +3763,7 @@ $('airport-route')?.addEventListener('click', async () => {
   const code = airportNoteFor;
   const leg = routeReturnLeg;
   try {
-    const ru = await import('./modules/route-ui.js?v=357');
+    const ru = await import('./modules/route-ui.js?v=360');
     ru.wire();
     if (!$('route-overlay').classList.contains('hidden')) {
       flushAirportNotes();
@@ -3808,7 +3808,7 @@ async function updateNearChip() {
   nearPrevFix = fix;
   const g = { lat: fix.lat, lon: fix.lon, altFt: (fix.altM || 0) * 3.28084, gs: (fix.speedMps || 0) * 1.94384, trk: trk ?? 0, airborne: true };
   try {
-    const ru = await import('./modules/route-ui.js?v=357');
+    const ru = await import('./modules/route-ui.js?v=360');
     const leg = storage.getLegs()[storage.getLegIndex()] || null;
     const n = await ru.nearestNow(leg, g);
     if (!n) return hide();
@@ -3824,7 +3824,7 @@ async function routeAutoUpdate() {
   const leg = storage.getLegs()[storage.getLegIndex()] || null;
   const std = leg ? legTs(leg.dep_date, leg.dep_time, leg.dep_year) : NaN;
   if (!Number.isFinite(std) || Date.now() < std - 12 * 3600000 || Date.now() > std + 20 * 3600000) return;
-  const ru = await import('./modules/route-ui.js?v=357');
+  const ru = await import('./modules/route-ui.js?v=360');
   ru.wire();
   await ru.autoUpdate();
   paintReadyLine();
@@ -3851,7 +3851,7 @@ async function paintReadyLine() {
   }
   let r = null;
   try {
-    const ru = await import('./modules/route-ui.js?v=357');
+    const ru = await import('./modules/route-ui.js?v=360');
     r = await ru.readiness(leg);
   } catch (err) { console.warn('readiness skipped', err); }
   if (seq !== paintReadyLine.seq) return;
@@ -3976,7 +3976,7 @@ async function paintGlance(leg, seq) {
   if (!el) return;
   let g = null;
   try {
-    const ru = await import('./modules/route-ui.js?v=357');
+    const ru = await import('./modules/route-ui.js?v=360');
     g = await ru.glance(leg);
   } catch (err) { console.warn('glance skipped', err); }
   if (seq !== paintReadyLine.seq) return;
@@ -4011,7 +4011,7 @@ setInterval(() => { try { paintReadyLine(); paintPhase(); paintFdpChip(); paintL
   if (!ex || !pen) return;
   let names = null;                              // code → country name
   const lib = async () => {
-    const ri = await import('./modules/route-info.js?v=357');
+    const ri = await import('./modules/route-info.js?v=360');
     if (!names) { try { names = (await ri.loadDb()).countries || {}; } catch { names = {}; } }
     return ri;
   };
@@ -4078,7 +4078,7 @@ function backupAgo(ms) {
   return d < 1 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago`;
 }
 async function paintBackupSection() {
-  const bk = await import('./modules/backup.js?v=357');
+  const bk = await import('./modules/backup.js?v=360');
   const l = bk.last();
   const txt = l ? `Last backup ${backupAgo(l.at)} · ${l.legs} legs` : 'Never backed up';
   $('backup-last').textContent = txt;
@@ -4091,12 +4091,12 @@ let backupPrep = null;
 function prepareBackup() {
   if (backupPrep && Date.now() - backupPrep.at < 60000) return backupPrep.p;
   const p = (async () => {
-    const bk = await import('./modules/backup.js?v=357');
+    const bk = await import('./modules/backup.js?v=360');
     const b = bk.snapshot();
     // The pictures the notes use go in the file too (they live in IndexedDB).
     try {
       const ids = [...new Set((b.keys['fc.state'] || '').match(/data-media=\\?"(m[a-z0-9]+)/g)?.map(x => x.match(/m[a-z0-9]+$/)[0]) || [])];
-      if (ids.length) { const media = await import('./modules/media.js?v=357'); b.media = await media.exportUsed(ids); }
+      if (ids.length) { const media = await import('./modules/media.js?v=360'); b.media = await media.exportUsed(ids); }
     } catch (err) { console.warn('backup pictures skipped', err); }
     return { bk, b, json: JSON.stringify(b), name: bk.filename(b) };
   })();
@@ -4123,7 +4123,7 @@ $('backup-pick').addEventListener('change', async (e) => {
   const f = e.target.files?.[0];
   e.target.value = '';
   if (!f) return;
-  const bk = await import('./modules/backup.js?v=357');
+  const bk = await import('./modules/backup.js?v=360');
   try { backupPicked = bk.parse(await f.text()); }
   catch (err) { toast(err.message || 'Not a backup file'); return; }
   if (backupPicked.exp) { paintExportImport(f.name); return; }
@@ -4152,11 +4152,11 @@ $('backup-preview').addEventListener('click', async (e) => {
   const mode = b.dataset.restore;
   if (mode === 'cancel') { $('backup-preview').hidden = true; backupPicked = null; return; }
   if (mode === 'add-export') {
-    const bk = await import('./modules/backup.js?v=357');
+    const bk = await import('./modules/backup.js?v=360');
     try {
       await bk.saveSafety();
       const a = storage.mergeExport(backupPicked.parts);
-      const ex = await import('./modules/export.js?v=357');
+      const ex = await import('./modules/export.js?v=360');
       toast(`Added: ${ex.summary(a) || 'nothing new — all already here'} — reloading…`);
       hideOverlay('settings-overlay');
       setTimeout(() => location.reload(), 1200);
@@ -4164,10 +4164,10 @@ $('backup-preview').addEventListener('click', async (e) => {
     return;
   }
   if (mode === 'replace' && !confirm('Replace everything on this iPad with this backup?')) return;
-  const bk = await import('./modules/backup.js?v=357');
+  const bk = await import('./modules/backup.js?v=360');
   try {
     await bk.saveSafety();
-    if (backupPicked.media) { try { const media = await import('./modules/media.js?v=357'); await media.importAll(backupPicked.media); } catch {} }
+    if (backupPicked.media) { try { const media = await import('./modules/media.js?v=360'); await media.importAll(backupPicked.media); } catch {} }
     if (mode === 'replace') bk.restoreReplace(backupPicked);
     else {
       const a = bk.restoreMerge(backupPicked);
@@ -4182,7 +4182,7 @@ $('backup-preview').addEventListener('click', async (e) => {
 });
 // An Export file picked in Restore: what's in it, and one way in — added.
 async function paintExportImport(name) {
-  const ex = await import('./modules/export.js?v=357');
+  const ex = await import('./modules/export.js?v=360');
   const when = backupPicked.at ? new Date(backupPicked.at).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
   const box = $('backup-preview');
   box.innerHTML = `<b>${escapeHtml(name)}</b>
@@ -4199,7 +4199,7 @@ async function paintExportImport(name) {
 // ---------- Export: a file of just what's ticked ----------
 let exportSel = null, exportInv = null, exportQ = '', exportPickOpen = false;
 async function openExport() {
-  const ex = await import('./modules/export.js?v=357');
+  const ex = await import('./modules/export.js?v=360');
   exportInv = ex.inventory();
   exportSel = { notes: [], airportNotes: false, crew: false, phones: false, speeches: false, past: false, future: false, flights: [] };
   exportQ = ''; exportPickOpen = false;
@@ -4249,7 +4249,7 @@ function paintExport() {
   paintExportSum();
 }
 async function paintExportSum() {
-  const ex = await import('./modules/export.js?v=357');
+  const ex = await import('./modules/export.js?v=360');
   const x = ex.build(exportSel);
   const sum = ex.summary(x.counts);
   $('export-sum').textContent = sum || 'Tick what to export';
@@ -4281,7 +4281,7 @@ $('export-overlay')?.addEventListener('input', (e) => {
   if (e.target.id === 'export-q') { exportQ = e.target.value; $('export-flights').innerHTML = exportPickList(); }
 });
 $('export-go')?.addEventListener('click', async () => {
-  const ex = await import('./modules/export.js?v=357');
+  const ex = await import('./modules/export.js?v=360');
   const x = ex.build(exportSel);
   try {
     const how = await shareFile(JSON.stringify(x), ex.filename(x), { title: 'Flight Card export' });
@@ -4293,7 +4293,7 @@ $('export-go')?.addEventListener('click', async () => {
 });
 
 $('backup-undo').addEventListener('click', async () => {
-  const bk = await import('./modules/backup.js?v=357');
+  const bk = await import('./modules/backup.js?v=360');
   const s = await bk.safety();
   if (!s || !confirm(`Put this iPad back as it was before the last restore (${s.counts.legs} legs)?`)) return;
   bk.restoreReplace(s);
@@ -4305,7 +4305,7 @@ async function paintBackupNudge() {
   const el = $('backup-nudge');
   if (!el) return;
   try {
-    const bk = await import('./modules/backup.js?v=357');
+    const bk = await import('./modules/backup.js?v=360');
     const d = bk.due();
     const busy = document.querySelector('.overlay:not(.hidden)') || legPhase().phase === 'air';
     if (!d || busy) { el.hidden = true; return; }
@@ -4317,7 +4317,7 @@ async function paintBackupNudge() {
 $('backup-nudge').addEventListener('click', async (e) => {
   if (e.target.closest('[data-backup-now]')) { backupNow(); return; }
   if (e.target.closest('[data-backup-later]')) {
-    const bk = await import('./modules/backup.js?v=357');
+    const bk = await import('./modules/backup.js?v=360');
     bk.snooze(3);
     $('backup-nudge').hidden = true;
   }
@@ -4335,7 +4335,7 @@ $('logbook-export-btn').addEventListener('click', () => {
   $('logbook-export-btn').setAttribute('aria-expanded', String(!row.hidden));
 });
 async function exportLogbook(ext, type, build) {
-  const lb = await import('./modules/logbook.js?v=357');
+  const lb = await import('./modules/logbook.js?v=360');
   const legs = lb.allStoredLegs();
   if (!legs.length) { toast('No flights to export yet'); return; }
   const ymd = new Date().toISOString().slice(0, 10).replace(/-/g, '');
@@ -4377,9 +4377,9 @@ async function paintAnalytics() {
   const keepScroll = body.closest('.ocr-sheet')?.scrollTop || 0;
   body.innerHTML = '<p class="muted small" style="padding:18px 4px;">Crunching…</p>';
   try {
-    const an = await import('./modules/analytics.js?v=357');
-    const airports = await import('./modules/airports.js?v=357');
-    const world = await import('./modules/worldmap.js?v=357');
+    const an = await import('./modules/analytics.js?v=360');
+    const airports = await import('./modules/airports.js?v=360');
+    const world = await import('./modules/worldmap.js?v=360');
     const data = an.snapshot(anYear, anFilters);
     data.routeLegs = an.flownRoutes(data.pool);
     data.heatFrom = an.heatFrom;
@@ -4510,7 +4510,7 @@ async function openLogbook(focusKey = '') {
   const body = $('logbook-body');
   body.innerHTML = '<p class="lb-empty">Loading…</p>';
   try {
-    const lb = await import('./modules/logbook.js?v=357');
+    const lb = await import('./modules/logbook.js?v=360');
     const legs = (lb.allStoredLegs() || []).slice().reverse(); // newest first
     await ensureLbAirports();
     // Past duties only: the logbook is what happened.
@@ -4603,7 +4603,7 @@ function paySetupHtml(rules, card, pay) {
 async function paintPay() {
   const body = $('pay-body');
   const setupOpen = body.querySelector('.pay-setup')?.open;
-  const pay = await import('./modules/pay.js?v=357');
+  const pay = await import('./modules/pay.js?v=360');
   const rules = payRules(), card = payCard();
   if (!rules) {
     body.innerHTML = `<div class="pay-intro">
@@ -4679,10 +4679,10 @@ $('pay-overlay').addEventListener('click', async (e) => {
     const rules = payRules(); if (!rules || !payYm) return;
     pdf.disabled = true; const was = pdf.textContent; pdf.textContent = 'Making the PDF…';
     try {
-      const pay = await import('./modules/pay.js?v=357');
+      const pay = await import('./modules/pay.js?v=360');
       const card = payCard();
       const r = pay.monthReport({ legs: storage.everyLeg(), duties: storage.getDuties(), rules, card, year: payYm.y, month: payYm.m });
-      const pp = await import('./modules/print-pdf.js?v=357');
+      const pp = await import('./modules/print-pdf.js?v=360');
       const bytes = await pp.buildReportPdf(payReportHtml(pay, r, rules, card));
       await pp.sharePdf(bytes, `pay-check-${payYm.y}-${String(payYm.m).padStart(2, '0')}.pdf`);
     } catch (err) {
@@ -4707,7 +4707,7 @@ $('pay-rules-pick').addEventListener('change', async (e) => {
   e.target.value = '';
   if (!f) return;
   try {
-    const pay = await import('./modules/pay.js?v=357');
+    const pay = await import('./modules/pay.js?v=360');
     const r = pay.parseRules(await f.text());
     localStorage.setItem(PAY_RULES, JSON.stringify(r));
     toast('Pay rules loaded: ' + pay.rulesLabel(r));
@@ -4728,11 +4728,11 @@ async function openFtl() {
 async function paintFtl() {
   const body = $('ftl-body');
   try {
-    const ftl = await import('./modules/ftl.js?v=357');
+    const ftl = await import('./modules/ftl.js?v=360');
     if (ftlMode === 'calc') { body.innerHTML = ftlModeSwitch() + renderFtlCalc(ftl); paintFtlCalcOut(ftl); return; }
     let lonOf = null;
     try {
-      const ri = await import('./modules/route-info.js?v=357');
+      const ri = await import('./modules/route-info.js?v=360');
       const db = await ri.loadDb();
       lonOf = (c) => ri.findAirport(db, c)?.lon;
     } catch {}
@@ -4766,7 +4766,7 @@ async function ftlEtaTick() {
   if (!st || st.phase !== 'airborne' || !fix || Date.now() - fix.ts > 90 * 1000) return;
   const leg = storage.getLeg();
   if (!leg || !leg.dep || !leg.arr) return;
-  const [ftl, ri, plan] = await Promise.all([import('./modules/ftl.js?v=357'), import('./modules/route-info.js?v=357'), import('./modules/plan-route.js?v=357')]);
+  const [ftl, ri, plan] = await Promise.all([import('./modules/ftl.js?v=360'), import('./modules/route-info.js?v=360'), import('./modules/plan-route.js?v=360')]);
   // Only a real GPS position — not a Wi-Fi guess kilometres out.
   if (!plan.goodFix(fix.accM)) return;
   const db = await ri.loadDb();
@@ -5162,7 +5162,7 @@ function ftlCalcInput(e) {
     } else if (dm) c.date = val('date');
   }
   ftlCalcSave(c);
-  import('./modules/ftl.js?v=357').then(paintFtlCalcOut).catch(() => {});
+  import('./modules/ftl.js?v=360').then(paintFtlCalcOut).catch(() => {});
   return true;
 }
 $('ftl-overlay').addEventListener('input', ftlCalcInput);
@@ -5366,8 +5366,8 @@ function lbKeyOf(o) {
 }
 async function ensureLbAirports() {
   try {
-    if (!lbAirports) lbAirports = await import('./modules/airports.js?v=357');
-    if (!lbWorld)    lbWorld    = await import('./modules/worldmap.js?v=357');
+    if (!lbAirports) lbAirports = await import('./modules/airports.js?v=360');
+    if (!lbWorld)    lbWorld    = await import('./modules/worldmap.js?v=360');
   } catch (err) { console.warn('map data unavailable', err); }
   return lbAirports;
 }
@@ -5696,7 +5696,7 @@ function wireLogbookRows(body) {
         (!id.dep_year || !l.dep_year || String(l.dep_year) === id.dep_year));
       if (!leg) { toast('Flight not found'); return; }
       hideOverlay('logbook-overlay');
-      import('./modules/route-ui.js?v=357').then(ru => { ru.wire(); return ru.open(leg); })
+      import('./modules/route-ui.js?v=360').then(ru => { ru.wire(); return ru.open(leg); })
         .catch(err => { console.warn('route info failed', err); toast('Route info failed to load'); });
       return;
     }
@@ -5995,7 +5995,7 @@ async function repaintAnMap() {
   }
   const inRange = legs.filter(r => r.ts >= fromTs && r.ts <= toTs);
   try {
-    const an = await import('./modules/analytics.js?v=357');
+    const an = await import('./modules/analytics.js?v=360');
     const heat = an.heatFrom(inRange);
     $('an-map').innerHTML = heatSvgInner(heat, airports, world, W, H);
     $('an-map-key').textContent = heat.length
@@ -6212,7 +6212,7 @@ $('sectors-csv').addEventListener('change', async (e) => {
   if (status) status.textContent = `Reading ${f.name}…`;
   try {
     const text = await f.text();
-    const { parseSectors } = await import('./modules/sectors-csv.js?v=357');
+    const { parseSectors } = await import('./modules/sectors-csv.js?v=360');
     const res = parseSectors(text);
     const span = (res.from && res.to) ? `\n${fmtDay(res.from)} → ${fmtDay(res.to)}` : '';
     const dh = res.skippedDeadhead
@@ -6283,8 +6283,8 @@ let gpsMod = null;  // lazily imported gps module
 let gMod   = null;  // lazily imported g module
 let gpsActive = false;
 async function loadSensorMods() {
-  if (!gpsMod) gpsMod = await import('./modules/gps.js?v=357');
-  if (!gMod)   gMod   = await import('./modules/g.js?v=357');
+  if (!gpsMod) gpsMod = await import('./modules/gps.js?v=360');
+  if (!gMod)   gMod   = await import('./modules/g.js?v=360');
   return { gps: gpsMod, g: gMod };
 }
 
@@ -6666,7 +6666,7 @@ async function loadWx(opts) {
   refreshBtn.disabled = true;
   refreshBtn.textContent = '…';
   try {
-    const { fetchWx, extractLetter, extractText, pickAtis } = await import('./modules/wx.js?v=357');
+    const { fetchWx, extractLetter, extractText, pickAtis } = await import('./modules/wx.js?v=360');
     const res = await fetchWx(code, opts);
     // Moved on to another airport meanwhile: this answer is old news.
     if (resolveWxCode() !== code) return;
@@ -6794,7 +6794,7 @@ async function colourWxPopup(icao, metar, taf, atis, atisLetter = '') {
   if ($('wx-icao').textContent !== icao) return;
   $('wx-when').textContent = wxTimeText(when);
   const items = [];
-  try { c = await (await import('./modules/route-ui.js?v=357')).colouredWx(icao, { metar: metar || '', taf: taf || '', atis: atis || '', eta: when.ms, letter: atisLetter, items }); }
+  try { c = await (await import('./modules/route-ui.js?v=360')).colouredWx(icao, { metar: metar || '', taf: taf || '', atis: atis || '', eta: when.ms, letter: atisLetter, items }); }
   catch { return; }
   if ($('wx-icao').textContent !== icao) return;      // moved on meanwhile
   if (metar) $('wx-metar-text').innerHTML = c.metar;
@@ -6815,7 +6815,7 @@ async function paintAdWind() {
   if (!wrap || !wxRwArgs) return;
   const a = wxRwArgs;
   let info = null, ru = null;
-  try { ru = await import('./modules/route-ui.js?v=357'); info = await ru.atisWindInfo(a.icao, a); } catch {}
+  try { ru = await import('./modules/route-ui.js?v=360'); info = await ru.atisWindInfo(a.icao, a); } catch {}
   if (wxRwArgs !== a || !info) return;
   const sel = wxRwSel.get(a.icao) || '';
   // The drawing: chosen runway lit, the ATIS's runway in use outlined.
@@ -6863,7 +6863,7 @@ async function paintAtisDiagram(icao, items) {
   box.innerHTML = '<div class="wx-ad-note">Drawing the airport… the first time at an airport can take up to a minute</div>';
   let geo = null, ad, nlines = [], nall = [], ru = null, ts = Date.now(), apRwys = null;
   try {
-    const [ri, ad0, nb, ru0] = await Promise.all([import('./modules/route-info.js?v=357'), import('./modules/atis-diagram.js?v=357'), import('./modules/notam-brief.js?v=357'), import('./modules/route-ui.js?v=357')]);
+    const [ri, ad0, nb, ru0] = await Promise.all([import('./modules/route-info.js?v=360'), import('./modules/atis-diagram.js?v=360'), import('./modules/notam-brief.js?v=360'), import('./modules/route-ui.js?v=360')]);
     ad = ad0; ru = ru0;
     const ap = ri.findAirport(await ri.loadDb(), icao);
     if (ap) {
@@ -6931,7 +6931,7 @@ async function adStartGps() {
   // Only when location is already allowed — never a prompt out of nowhere.
   let ok = false;
   try { ok = (await navigator.permissions.query({ name: 'geolocation' })).state === 'granted'; } catch {}
-  try { const g = await import('./modules/gps.js?v=357'); ok = ok || (await g.cachedPermission()) === 'granted'; } catch {}
+  try { const g = await import('./modules/gps.js?v=360'); ok = ok || (await g.cachedPermission()) === 'granted'; } catch {}
   if (!ok || adWatch != null) return;
   adWatch = navigator.geolocation.watchPosition((p) => {
     if (!(p.coords.accuracy <= 1000)) return;
@@ -7088,7 +7088,7 @@ $('wx-overlay').addEventListener('click', (e) => {
 // air — when the ATIS window is opened.
 async function prewarmAtisDiagrams(wx) {
   try {
-    const [ri, ad] = await Promise.all([import('./modules/route-info.js?v=357'), import('./modules/atis-diagram.js?v=357')]);
+    const [ri, ad] = await Promise.all([import('./modules/route-info.js?v=360'), import('./modules/atis-diagram.js?v=360')]);
     const db = await ri.loadDb();
     for (const code of atisAirports()) {
       const ap = ri.findAirport(db, code);
@@ -7289,7 +7289,7 @@ dataBody.addEventListener('click', (e) => {
   if (action === 'edit')        promptCrewEdit(name);
   else if (action === 'whatsapp') openWhatsApp(name);
   else if (action === 'lastflight') showLastFlightWith(name);
-  else if (action === 'note') import('./modules/crew-notes.js?v=357').then(m => m.open(name)).catch(err => console.warn('crew notes failed', err));
+  else if (action === 'note') import('./modules/crew-notes.js?v=360').then(m => m.open(name)).catch(err => console.warn('crew notes failed', err));
 });
 
 // A note or colour changed in the crew notes window: the Brief's names follow.
@@ -7398,7 +7398,7 @@ async function showAirportInfo(icao) {
   // Show BOTH codes — IATA · ICAO (e.g. "TLV · LLBG") — plus the city.
   let city = '', codes = k;
   try {
-    const { lookup } = await import('./modules/airports.js?v=357');
+    const { lookup } = await import('./modules/airports.js?v=360');
     const a = lookup(k);
     if (a) {
       city = a.city || '';
@@ -7520,6 +7520,47 @@ function sanitizeNoteHtml(html) {
 // line breaks instead of being mistaken for markup.
 // (NOTE_HTML_RE is declared with the boot-time state near the top: the leg
 // strip's Social-change dots read it on the first paint.)
+// ---- Links in notes ----
+// Web addresses in a note become tappable links when it is shown (never
+// stored: sanitizeNoteHtml drops the <a> and keeps its text, so storage and
+// backups stay plain). Only http(s) — a "javascript:" or anything else stays
+// text. Tapping opens it in Safari; with the highlighter in hand it paints.
+const NOTE_URL_RE = /\b(?:https?:\/\/|www\.)[^\s<>"'«»\u2060\uFE00-\uFE0F]+/gi;
+function noteLinkHref(u) {
+  try { const url = new URL(/^www\./i.test(u) ? 'https://' + u : u); return /^https?:$/.test(url.protocol) ? url.href : ''; } catch { return ''; }
+}
+function linkifyNote(el) {
+  if (!el) return;
+  const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, { acceptNode: (n) => n.parentElement?.closest('a') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+  const hits = [];
+  for (let n; (n = w.nextNode());) { NOTE_URL_RE.lastIndex = 0; if (NOTE_URL_RE.test(n.nodeValue)) hits.push(n); }
+  for (const node of hits) {
+    const s = node.nodeValue, frag = document.createDocumentFragment();
+    let last = 0;
+    NOTE_URL_RE.lastIndex = 0;   // matchAll starts where test() left off
+    for (const m of s.matchAll(NOTE_URL_RE)) {
+      let u = m[0].replace(/[.,;:!?'"\]}>]+$/, '');
+      if (u.endsWith(')') && !u.includes('(')) u = u.replace(/\)+$/, '');
+      const href = noteLinkHref(u);
+      if (!href) continue;
+      if (m.index > last) frag.append(s.slice(last, m.index));
+      const a = document.createElement('a');
+      a.className = 'note-link'; a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = u;
+      frag.append(a); last = m.index + u.length;
+    }
+    if (!last) continue;
+    if (last < s.length) frag.append(s.slice(last));
+    node.replaceWith(frag);
+  }
+}
+document.addEventListener('click', (e) => {
+  const a = e.target.closest?.('a.note-link');
+  if (!a || !a.closest('#airport-notes, #airport-social, #mynote-body')) return;
+  e.preventDefault(); e.stopPropagation();
+  if (brush) return;
+  window.open(a.href, '_blank', 'noopener');
+}, true);
+
 function noteToHtml(stored) {
   const s = String(stored || '');
   if (!s) return '';
@@ -7543,9 +7584,10 @@ function setNoteHtml(stored) {
   const el = $('airport-notes');
   if (!el) return;
   el.innerHTML = noteToHtml(stored);
+  linkifyNote(el);
   setNoteDir(el);
   paintNoteEmpty();
-  if (el.querySelector('img[data-media]')) import('./modules/media.js?v=357').then(m => m.hydrate(el)).catch(() => {});
+  if (el.querySelector('img[data-media]')) import('./modules/media.js?v=360').then(m => m.hydrate(el)).catch(() => {});
 }
 // An "empty" contenteditable still holds <br> or an empty <div>, so :empty
 // can't drive the placeholder — drive it off the text content instead.
@@ -7582,6 +7624,7 @@ function setSocialHtml(stored, code = airportNoteFor) {
   // as before, without highlights, until the next sync replaces it.
   el.innerHTML = (feed && s && !NOTE_HTML_RE.test(s)) ? hlRender(hlNorm(s), code) : noteToHtml(s);
   if (feed) socialPictures(el);
+  linkifyNote(el);
   el.setAttribute('contenteditable', feed ? 'false' : 'true');
   el.classList.toggle('is-empty', !el.textContent.trim());
   setNoteDir(el);
@@ -8359,9 +8402,10 @@ function noteHtmlOf(el) { return noteHasContent(el) ? sanitizeNoteHtml(el.innerH
 function setMyNoteBody(html) {
   const el = $('mynote-body');
   el.innerHTML = noteToHtml(html);
+  linkifyNote(el);
   setNoteDir(el);
   el.classList.toggle('is-empty', !noteHasContent(el));
-  if (el.querySelector('img[data-media]')) import('./modules/media.js?v=357').then(m => m.hydrate(el)).catch(() => {});
+  if (el.querySelector('img[data-media]')) import('./modules/media.js?v=360').then(m => m.hydrate(el)).catch(() => {});
 }
 // ---- Pictures in notes: paste a screenshot, or 📎 a photo / PDF ----
 // Each goes in where the cursor is, on its own line; a PDF becomes one
@@ -8382,7 +8426,7 @@ async function addNotePictures(blobs, at = null) {
   const tgt = picNote(), el = tgt.el;
   if (!el || !blobs.length) return 0;
   if (!tgt.ok()) { toast('Open or make a note first'); return 0; }
-  const media = await import('./modules/media.js?v=357');
+  const media = await import('./modules/media.js?v=360');
   const ids = [];
   for (const b of blobs) { try { ids.push(await media.put(await media.shrink(b))); } catch (err) { console.warn('picture not kept', err); } }
   if (!ids.length) { toast('The picture couldn’t be saved on this iPad'); return 0; }
@@ -8414,7 +8458,7 @@ async function addNoteFiles(files, at = noteCaret()) {
   if (imgs.length) await addNotePictures(imgs, at);
   for (const f of pdfs) {
     try {
-      const media = await import('./modules/media.js?v=357');
+      const media = await import('./modules/media.js?v=360');
       toast('Reading the PDF…', 4000);
       const { pages, total } = await media.pdfPages(f, { onPage: (i, n) => toast(`PDF page ${i} of ${n}…`, 2000) });
       await addNotePictures(pages, at);
@@ -8676,7 +8720,7 @@ $('mynotes-file').addEventListener('change', async (e) => {
   if (!pack || pack.app !== 'flightcard-notes' || !Array.isArray(pack.notes)) { toast("That isn't a notes file"); return; }
   const names = pack.notes.map(n => n.name).join(', ');
   if (!confirm(`Add ${pack.notes.length} notes from "${pack.title || f.name}"?\n\n${names}\n\nTabs with the same name get the new text added below yours; nothing is replaced.`)) return;
-  try { const bk = await import('./modules/backup.js?v=357'); await bk.saveSafety(); } catch {}
+  try { const bk = await import('./modules/backup.js?v=360'); await bk.saveSafety(); } catch {}
   if (myNoteId) storage.setMyNoteHtml(myNoteId, noteHtmlOf($('mynote-body')));
   const r = storage.importMyNotes(pack.notes, pack.divider || `<b>— ${escapeHtml(pack.title || 'Imported')} —</b>`);
   myNotesEditing = false;
@@ -8826,7 +8870,7 @@ async function adoptPastedImages(el0 = null) {
   if (!loose.length || adopting) return;
   adopting = true;
   try {
-    const media = await import('./modules/media.js?v=357');
+    const media = await import('./modules/media.js?v=360');
     let failed = 0;
     for (const img of loose) {
       let blob = null;
@@ -8904,6 +8948,8 @@ function viewNotePic(img) {
   lb.hidden = false;
 }
 $('mynote-body').addEventListener('click', openNotePic);
+// An address just typed becomes a link once you leave the note.
+for (const id of ['airport-notes', 'airport-social', 'mynote-body']) $(id)?.addEventListener('blur', () => linkifyNote($(id)));
 $('airport-notes').addEventListener('click', openNotePic);
 $('note-lightbox')?.addEventListener('click', (e) => {
   const lb = $('note-lightbox');
@@ -8963,7 +9009,7 @@ async function applyCrop() {
   g.drawImage(img, Math.round(img.naturalWidth * c.x), Math.round(img.naturalHeight * c.y), sw, sh, 0, 0, cv.width, cv.height);
   const blob = await new Promise(res => cv.toBlob(res, 'image/jpeg', 0.85));
   if (!blob) { toast('Couldn’t crop the picture'); return; }
-  const media = await import('./modules/media.js?v=357');
+  const media = await import('./modules/media.js?v=360');
   const old = img.dataset.media, nid = await media.put(blob);
   const curPct = +(img.dataset.w || Math.round(img.getBoundingClientRect().width / (img.parentElement.clientWidth || 1) * 100));
   const pct = Math.max(10, Math.min(100, Math.round(curPct * c.w)));
@@ -9057,7 +9103,7 @@ document.addEventListener('pointerdown', (e) => {
       g.drawImage(img, 0, 0, cv.width, cv.height);
       const blob = await new Promise(res => cv.toBlob(res, 'image/jpeg', 0.82));
       if (blob) {
-        const media = await import('./modules/media.js?v=357');
+        const media = await import('./modules/media.js?v=360');
         const old = img.dataset.media, nid = await media.put(blob);
         img.dataset.media = nid; img.src = await media.urlOf(nid);
         media.del(old).catch(() => {});
@@ -9207,7 +9253,7 @@ async function maybeSyncSocialNotes(force = false) {
       data = Object.fromEntries(Object.entries(data).filter(([k]) => !k.startsWith('_')));
       let expanded = data, datesX = null;
       try {
-        const { lookup } = await import('./modules/airports.js?v=357');
+        const { lookup } = await import('./modules/airports.js?v=360');
         expanded = {}; datesX = dates ? {} : null;
         for (const [code, val] of Object.entries(data)) {
           const a = lookup(code);
@@ -9318,7 +9364,7 @@ async function handleOcrFile(file) {
   $('ocr-progress').classList.remove('hidden');
   $('ocr-progress-text').textContent = 'Preparing image…';
   try {
-    const { ocrImage } = await import('./modules/ocr.js?v=357');
+    const { ocrImage } = await import('./modules/ocr.js?v=360');
     // 90s timeout — if Tesseract or its language data refuses to load (offline
     // first run, blocked CDN, weirdly large image) we bail with a clean error
     // instead of sitting on a spinner forever.
@@ -9345,7 +9391,7 @@ async function handleOcrFile(file) {
 
 async function runParse(text) {
   // Roster first — if the pasted text is a duty roster, take that branch.
-  const { parseRoster } = await import('./modules/roster.js?v=357');
+  const { parseRoster } = await import('./modules/roster.js?v=360');
   const roster = parseRoster(text);
   if (roster) {
     await applyRoster(roster);
@@ -9355,7 +9401,7 @@ async function runParse(text) {
     if (details) details.open = true;
     return;
   }
-  const { parseFmcText, buildReviewFields } = await import('./modules/ocr.js?v=357');
+  const { parseFmcText, buildReviewFields } = await import('./modules/ocr.js?v=360');
   const parsed = parseFmcText(text);
   $('ocr-progress').classList.add('hidden');
   // dep / arr deliberately excluded — the roster already sets them and a
