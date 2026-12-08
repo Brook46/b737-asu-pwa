@@ -441,3 +441,22 @@ test('backup file shares on Android as .txt, else downloads; parse tolerates a B
   const b = bk.parse('﻿  {"app":"flightcard-backup","v":1,"at":"","counts":{},"keys":{}}\n');
   assert.equal(b.app, 'flightcard-backup');
 });
+
+test('airport Info tab finds an airport opened by its IATA code (CDG → LFPG)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const read = (f) => readFileSync(new URL('../flight-card-pwa/' + f, import.meta.url), 'utf8');
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (u) => {
+    const f = String(u).replace(/^\.\//, '').replace(/\?.*$/, '');
+    return { ok: true, json: async () => JSON.parse(read(f)) };
+  };
+  try {
+    const ai = await import(M + 'apt-info.js');
+    const iata = await ai.infoHtml('CDG');
+    assert.match(iata, /Elevation/);
+    assert.match(iata, /Clearance/);
+    assert.doesNotMatch(iata, /No general information/);
+    assert.equal(await ai.infoHtml('LFPG'), iata);
+    assert.equal(await ai.hasInfo('CDG'), true);
+  } finally { globalThis.fetch = realFetch; }
+});

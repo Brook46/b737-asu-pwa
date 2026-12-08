@@ -6,7 +6,7 @@
 //    country's official AIP (AD 2.2 / 2.20 / 2.21), in data/aptinfo.json,
 //    each with its source and AIRAC date. Public sources only: no company
 //    documents go into this file.
-import { loadDb } from './route-info.js?v=365';
+import { loadDb } from './route-info.js?v=366';
 
 let infoP = null;
 function loadInfo() {
@@ -18,8 +18,11 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<'
 const fmt = (s) => esc(s).replace(/==(.+?)==/g, '<mark data-c="yellow">$1</mark>');
 
 export async function infoHtml(icao) {
-  const k = String(icao || '').trim().toUpperCase();
+  const code = String(icao || '').trim().toUpperCase();
   const [db, info] = await Promise.all([loadDb().catch(() => null), loadInfo()]);
+  // The app mostly names airports by IATA (CDG, as on the roster); both data
+  // files are keyed by ICAO (LFPG), so translate first.
+  const k = (db?.a?.[code] || info?.a?.[code]) ? code : (db?.byIata?.get(code) || code);
   const a = db?.a?.[k];
   const rows = [];
   if (a) {
@@ -35,4 +38,8 @@ export async function infoHtml(icao) {
     : `<p class="ai-src">Elevation and runways: OurAirports. No AIP points for this airport yet.</p>`;
   return body + src;
 }
-export async function hasInfo(icao) { const i = await loadInfo(); return !!i?.a?.[String(icao || '').toUpperCase()]; }
+export async function hasInfo(icao) {
+  const c = String(icao || '').trim().toUpperCase();
+  const [db, i] = await Promise.all([loadDb().catch(() => null), loadInfo()]);
+  return !!(i?.a?.[c] || i?.a?.[db?.byIata?.get(c)]);
+}
