@@ -5749,3 +5749,12 @@ body.tb-editing .tab.is-lift { color: #ff3b30; opacity: .85; }
 
 .mynotes-curname { display: none; text-transform: none; letter-spacing: 0; color: var(--fg); }
 html.notes-split .mynotes-curname { display: inline; }
+
+/* ---------- Airport Info tab (general information, read-only) ---------- */
+.airport-info { background: var(--bg-sunk); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; min-height: 30vh; line-height: 1.45; }
+.airport-info.hidden { display: none; }
+.airport-info .ai-row { display: grid; grid-template-columns: 92px 1fr; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.airport-info .ai-row:last-of-type { border-bottom: 0; }
+.airport-info .ai-row b { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--fg-mute); padding-top: 2px; }
+.airport-info .ai-src { margin: 10px 0 2px; font-size: 12px; color: var(--fg-mute); font-style: italic; }
+html.notes-split #airport-overlay .airport-info:not(.hidden) { min-height: calc(100dvh - var(--top-clear, 12px) - 24px); font-size: 16px; }

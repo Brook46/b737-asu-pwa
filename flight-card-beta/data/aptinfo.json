@@ -1,0 +1,306 @@
+{
+ "v": 1,
+ "note": "Airport general information from official AIPs (public). Shown read-only in Flight Card's airport window, Info tab. ==x== marks a key limit.",
+ "a": {
+  "EHAM": {
+   "src": "Netherlands AIP, AIRAC AMDT 12-2026 (eff. 26 NOV 2026)",
+   "url": "https://eaip.lvnl.nl/",
+   "items": [
+    [
+     "Clearance",
+     "DCL. Request ==max 20 min before EOBT or 35 min before CTOT== (RWY 36L: 30 / 45 min). With de-icing: from 20 min before TOBT or 35 min before CTOT"
+    ],
+    [
+     "Start-up",
+     "Call Schiphol Ground in the TSAT window for start-up and taxi"
+    ],
+    [
+     "APU",
+     "Off ==no later than 5 min after parking brake set==. Restart for engine start no earlier than 5 min before TOBT (narrow body); off again if TOBT slips > 20 min"
+    ],
+    [
+     "Reverse",
+     "==Idle reverse advised 2030–0530 LT== (1930–0430 UTC) on all runways except 04/22, safety permitting. No power-back"
+    ],
+    [
+     "NADP",
+     "NADP 2 recommended; if NADP 1 is needed, tell Delivery (monitored)"
+    ],
+    [
+     "Night",
+     "No take-off or landing 2200–0600 LT for the noisiest certified aircraft (margin rule — check status)"
+    ]
+   ]
+  },
+  "LKPR": {
+   "src": "Czech AIP, AIRAC AMDT 12/26 (eff. 29 OCT 2026)",
+   "url": "https://aim.rlp.cz/",
+   "items": [
+    [
+     "Clearance",
+     "From ==EOBT −30 min to TSAT +5== (A-CDM) or EOBT −30 to EOBT +15. A DCL must be confirmed within 5 min"
+    ],
+    [
+     "De-icing",
+     "Tell the handler 25 min before TOBT (EOBT without CDM) and Ruzyně Delivery on first call"
+    ],
+    [
+     "APU",
+     "Off ==within 5 min after stopping on stand== (400 Hz available). On ==not earlier than 20 min before ETD==. No GPU: may run. No external air and standing > 40 min: as needed"
+    ],
+    [
+     "Reverse",
+     "More than idle only if needed for safety, ==2100–0500 LT== (2000–0400 UTC)"
+    ],
+    [
+     "Departure",
+     "T/O power, V2+10 to 2700 ft AMSL (1500 ft AAL), then reduce and accelerate (220 kt below 5000 ft, 250 kt below FL100)"
+    ],
+    [
+     "Night",
+     "2100–0500 LT: aircraft over 45 t MTOW only types on the night list"
+    ]
+   ]
+  },
+  "LEBL": {
+   "src": "AIP España, AIRAC AMDT 11/26 (eff. 26 NOV 2026)",
+   "url": "https://aip.enaire.es/",
+   "items": [
+    [
+     "Clearance",
+     "DCL: ATC clearance ==TOBT −30 to TOBT −5==; clearance + start-up TOBT −5 to TOBT +5. Push/start within 5 min of transfer to Ground"
+    ],
+    [
+     "APU",
+     "0700–2300 LT: contact stands — not from 2 min after chocks on to 6 min before TOBT; remote stands — 10 min after chocks and 10 min before TOBT. Night 2300–0700: ==5 min before chocks off=="
+    ],
+    [
+     "Reverse",
+     "Above idle ==forbidden at night 2300–0700 LT== on landing RWY 06L/24R and 02, except for safety (notify Environment); also recommended on 06R/24L"
+    ],
+    [
+     "NADP",
+     "NADP 1 if unable to meet the SID gradient: V2+10–20 to 1500 ft, reduce, accelerate at 3500 ft"
+    ],
+    [
+     "Night",
+     "2300–0700 LT night configuration: arrivals RWY 02, departures RWY 06R"
+    ]
+   ]
+  },
+  "LEMD": {
+   "src": "AIP España, AIRAC AMDT 11/26 (eff. 26 NOV 2026)",
+   "url": "https://aip.enaire.es/",
+   "items": [
+    [
+     "Clearance",
+     "DCL ==max 30 min before TOBT== (CDM) or EOBT; ATC clearance and start-up requested together"
+    ],
+    [
+     "APU",
+     "Depends on stand: with 400 Hz, from 2 min after blocks to 5 min before off-blocks is off; other stands 10 / 10 min. No APU while taxiing"
+    ],
+    [
+     "Reverse",
+     "Above idle ==prohibited at night 2300–0700 LT== except for safety (notify TWR). No reverse to leave a stand"
+    ],
+    [
+     "Night",
+     "2300–0659 LT: noise category CR-4 or higher prohibited. Preferred north configuration: arrivals 32L/R, departures 36L/R"
+    ]
+   ]
+  },
+  "LEIB": {
+   "src": "AIP España, AIRAC AMDT 11/26 (eff. 26 NOV 2026)",
+   "url": "https://aip.enaire.es/",
+   "items": [
+    [
+     "Clearance",
+     "DCL ==max 30 min before EOBT== (ATC clearance and start-up together)"
+    ],
+    [
+     "Reverse",
+     "Other than idle not used ==2200–0500== except for safety; no reverse for push-back"
+    ],
+    [
+     "Runway",
+     "RWY 24 preferential if tailwind ≤ 5 kt and runway dry or good braking"
+    ],
+    [
+     "Hours",
+     "From 1 Nov: 0630–2300"
+    ]
+   ]
+  },
+  "EBBR": {
+   "src": "Belgium AIP (skeyes), AIRAC eff. 26 NOV 2026",
+   "url": "https://ops.skeyes.be/",
+   "items": [
+    [
+     "Clearance",
+     "DCL via ACARS (approved operators); otherwise Brussels Delivery. TSAT given from TOBT −10 min"
+    ],
+    [
+     "APU",
+     "Off ==within 5 min after in-block==. Start ==no earlier than 15 min before TOBT=="
+    ],
+    [
+     "Reverse",
+     "Except for safety, ==not above idle==. Prohibited on aprons; no power-out"
+    ],
+    [
+     "Departure",
+     "T/O power, V2+10–20 to 1700 ft QNH, then reduce. ==7% minimum climb gradient to 3200 ft=="
+    ]
+   ]
+  },
+  "EGGW": {
+   "src": "UK AIP (NATS), AIRAC eff. 26 NOV 2026",
+   "url": "https://www.aurora.nats.co.uk/",
+   "items": [
+    [
+     "Clearance",
+     "DCL ==from EOBT −30 to EOBT −1== (earliest reply EOBT −18). Accept within 5 min or revert to voice"
+    ],
+    [
+     "Start-up",
+     "Request start/push only when imminently ready (doors closed, steps off, tug on). Beacon on only once start approved"
+    ],
+    [
+     "Night",
+     "2300–0700: QC above 1 not allowed. Departure noise limit 78 dB at night (79 by day)"
+    ],
+    [
+     "Departure",
+     "Noise routes apply up to 3000 ft by day, 4000 ft at night"
+    ]
+   ]
+  },
+  "LFML": {
+   "src": "France AIP (SIA), AIRAC eff. 26 NOV 2026",
+   "url": "https://www.sia.aviation-civile.gouv.fr/",
+   "items": [
+    [
+     "Clearance",
+     "DCL H24. With a CTOT: slot window CTOT −3 / +3 min"
+    ],
+    [
+     "APU",
+     "Departing: on ==10 min before SOBT== with ground power/air, 30 min without. Arriving: off 10 min after with, 15 min without"
+    ],
+    [
+     "Reverse",
+     "Beyond idle only for operational or safety reasons"
+    ],
+    [
+     "NADP",
+     "NADP 1 to 3000 ft from RWY 13"
+    ],
+    [
+     "Night",
+     "2300–0600: low traffic and wind ≤ 5 kt — land RWY 13, take off RWY 31. Chapter 3 aircraft with margin < 10 EPNdB restricted"
+    ]
+   ]
+  },
+  "LFMN": {
+   "src": "France AIP (SIA), AIRAC eff. 26 NOV 2026",
+   "url": "https://www.sia.aviation-civile.gouv.fr/",
+   "items": [
+    [
+     "Clearance",
+     "From ==TOBT −15 min== (radio or DCL)"
+    ],
+    [
+     "Start-up",
+     "Flight blocked if no clearance by TSAT +2, no start-up by TSAT +5, or not off stand by ASAT +5"
+    ],
+    [
+     "APU",
+     "On ==10 min before TOBT== with ground power/air available"
+    ],
+    [
+     "Reverse",
+     "Idle whenever possible"
+    ],
+    [
+     "NADP",
+     "NADP 1"
+    ]
+   ]
+  },
+  "LOWW": {
+   "src": "Austria AIP (Austro Control), AIRAC 27 NOV 2026",
+   "url": "https://eaip.austrocontrol.at/",
+   "items": [
+    [
+     "Clearance",
+     "Routing clearance ==earliest 15 min before EOBT== (DCL or Wien Delivery). Accept a DCL within 10 min. De-icing: write DEICE in the DCL free text"
+    ],
+    [
+     "Reverse",
+     "No more than idle except for safety or operational reasons"
+    ],
+    [
+     "Departure",
+     "SIDs are the noise abatement procedures"
+    ],
+    [
+     "Night",
+     "2000–0600 LT: noise abatement SIDs; single runway 29 in calm or west wind"
+    ]
+   ]
+  },
+  "LHBP": {
+   "src": "Hungary AIP (HungaroControl), AIRAC eff. 26 NOV 2026",
+   "url": "https://ais.hungarocontrol.hu/",
+   "items": [
+    [
+     "Start-up",
+     "Ask Budapest Ground only when fully ready: doors closed, tug ready, ATC clearance received, able to start within 1 min"
+    ],
+    [
+     "APU",
+     "Off ==within 5 min of arrival== on stands with power; restart no more than 5–30 min before boarding"
+    ],
+    [
+     "Reverse",
+     "Idle except for safety (e.g. wet or snowy runway)"
+    ],
+    [
+     "NADP",
+     "ICAO NADP required"
+    ],
+    [
+     "Night",
+     "2100–0500 LT: 50 movements; only 6 between 2300–0400"
+    ]
+   ]
+  },
+  "LPPT": {
+   "src": "Portugal AIP (NAV Portugal), AIRAC eff. 26 NOV 2026",
+   "url": "https://ais.nav.pt/",
+   "items": [
+    [
+     "Clearance",
+     "Ask Lisbon Delivery ==no earlier than 25 min before EOBT or CTOT==, and not later than 10 / 5 min before. DCL in the same window. Push/start from Lisboa Ground (TWR when Ground closed)"
+    ],
+    [
+     "APU",
+     "Off at the earliest chance on stand. Narrow body: ==15 min after arrival, not more than 30 min before departure== (60 min if OAT < 5 °C or > 25 °C; may stay on if turnaround < 55 min). ==Not 2300–0600 LT== except emergency"
+    ],
+    [
+     "Reverse",
+     "Night landings: ==no reverse after landing==. No power-back; no reverse to stop on stand except for safety"
+    ],
+    [
+     "Night",
+     "0000–0600 LT: jets ≥ 34 t only within the night quota (26 a day, 91 a week)"
+    ],
+    [
+     "De-icing",
+     "Not available"
+    ]
+   ]
+  }
+ }
+}
