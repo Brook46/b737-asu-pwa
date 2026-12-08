@@ -301,6 +301,114 @@
      "Not available"
     ]
    ]
+  },
+  "LFPG": {
+   "src": "France AIP (SIA), AIRAC eff. 26 NOV 2026",
+   "url": "https://www.sia.aviation-civile.gouv.fr/",
+   "items": [
+    [
+     "Clearance",
+     "Call Clearance Delivery (PREVOL) or send RCD ==at TOBT −15 min== (SOBT −15 if no TOBT). Start-up and push are given by Ground/Apron a few minutes before TSAT"
+    ],
+    [
+     "Start-up",
+     "Taken out of the sequence (SEQOUT) if not activated by ==TSAT +5== or not off blocks by ASAT +5 — call Delivery again"
+    ],
+    [
+     "APU",
+     "Departing: on ==10 min before TOBT== on stands with ground power and air; 30 min without (MTOW < 140 t). Arriving: off ==5 min after on-block== with ground power and air; 20 min without"
+    ],
+    [
+     "Reverse",
+     "On landing ==not beyond idle 2200–0500 LT==, except for safety or operational needs"
+    ],
+    [
+     "NADP",
+     "==NADP 1== (ICAO Doc 8168): V2+10–20 to 1500 ft AAL, then accelerate to 250 kt max retracting flaps. Tell De Gaulle Departure about any speed other than 250 kt below FL100"
+    ],
+    [
+     "Night",
+     "No take-off 0000–0459 LT (off-block time) without a night slot. Chapter 3 aircraft with margin < 10 EPNdB restricted at night"
+    ],
+    [
+     "De-icing",
+     "Request REP CDGR by telex (CDGDEXH) and TWR 121.840. Closed pads open 60 min after the first request"
+    ]
+   ]
+  },
+  "EDDF": {
+   "src": "Germany AIP (DFS), AIRAC eff. 26 NOV 2026",
+   "url": "https://aip.dfs.de/BasicIFR/",
+   "items": [
+    [
+     "Clearance",
+     "DCL: RCD ==from TOBT −30 min, latest TSAT==. Clearance is based on TSAT (start-up approved acc. TSAT)"
+    ],
+    [
+     "Start-up",
+     "Be ready for take-off at the runway no earlier than CTOT −5, no later than CTOT"
+    ],
+    [
+     "APU",
+     "Minimum use: off ==by end of deboarding==, on ==no earlier than 5 min before boarding starts=="
+    ],
+    [
+     "Reverse",
+     "==Idle reverse only== on all runways, except unavoidable safety cases (e.g. the shorter LDA on 25R/07L). Report a non-idle use to the supervision office. No power-back"
+    ],
+    [
+     "Night",
+     "==No movements 2300–0500 LT== (2200–0400 UTC). 2200–2300 and 0500–0600 LT only Chapter 4 aircraft coordinated by the day before. Late landings (slot before 2200 LT) allowed until 0000 LT. 2200–0500 LT: expect an RNP approach"
+    ]
+   ]
+  },
+  "EDDM": {
+   "src": "Germany AIP (DFS), AIRAC eff. 26 NOV 2026",
+   "url": "https://aip.dfs.de/BasicIFR/",
+   "items": [
+    [
+     "Clearance",
+     "Radio: ask München Delivery for start-up and en-route clearance ==within TSAT ±5 min== (say \"start-up and en-route\" or \"en-route only\"). DCL: RCD from TOBT −30, latest TSAT"
+    ],
+    [
+     "Start-up",
+     "Push-back / taxi from Apron within 5 min after start-up approval (DCL: TSAT −5 to TSAT +5)"
+    ],
+    [
+     "Reverse",
+     "On landing ==only as needed for safety==; idle reverse is not limited"
+    ],
+    [
+     "Night",
+     "2200–0600 LT (2100–0500 UTC) restricted: only aircraft meeting Annex 16 Ch. 3 limits; scheduled flights limited to 28 movements in 2200–2330 and 0500–0600 LT"
+    ]
+   ]
+  },
+  "EDDB": {
+   "src": "Germany AIP (DFS), AIRAC eff. 26 NOV 2026",
+   "url": "https://aip.dfs.de/BasicIFR/",
+   "items": [
+    [
+     "Clearance",
+     "Radio: Berlin Delivery, start-up and en-route ==within TSAT ±5 min==. DCL: RCD from TOBT −30, latest TSAT"
+    ],
+    [
+     "Start-up",
+     "DCL: push-back / taxi request within TSAT −5 to TSAT +5"
+    ],
+    [
+     "De-icing",
+     "Register before TSAT is published (TOBT −40 min), at the latest 20 min before end of boarding"
+    ],
+    [
+     "Reverse",
+     "More than idle ==only if needed for flight safety=="
+    ],
+    [
+     "Night",
+     "==No take-off or landing 2330–0530 LT== (2230–0430 UTC). 2200–0600 LT jets > 20 t need noise levels ≥ 10 EPNdB below the limit"
+    ]
+   ]
   }
  }
 }

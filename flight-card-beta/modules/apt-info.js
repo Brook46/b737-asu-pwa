@@ -6,7 +6,7 @@
 //    country's official AIP (AD 2.2 / 2.20 / 2.21), in data/aptinfo.json,
 //    each with its source and AIRAC date. Public sources only: no company
 //    documents go into this file.
-import { loadDb } from './route-info.js?v=364';
+import { loadDb } from './route-info.js?v=365';
 
 let infoP = null;
 function loadInfo() {
