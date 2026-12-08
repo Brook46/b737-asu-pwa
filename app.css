@@ -156,6 +156,8 @@ button { cursor: pointer; }
   z-index: 10;
 }
 .topbar-title h1 { font-size: 1.05rem; line-height: 1.1; }
+/* Inside Flight Card: the parent already clears the status bar. */
+html.embedded .topbar { padding-top: 0.45rem; padding-bottom: 0.45rem; }
 .topbar-sub {
   font-size: 0.7rem;
   color: var(--text-sub);

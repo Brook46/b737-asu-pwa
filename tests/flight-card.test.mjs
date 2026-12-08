@@ -19,6 +19,7 @@ globalThis.localStorage = {
   get length() { return mem.size; },
 };
 globalThis.window = globalThis;
+globalThis.document ||= { addEventListener() {}, querySelector: () => null, querySelectorAll: () => [], getElementById: () => null };
 globalThis.addEventListener ||= () => {};
 globalThis.dispatchEvent ||= () => true;
 globalThis.CustomEvent ||= class CustomEvent { constructor(t, o) { this.type = t; this.detail = o?.detail; } };
@@ -459,4 +460,33 @@ test('airport Info tab finds an airport opened by its IATA code (CDG → LFPG)',
     assert.equal(await ai.infoHtml('LFPG'), iata);
     assert.equal(await ai.hasInfo('CDG'), true);
   } finally { globalThis.fetch = realFetch; }
+});
+
+test('ATIS: "EXPECT ILS 26L" is not an ILS fault because of a NOT AVBL lines later', async () => {
+  const { readFileSync } = await import('node:fs');
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (u) => ({ ok: true, json: async () => JSON.parse(readFileSync(new URL('../flight-card-pwa/' + String(u).replace(/^\.\//, '').replace(/\?.*$/, ''), import.meta.url), 'utf8')) });
+  try {
+    const ru = await import(M + 'route-ui.js');
+    const atis = '0831Z\nEXPECT 1W ILS 27R AND 1W ILS 26L\nARR RWY 27R AND 26L DEP RWY 27L AND 26R SID 7A\n7B 7Z\nDE-ICING STNS IN OPERATION\nRWY STATUS LIGHTS RWY 26R PARTIALLY NOT AVBL\nWIND 230/06 KT';
+    const items = [];
+    await ru.colouredWx('LFPG', { atis, items });
+    assert.equal(items.filter(i => i.kind === 'ILS').length, 0, JSON.stringify(items));
+    const bad = [];
+    await ru.colouredWx('LFPG', { atis: 'ILS RWY 26L NOT AVBL.', items: bad });
+    assert.deepEqual(bad.map(i => i.key), ['ILS:26L']);
+  } finally { globalThis.fetch = realFetch; }
+});
+
+test('filed route: a namesake near the great circle (STEPA by Belgrade) does not throw out the real fixes', async () => {
+  const pr = await import(M + 'plan-route.js');
+  const m = new Map(Object.entries({
+    SUVAS: [{ lat: 32.17, lon: 33.98 }], STEPA: [{ lat: 44.53, lon: 20.28 }, { lat: 55.70, lon: 38.48 }],
+    RIPLI: [{ lat: 37.28, lon: 25.36 }], BITLA: [{ lat: 40.88, lon: 21.36 }], DOBAR: [{ lat: 41.33, lon: 20.49 }, { lat: -18.54, lon: 46.50 }],
+    BAXON: [{ lat: 44.42, lon: 13.46 }], GIBLO: [{ lat: 45.36, lon: 9.87 }], TINIL: [{ lat: 47.6, lon: 5.1 }],
+  }));
+  const A = { icao: 'LLBG', lat: 32.01, lon: 34.89 }, B = { icao: 'LFPG', lat: 49.01, lon: 2.55 };
+  const r = pr.parse('LLBG SUVAS L53 STEPA/N0434F300 L53 ANIDE DCT RIPLI DCT BITLA DCT DOBAR DCT BAXON DCT GIBLO DCT TINIL TINIL9E LFPG', A, B, m);
+  assert.deepEqual(r.pts.map(p => p.n), ['LLBG', 'SUVAS', 'RIPLI', 'BITLA', 'DOBAR', 'BAXON', 'GIBLO', 'TINIL', 'LFPG']);
+  assert.deepEqual(r.missing, ['STEPA', 'ANIDE']);
 });

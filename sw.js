@@ -2,12 +2,12 @@
  * Cache-first for all app shell + QRH data so the app works fully offline.
  * Bump CACHE_VERSION whenever shell assets change — old caches are purged on activate.
  */
-const CACHE_VERSION = 'asu-v22';
+const CACHE_VERSION = 'asu-v23';
 const APP_SHELL = [
   './',
   './index.html',
-  './app.css?v=22',
-  './app.js?v=22',
+  './app.css?v=23',
+  './app.js?v=23',
   './manifest.json',
   './icon.svg',
   './icons/apple-touch-icon-152.png',

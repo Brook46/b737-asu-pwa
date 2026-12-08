@@ -11,9 +11,9 @@
 // FPL works too — only what's between the departure and destination
 // airports is read.
 //
-// A name that repeats worldwide is taken where it fits the way (least
-// detour from the last fix towards the destination); one that fits nowhere
-// is listed as not found and left out. Resolved points are kept with the
+// A name that repeats worldwide is taken where it fits the way — the copies
+// that make the shortest route with their neighbours (choose()); one that
+// fits nowhere is listed as not found and left out. Resolved points are kept with the
 // leg (fc.plan), so the 1.6 MB name list is only fetched while pasting —
 // on the ground, with internet — and nothing is needed in the air.
 
@@ -108,32 +108,23 @@ export function parse(text, A, B, fixMap, airportOf = () => null) {
   const i1 = toks.findIndex(t => isAp(t, B));
   if (i1 >= 0) toks = toks.slice(0, i1);
 
-  const pts = [{ n: A.icao, lat: A.lat, lon: A.lon }];
-  const missing = [];
-  let found = 0;
-  // A copy of a name fits when going by it adds little to the way from the
-  // last fix to the destination; of those that fit, the one nearest the last
-  // fix is taken — fixes follow each other, a namesake 1,500 nm on that
-  // happens to lie near the great circle (TRL in Spain for Tripolis VOR in
-  // Greece) isn't the next one.
-  // Also: not far off to the side of the way on (cross-track), so a
-  // namesake in Serbia isn't taken for a fix west of Cyprus.
-  const xtk = (a, b, c) => {
-    const d13 = distNm(a, c) / NM_PER_RAD;
-    const brg = (p, q) => Math.atan2(Math.sin((q.lon - p.lon) * R) * Math.cos(q.lat * R),
-      Math.cos(p.lat * R) * Math.sin(q.lat * R) - Math.sin(p.lat * R) * Math.cos(q.lat * R) * Math.cos((q.lon - p.lon) * R));
-    return Math.abs(Math.asin(Math.sin(d13) * Math.sin(brg(a, c) - brg(a, b)))) * NM_PER_RAD;
-  };
-  const fits = (prev, c) => {
-    const d = distNm(prev, B);
-    return distNm(prev, c) + distNm(c, B) - d <= d * 0.3 + 100 && xtk(prev, B, c) <= Math.max(150, d * 0.15);
-  };
+  // Read every waypoint first, with every copy of its name; then choose for
+  // the whole route at once. Picking one at a time went wrong when a
+  // namesake happened to lie near the great circle: STEPA near Belgrade, on
+  // TLV–CDG, was taken for a fix just past Cyprus, and every Aegean and
+  // Balkan fix after it then looked like going backwards and was dropped.
+  // Now: the copies (one per name, or none) that make the shortest way from
+  // A to B, where leaving a name out costs SKIP_NM — so a namesake is only
+  // used when it fits with its neighbours, and a name is only left out when
+  // no copy of it does.
+  const D = distNm(A, B);
+  const plausible = (c) => distNm(A, c) + distNm(c, B) - D <= D * 0.35 + 150;
+  const items = [];
   for (let i = 0; i < toks.length; i++) {
     const raw = toks[i], t = base(raw);
     if (!t || SKIP.has(t) || SPEED_LEVEL.test(t) || /^\d+$/.test(t)) continue;
-    const prev = pts[pts.length - 1];
     const c = coordOf(t, toks[i + 1] && base(toks[i + 1]));
-    if (c) { i += c.used - 1; pts.push({ n: t, lat: c.lat, lon: c.lon }); found++; continue; }
+    if (c) { i += c.used - 1; items.push({ n: t, cands: [{ lat: c.lat, lon: c.lon }], fixed: true }); continue; }
     if (AIRWAY.test(t)) continue;
     let name = t;
     const pm = PROC.exec(t);
@@ -141,16 +132,57 @@ export function parse(text, A, B, fixMap, airportOf = () => null) {
     if (!/^[A-Z]{2,5}$/.test(name)) continue;
     let cands = [];
     if (name.length === 4) { const ap = airportOf(name); if (ap) cands.push(ap); }
-    cands = cands.concat(fixMap.get(name) || []);
-    const ok = cands.filter(p => fits(prev, p)).sort((p, q) => distNm(prev, p) - distNm(prev, q));
-    if (!ok.length) { if (!missing.includes(name)) missing.push(name); continue; }
-    const p = ok[0];
-    if (distNm(prev, p) < 2) continue;              // the same place again
-    pts.push({ n: name, lat: p.lat, lon: p.lon });
-    found++;
+    cands = cands.concat(fixMap.get(name) || []).filter(plausible);
+    items.push({ n: name, cands, fixed: false });
   }
+  const pick = choose(A, B, items);
+  const pts = [{ n: A.icao, lat: A.lat, lon: A.lon }];
+  const missing = [];
+  let found = 0;
+  items.forEach((it, i) => {
+    const p = pick[i];
+    if (!p) { if (!it.fixed && !missing.includes(it.n)) missing.push(it.n); return; }
+    const prev = pts[pts.length - 1];
+    if (distNm(prev, p) < 2) return;               // the same place again
+    pts.push({ n: it.n, lat: p.lat, lon: p.lon });
+    found++;
+  });
   pts.push({ n: B.icao, lat: B.lat, lon: B.lon });
   return { pts, missing, found };
+}
+// Leaving a waypoint out costs this much (nm) in choose(): a namesake that
+// bends the way by more than this, with its neighbours, isn't the one —
+// a real dogleg fix adds far less (a spike to a namesake adds hundreds).
+const SKIP_NM = 250;
+// items[i].cands → the chosen copy per item (or null), least total distance
+// from A through the chosen points to B plus SKIP_NM per item left out.
+// Shortest path over the copies, in order: small (a route is tens of names,
+// a name has a few copies).
+function choose(A, B, items) {
+  const n = items.length;
+  const skipCost = (it) => (it.fixed ? 1e6 : SKIP_NM);
+  // skips[i] = cost of leaving out items 0..i-1
+  const skips = [0];
+  for (let i = 0; i < n; i++) skips.push(skips[i] + skipCost(items[i]));
+  const between = (i, j) => skips[j] - skips[i + 1];   // items strictly between i and j
+  const nodes = [];                                    // { i, p, cost, from }
+  for (let i = 0; i < n; i++) {
+    for (const p of items[i].cands) {
+      let best = distNm(A, p) + skips[i], from = -1;
+      for (let k = 0; k < nodes.length; k++) {
+        const q = nodes[k];
+        if (q.i >= i) continue;
+        const c = q.cost + distNm(q.p, p) + between(q.i, i);
+        if (c < best) { best = c; from = k; }
+      }
+      nodes.push({ i, p, cost: best, from });
+    }
+  }
+  let best = distNm(A, B) + skips[n], end = -1;
+  nodes.forEach((q, k) => { const c = q.cost + distNm(q.p, B) + skips[n] - skips[q.i + 1]; if (c < best) { best = c; end = k; } });
+  const pick = new Array(n).fill(null);
+  for (let k = end; k >= 0; k = nodes[k].from) pick[nodes[k].i] = nodes[k].p;
+  return pick;
 }
 
 // Names the waypoint list doesn't have (it's from 2013; fixes come and go

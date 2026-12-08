@@ -3564,11 +3564,13 @@ body {
 }
 .embed-bar {
   display: flex; align-items: center; gap: 10px; flex: none;
-  padding: 8px 12px; border-bottom: 0.5px solid var(--line);
+  padding: 3px 12px 4px; border-bottom: 0.5px solid var(--line);
   background: var(--glass-bg-strong);
   backdrop-filter: saturate(180%) blur(var(--glass-blur)); -webkit-backdrop-filter: saturate(180%) blur(var(--glass-blur));
 }
-.embed-title { font-weight: 700; font-size: 16px; }
+.embed-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }  /* for VoiceOver only */
+/* Just a small Done — the app inside carries its own title. */
+.embed-bar #embed-done { min-height: 0; padding: 4px 14px; font-size: 14px; border-radius: 999px; }
 .embed-note { margin-left: auto; font-size: 13px; color: var(--fg-mute); font-variant-numeric: tabular-nums; }
 .embed-sheet iframe { flex: 1; width: 100%; border: 0; background: var(--bg); }
 .metar-age { font-style: normal; font-weight: 600; color: var(--warn); text-transform: none; letter-spacing: 0; margin-left: 4px; }
@@ -4592,6 +4594,7 @@ button.wx-atis-go { margin: 6px 0 2px; }
 /* You, from the GPS. */
 .ad-me-acc { fill: #0a84ff; fill-opacity: .18; }
 .ad-me-dot { fill: #0a84ff; stroke: #fff; stroke-width: 2.5; }
+.ad-me-s { transform: scale(var(--ad-k, 1)); }
 /* Full screen: the whole airport. */
 .ad-full { position: fixed; inset: 0; z-index: 50; background: var(--bg); display: flex; flex-direction: column; padding-top: env(safe-area-inset-top, 0px); }
 .ad-full-h { display: flex; align-items: center; gap: 8px; padding: 10px 12px; height: 44px; }
