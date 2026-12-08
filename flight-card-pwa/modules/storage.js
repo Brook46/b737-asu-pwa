@@ -9,9 +9,9 @@
 //   history:  [ same shape as current, latest first, capped to HISTORY_MAX ]
 // }
 
-import { flipName } from './roster.js?v=360';
-import { dateTs, legTs } from './dates.js?v=360';
-import { CREW_KEYS, CREW_FIELDS, EXTRA_CPT_KEYS, EXTRA_FO_KEYS, CABIN_KEYS, intoSlots } from './crew.js?v=360';
+import { flipName } from './roster.js?v=365';
+import { dateTs, legTs } from './dates.js?v=365';
+import { CREW_KEYS, CREW_FIELDS, EXTRA_CPT_KEYS, EXTRA_FO_KEYS, CABIN_KEYS, intoSlots } from './crew.js?v=365';
 // The relief-pilot slots before v18 (see the v18 migration).
 const RELIEF_KEYS = ['rp1', 'rp2', 'rp3'];
 
@@ -1762,6 +1762,21 @@ export function importMyNotes(list, divider = '') {
     }
   }
   flush();
+  return out;
+}
+// An imported file's airport notes go into each airport's Personal note:
+// below what's there (under the divider), or as the note; the same text
+// already in the note is skipped, so importing twice adds nothing.
+export function importAirportNotes(map, divider = '') {
+  const out = { appended: 0, added: 0, same: 0 };
+  for (const [code0, html0] of Object.entries(map || {})) {
+    const code = String(code0 || '').trim().toUpperCase(), html = String(html0 || '').trim();
+    if (!/^[A-Z0-9]{3,4}$/.test(code) || !html) continue;
+    const cur = getAirportNote(code);
+    if (cur && cur.includes(html)) { out.same++; continue; }
+    setAirportNote(code, cur ? `${cur}<br><br>${divider}<br>${html}` : html);
+    if (cur) out.appended++; else out.added++;
+  }
   return out;
 }
 export function orderMyNotes(ids) {

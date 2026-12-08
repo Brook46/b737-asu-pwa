@@ -20,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./app.css?v=360" />
+  <link rel="stylesheet" href="./app.css?v=365" />
 </head>
 <body>
   <!-- Pinned as one block, so the flight strip never slides behind the bar. -->
@@ -809,12 +809,14 @@
   <div id="mynotes-overlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="mynotes-label">
     <div class="ocr-sheet mynotes-sheet">
       <div class="pad-head">
-        <span id="mynotes-label" class="pad-label">My notes</span>
+        <span id="mynotes-label" class="pad-label">My notes<span id="mynotes-curname" class="mynotes-curname"></span></span>
         <div id="mn-view" class="mn-view" role="group" aria-label="Arrange the tabs">
           <button type="button" data-mn-view="mine">Mine</button>
           <button type="button" data-mn-view="colour">Colour</button>
           <button type="button" data-mn-view="subject">Subject</button>
         </div>
+        <button id="mynotes-split" class="btn icon-btn split-btn" type="button" aria-pressed="false"
+                title="Side by side with the airport notes" aria-label="My notes and the airport notes side by side"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M12 4.5v15"/></svg></button>
         <button id="mynotes-full" class="btn icon-btn fs-btn" type="button" aria-pressed="false" aria-label="Full screen" title="Full screen"></button>
         <button id="mynotes-close" class="btn icon-btn" aria-label="Close">✕</button>
       </div>
@@ -921,6 +923,10 @@
         </div>
         <!-- Notes full screen: hides the flight list and gives the note the
              whole display. Top right beside ✕, as in Route info. -->
+        <!-- iPad: airport notes and My notes side by side. -->
+        <div id="apt-split-legs" class="apt-split-legs" hidden></div>
+        <button id="apt-split" class="btn icon-btn split-btn" type="button" aria-pressed="false"
+                title="Side by side with My notes" aria-label="Airport notes and My notes side by side"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M12 4.5v15"/></svg></button>
         <button id="apt-full" class="btn icon-btn fs-btn" type="button" aria-pressed="false"
                 title="Full screen" aria-label="Show notes full screen"></button>
         <button id="airport-close" class="btn icon-btn" aria-label="Close">✕</button>
@@ -935,6 +941,7 @@
             <div class="airport-tabs" role="tablist">
               <button id="apt-tab-personal" class="airport-tab is-active" data-apt-tab="personal" role="tab" type="button">Personal</button>
               <button id="apt-tab-social"   class="airport-tab" data-apt-tab="social" role="tab" type="button">Social</button>
+              <button id="apt-tab-info"     class="airport-tab" data-apt-tab="info" role="tab" type="button" title="Elevation, runways and the AIP points: clearance, APU, reverse, night">Info</button>
             </div>
           </div>
           <!-- Formatting bar — Personal tab only. Bold / italic + a small
@@ -992,6 +999,8 @@
                data-placeholder="Shared / crew-sourced notes for this station. Set a feed URL in Settings → Social notes to sync them from your Apple Notes."></div>
           <div id="airport-social-date" class="note-date" hidden></div>
           <div id="airport-social-hint" class="airport-social-hint muted small hidden"></div>
+          <!-- General information (same for everyone, shipped with the app): modules/apt-info.js -->
+          <div id="airport-info" class="airport-info hidden" aria-live="polite"></div>
         </div>
       </div>
     </div>
@@ -1151,6 +1160,6 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./app.js?v=360"></script>
+  <script type="module" src="./app.js?v=365"></script>
 </body>
 </html>
