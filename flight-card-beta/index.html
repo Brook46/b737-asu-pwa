@@ -21,7 +21,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./app.css?v=359" />
+  <link rel="stylesheet" href="./app.css?v=361" />
 </head>
 <body>
   <!-- Pinned as one block, so the flight strip never slides behind the bar. -->
@@ -817,6 +817,8 @@
           <button type="button" data-mn-view="colour">Colour</button>
           <button type="button" data-mn-view="subject">Subject</button>
         </div>
+        <button id="mynotes-split" class="btn icon-btn split-btn" type="button" aria-pressed="false"
+                title="Side by side with the airport notes" aria-label="My notes and the airport notes side by side"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M12 4.5v15"/></svg></button>
         <button id="mynotes-full" class="btn icon-btn fs-btn" type="button" aria-pressed="false" aria-label="Full screen" title="Full screen"></button>
         <button id="mynotes-close" class="btn icon-btn" aria-label="Close">✕</button>
       </div>
@@ -923,6 +925,10 @@
         </div>
         <!-- Notes full screen: hides the flight list and gives the note the
              whole display. Top right beside ✕, as in Route info. -->
+        <!-- iPad: airport notes and My notes side by side. -->
+        <div id="apt-split-legs" class="apt-split-legs" hidden></div>
+        <button id="apt-split" class="btn icon-btn split-btn" type="button" aria-pressed="false"
+                title="Side by side with My notes" aria-label="Airport notes and My notes side by side"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M12 4.5v15"/></svg></button>
         <button id="apt-full" class="btn icon-btn fs-btn" type="button" aria-pressed="false"
                 title="Full screen" aria-label="Show notes full screen"></button>
         <button id="airport-close" class="btn icon-btn" aria-label="Close">✕</button>
@@ -1153,7 +1159,7 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./app.js?v=359"></script>
-  <div class="beta-badge" aria-label="Beta version 359" style="position:fixed;top:calc(env(safe-area-inset-top,0px) + 2px);left:50%;transform:translateX(-50%);z-index:9999;padding:1px 8px;border-radius:999px;background:#c2410c;color:#fff;font:700 11px/16px -apple-system,system-ui,sans-serif;pointer-events:none;opacity:.9">β v359</div>
+  <script type="module" src="./app.js?v=361"></script>
+  <div class="beta-badge" aria-label="Beta version 361" style="position:fixed;top:calc(env(safe-area-inset-top,0px) + 2px);left:50%;transform:translateX(-50%);z-index:9999;padding:1px 8px;border-radius:999px;background:#c2410c;color:#fff;font:700 11px/16px -apple-system,system-ui,sans-serif;pointer-events:none;opacity:.9">β v361</div>
 </body>
 </html>
