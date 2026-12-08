@@ -5718,8 +5718,19 @@ body.tb-editing .tab.is-lift { color: #ff3b30; opacity: .85; }
   html.notes-split #airport-overlay #airport-body,
   html.notes-split :is(#apt-full, #mynotes-full, #airport-route) { display: none; }
   html.notes-split #airport-overlay .view-switch { display: none; }
-  html.notes-split #airport-overlay .airport-cols { flex: 1 1 auto; min-height: 0; display: flex; }
-  html.notes-split #airport-overlay .airport-notes-col { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
-  html.notes-split #airport-overlay .airport-notes,
-  html.notes-split #mynotes-overlay div.airport-notes.mynote-body { flex: 1 1 auto; min-height: 0; max-height: none; }
+  /* Each side scrolls as one page: reading down, the title, tabs, search and
+     brush bar go up off the screen and the note gets the whole height;
+     scroll back up for them. The note grows with its text (no box scroll). */
+  html.notes-split #airport-overlay .airport-sheet,
+  html.notes-split #mynotes-overlay .mynotes-sheet { display: block; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  html.notes-split #airport-overlay .airport-cols { display: block; }
+  html.notes-split #airport-overlay .airport-notes-col { display: block; }
+  html.notes-split #airport-overlay .airport-sheet > *,
+  html.notes-split #mynotes-overlay .mynotes-sheet > * { margin-bottom: 8px; }
+  html.notes-split #airport-overlay :is(#airport-notes, #airport-social):not(.hidden):not([hidden]),
+  html.notes-split #mynotes-overlay div.airport-notes.mynote-body:not([hidden]) {
+    display: block; height: auto; max-height: none; overflow: visible; resize: none;
+    min-height: calc(100dvh - var(--top-clear, 12px) - 24px);
+    font-size: 17px; line-height: 1.5;
+  }
 }
