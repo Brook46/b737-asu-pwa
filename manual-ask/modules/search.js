@@ -1,9 +1,10 @@
 // search.js — keyword search over the passages (MiniSearch, vendored), then
 // re-ranked by rank.js: question words dropped, fuzzy only for long words,
 // closeness and phrase count, contents pages pushed down, weak hits cut.
-import * as rank from './rank.js?v=35';
+import * as rank from './rank.js?v=36';
 
-let MS = null, index = null, byId = new Map();
+let MS = null, index = null, byId = new Map(), hasHe = false;
+export const hasHebrew = () => hasHe;   // an OM A (or any Hebrew document) is in the library
 
 async function loadMiniSearch() {
   if (MS) return MS;
@@ -34,6 +35,7 @@ export async function build(passages) {
   });
   byId = new Map(passages.map(p => [p.id, p]));
   rank.learnBoilerplate(passages);
+  hasHe = passages.some(p => /[\u05D0-\u05EA]{3}/.test(p.text));
   index.addAll(passages);
   return passages.length;
 }

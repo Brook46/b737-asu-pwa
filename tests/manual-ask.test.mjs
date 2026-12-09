@@ -319,3 +319,20 @@ test('an online model’s own wording is kept (no sentence dropped)', () => {
   assert.equal(ans.attachCites(said, src, { drop: true }), '');
   assert.match(ans.attachCites(said, src, { drop: false }), /brief carefully/);
 });
+
+// v36 — search both languages; never only page links.
+test('an English question also gets its Hebrew words (for a Hebrew OM A)', async () => {
+  const heb = await import('../manual-ask/modules/hebrew.js');
+  const h = heb.toHebrew('Engine fire on both packs?');
+  assert.match(h, /אש במנוע|מנוע/);
+  assert.match(h, /שני הפקים|פק/);
+  assert.equal(heb.toHebrew('zzz qqq'), '');
+  assert.match(heb.toEnglish('אש במנוע').english, /engine fire/);
+});
+test('no strict quote → the closest sentence still shows', async () => {
+  const rank = await import('../manual-ask/modules/rank.js');
+  const terms = rank.queryTerms('what happens to cabin pressure with both packs off');
+  const r = [{ passage: { text: 'With both packs off the cabin altitude rises slowly. The recirculation fans keep running.' }, cover: 0.5, terms }];
+  assert.equal(rank.insight(r).length, 0);
+  assert.ok(rank.insight(r, { min: 0.34 }).length >= 1);
+});

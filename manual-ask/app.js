@@ -6,14 +6,14 @@
 // highlighter. Manuals in IndexedDB, notes and highlights in localStorage:
 // nothing is sent anywhere.
 import * as pdfjs from './vendor/pdfjs/pdf.min.mjs?v=1';
-import * as lib from './modules/library.js?v=35';
-import * as chunk from './modules/chunk.js?v=35';
-import * as search from './modules/search.js?v=35';
-import * as rank from './modules/rank.js?v=35';
-import * as he from './modules/hebrew.js?v=35';
-import * as answer from './modules/answer.js?v=35';
-import * as online from './modules/online.js?v=35';
-import * as ai from './modules/ai.js?v=35';
+import * as lib from './modules/library.js?v=36';
+import * as chunk from './modules/chunk.js?v=36';
+import * as search from './modules/search.js?v=36';
+import * as rank from './modules/rank.js?v=36';
+import * as he from './modules/hebrew.js?v=36';
+import * as answer from './modules/answer.js?v=36';
+import * as online from './modules/online.js?v=36';
+import * as ai from './modules/ai.js?v=36';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdfjs/pdf.worker.min.mjs', import.meta.url).href;
 
@@ -103,7 +103,7 @@ async function refresh() {
   const used = manuals.filter(m => !off.has(m.id));
   $('status').textContent = manuals.length ? `${[...new Set(used.map(m => m.manual))].join(' · ') || 'No source ticked'} · ${n.toLocaleString()} passages · on this iPad` : 'On this iPad';
   if (!manuals.length) { tab('sources'); setClosed('src', false); }
-  if (!turns.length) paintWelcome();
+  if (!turns.length) paintWelcome(); else if (!$('thread').querySelector('.q-bubble')) { paintThread(); $('thread').scrollTop = $('thread').scrollHeight; }
 }
 // A manual added, removed or replaced (a new revision) since last time:
 // say which, and mark the answers that came from before.
@@ -205,7 +205,18 @@ paintLang();
 
 // ---- Chat ----
 // A turn: { id, q, terms, refs: [{ fileId, manual, label, section, page, cover, quote, text }], points: [{ quote, ref }], ai: { state, text, msg }, searched }
-let turns = [];
+// The conversation is kept on this iPad (the last 20 questions), so closing
+// and opening again shows it, ready to edit, ask again or save.
+let turns = store.get('ma.turns', []).filter(t => t && t.id && t.q).map(t => ({
+  ...t, editing: false, refs: t.refs || [], points: t.points || [], terms: t.terms || [],
+  ai: t.ai?.text && ['done', 'writing'].includes(t.ai.state) ? { state: 'done', text: t.ai.text, via: t.ai.via || '' } : { state: t.ai?.state === 'notfound' ? 'notfound' : 'off', text: '' },
+}));
+function saveTurns() {
+  const keep = turns.slice(-20).map(t => ({ id: t.id, q: t.q, terms: t.terms, refs: t.refs, points: t.points, searched: t.searched, wide: t.wide, lib: t.lib,
+    ai: { state: t.ai.state, text: t.ai.text || '', via: t.ai.via || '' } }));
+  try { localStorage.setItem('ma.turns', JSON.stringify(keep)); }
+  catch { try { localStorage.setItem('ma.turns', JSON.stringify(keep.slice(-8).map(t => ({ ...t, refs: t.refs.map(({ text, ...r }) => r) })))); } catch {} }
+}
 const SUGGEST = {
   en: ['What if both packs are off?', 'APU fire on the ground', 'Engine failure after V1', 'Cabin altitude warning', 'Crosswind landing technique', 'Standby power', 'Bleed trip off', 'Hydraulic system A loss'],
   he: ['מה קורה כששני הפקים כבויים?', 'אש במנוע אחרי V1', 'כשל במערכת הידראולית', 'נחיתה ברוח צד', 'אזהרת גובה תא', 'כוח גיבוי', 'אש ביחידת כוח עזר'],
@@ -224,17 +235,26 @@ const where = (r) => `${esc(r.manual)}${r.label ? ' ' + esc(r.label) : ''}`;
 const cap = (s) => String(s || '').toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase());
 const dir = (s) => he.isHebrew(s) ? 'rtl' : 'ltr';
 
+// A question is searched in both languages and the lists merged: Hebrew →
+// the manual's English words (glossary) plus the Hebrew itself (OM A);
+// English → as typed plus its Hebrew words, when a Hebrew document is there.
 function searchFor(q) {
-  // A Hebrew question: the manual's English words first, Hebrew (OM A) if nothing.
   let sq = q;
+  const lists = [];
   if (he.isHebrew(q)) {
     const t = he.toEnglish(q);
     sq = t.english || t.rest.join(' ');
-    let hits = sq ? search.search(sq, 8, only()) : [];
-    if (!hits.length && t.rest.length) { sq = t.rest.join(' '); hits = search.search(sq, 8, only()); }
-    return { sq, hits };
+    if (t.english) lists.push(search.search(t.english, 8, only()));
+    lists.push(search.search(q, 8, only()));
+    if (!lists.some(l => l.length) && t.rest.length) { sq = t.rest.join(' '); lists.push(search.search(sq, 8, only())); }
+  } else {
+    lists.push(search.search(q, 8, only()));
+    const hq = search.hasHebrew() ? he.toHebrew(q) : '';
+    if (hq) lists.push(search.search(hq, 6, only()));
   }
-  return { sq, hits: search.search(q, 8, only()) };
+  const full = lists.filter(l => l.length);
+  const hits = full.length > 1 ? search.fuse(full, 8, rank.queryTerms(sq)) : (full[0] || []);
+  return { sq, hits };
 }
 function paintWelcome() {
   const list = SUGGEST[lang] || SUGGEST.en;
@@ -267,7 +287,7 @@ async function ask(q, t0) {
     t.ai = { state: 'loading', text: '', msg: 'Understanding the question…' }; paintAll();
     try {
       let qs;
-      if (useOnline) { t.ai.msg = 'Searching the manuals…'; paintTurn(t); qs = await online.queries(q).catch((e) => {
+      if (useOnline) { t.ai.msg = 'Searching the manuals…'; paintTurn(t); qs = await online.queries(q, { hebrew: search.hasHebrew() }).catch((e) => {
         // A refused key or a used-up limit won't work for the answer either:
         // don't wait for it twice.
         if ([401, 403, 429].includes(e?.status)) { t.online = false; t.olErr = String(e?.message || e); }
@@ -276,7 +296,7 @@ async function ask(q, t0) {
       if (!qs && ai.enabled() && ai.supported()) {
         if (!ai.ready()) await ai.load((f) => { t.ai.msg = f < 1 ? `Warming up the AI… ${Math.round(f * 100)}%` : 'Understanding the question…'; paintTurn(t); });
         t.ai.msg = 'Searching the manuals…'; paintTurn(t);
-        qs = await ai.queries(q);
+        qs = await ai.queries(q, { hebrew: search.hasHebrew() });
       }
       qs = qs || [];
       const lists = [hits, ...qs.map(x => search.search(x, 8, only()))].filter(l => l.length);
@@ -285,12 +305,17 @@ async function ask(q, t0) {
   }
   const quoteTerms = rank.queryTerms(sq).length ? rank.queryTerms(sq) : t.terms;
   t.refs = hits.map(h => ({ fileId: h.passage.fileId, manual: h.passage.manual, label: h.passage.label, section: h.passage.section, page: h.passage.page, cover: h.cover, quote: rank.bestQuote(h.passage.text, t.terms), text: h.passage.text }));
-  t.points = rank.insight(hits.map(h => ({ ...h, terms: quoteTerms }))).map(pt => ({ quote: pt.quote, ref: pt.source }));
+  const forQuote = hits.map(h => ({ ...h, terms: quoteTerms }));
+  let pts = rank.insight(forQuote);
+  if (!pts.length) pts = rank.insight(forQuote, { min: 0.34, max: 2 });   // the closest sentence rather than only page links
+  t.points = pts.map(pt => ({ quote: pt.quote, ref: pt.source }));
   t.ai = { state: t.refs.length && useAi ? 'loading' : 'off', text: '' };
   if (t.olErr && !(ai.enabled() && ai.supported())) t.ai = { state: 'error', text: '', msg: `Online AI didn’t answer (${t.olErr.replace(/^.*?: /, '')}) — these are the manual’s own words` };
   paintAll();
+  saveTurns();
   if (t.ai.state === 'loading') await writeAnswer(t);
   syncSaved(t);
+  saveTurns();
 }
 // The manuals on this iPad, as one string: an answer remembers it, so it
 // can say when a manual was added, removed or replaced since.
@@ -313,7 +338,7 @@ function aiSources(t) {
   const long = t.terms.length > 4, max = t.online ? 8 : long || t.wide ? 4 : 3, need = t.online ? 0.25 : long ? 0.45 : 0.67;
   let k = 0;
   while (k < Math.min(max, t.refs.length) && (k === 0 || t.wide || (t.refs[k].cover ?? 1) >= need)) k++;
-  return t.refs.slice(0, k).map(r => ({ ...r, text: (t.online ? r.text : rank.focus(r.text || r.quote, t.terms, 140)) || r.quote }));
+  return t.refs.slice(0, k).map(r => ({ ...r, text: (t.online ? (r.text || r.quote) : rank.focus(r.text || r.quote, t.terms, 140)) || r.quote }));
 }
 async function writeAnswer(t) {
   const paint = () => paintTurn(t);
@@ -440,7 +465,7 @@ $('composer').addEventListener('submit', (e) => {
   const q = $('q').value; $('q').value = ''; $('q').blur();
   ask(q);
 });
-$('clear').onclick = () => { stopSpeaking(); turns = []; paintThread(); };
+$('clear').onclick = () => { if (turns.length > 1 && !confirm('Clear this conversation? Saved answers stay in Notes.')) return; stopSpeaking(); turns = []; saveTurns(); paintThread(); };
 $('thread').addEventListener('click', (e) => {
   const s = e.target.closest('[data-ask]'); if (s) { ask(s.dataset.ask); return; }
   const ed = e.target.closest('[data-edit]');

@@ -75,3 +75,23 @@ export function stemHe(w) {
   for (let k = 0; k < 2 && x.length > 3 && PREFIX.test(x); k++) x = x.slice(1);
   return x;
 }
+
+// English → Hebrew, the same glossary read backwards: an English question can
+// then also find a Hebrew document (OM A). → 'מנוע אש' or '' when no word is known.
+let REV = null;
+export function toHebrew(q) {
+  if (!REV) {
+    REV = new Map();
+    for (const [he, en] of [...Object.entries(PHRASES), ...Object.entries(WORDS)]) if (!REV.has(en)) REV.set(en, he);
+  }
+  let s = ' ' + String(q || '').toLowerCase().replace(/[?!.,:;()"]/g, ' ').replace(/\s+/g, ' ') + ' ';
+  const out = [];
+  for (const en of [...REV.keys()].filter(k => k.includes(' ')).sort((a, b) => b.length - a.length)) {
+    if (s.includes(' ' + en + ' ')) { out.push(REV.get(en)); s = s.replace(' ' + en + ' ', ' '); }
+  }
+  for (let w of s.split(' ').filter(Boolean)) {
+    const he = REV.get(w) || REV.get(w.replace(/(es|s)$/, '')) || REV.get(w.replace(/(ed|ing)$/, ''));
+    if (he) out.push(he);
+  }
+  return [...new Set(out)].join(' ');
+}

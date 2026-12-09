@@ -1,7 +1,7 @@
 // answer.js — the on-device AI's job, as pure logic (no model here):
 // the prompt it gets (only the numbered sources from your manuals), and the
 // [1] [2] references in what it writes turned into tappable numbers.
-import { isHebrew } from './hebrew.js?v=35';
+import { isHebrew } from './hebrew.js?v=36';
 
 // The AI's instructions. Small models need them short, firm and shown by
 // example: the direct answer first, then only the details that matter.
@@ -43,11 +43,13 @@ export const notFound = (text) => /^\s*NOT[_ ]?FOUND\b/i.test(String(text || '')
 
 // A complex question → a few short searches in the manual's own terms
 // (system and component names), one per line.
-export function queryMessages(q) {
+export function queryMessages(q, { hebrew = false } = {}) {
+  const he = hebrew ? [{ role: 'system', content: 'Some of the documents are in Hebrew (the operations manual): add a 4th line, a short Hebrew search of 2 to 4 words.' }] : [];
   return [
     { role: 'system', content: 'You help search a Boeing 737 NG FCOM / FCTM. Turn the pilot\'s question into 3 short English search queries of 2 to 5 words, using the manual\'s system and component names (for example: "landing gear transfer unit", "hydraulic system A pumps", "engine failure after V1"). One query per line, nothing else.' },
     { role: 'user', content: 'Question: with both packs off what happens to the cabin pressure?' },
     { role: 'assistant', content: 'both packs off\ncabin pressurization loss\nrecirculation fans ventilation' },
+    ...he,
     { role: 'user', content: 'Question: ' + q },
   ];
 }

@@ -3,7 +3,7 @@
 // or the repo) and the iPad talks straight to that provider. With internet the
 // question and the few manual passages found go to the provider; without it
 // the on-device model (ai.js) answers instead.
-import * as answer from './answer.js?v=35';
+import * as answer from './answer.js?v=36';
 
 export const PROVIDERS = {
   gemini: { name: 'Google Gemini', keyUrl: 'https://aistudio.google.com/apikey', note: 'Free key available. On the free tier Google may use what is sent to improve its models; a key with billing on is not used that way.' },
@@ -180,7 +180,7 @@ async function chatOnce(c, msgs, onText, { signal, first = LIMITS.first, total =
 }
 
 // The search rewritten in the manual's terms: quick or not at all.
-export async function queries(q) { return answer.parseQueries(await chat(answer.queryMessages(q), null, { first: LIMITS.qFirst, total: LIMITS.qTotal, once: true })); }
+export async function queries(q, opt) { return answer.parseQueries(await chat(answer.queryMessages(q, opt), null, { first: LIMITS.qFirst, total: LIMITS.qTotal, once: true })); }
 export async function write(q, sources, onText, signal, onRetry) { return chat(answer.messages(q, sources, { big: true }), onText, { signal, onRetry }); }
 // A quick check that key and model work.
 export async function test() { return chat([{ role: 'user', content: 'Reply with the single word OK.' }], null, { first: LIMITS.first, total: LIMITS.first + 5000 }); }

@@ -1,4 +1,4 @@
-import { stemHe } from './hebrew.js?v=35';
+import { stemHe } from './hebrew.js?v=36';
 
 // rank.js — what makes the search precise, and the "insight" built from it.
 // Pure logic, no DOM (tested in tests/manual-ask.test.mjs on synthetic text).
@@ -216,7 +216,7 @@ export function bestQuote(text, terms) {
 
 // The insight: up to 4 quoted points from the best sources, each with its
 // source number. Exact manual wording — nothing is made up.
-export function insight(results, { max = 3 } = {}) {
+export function insight(results, { max = 3, min = 0.6 } = {}) {
   if (!results.length) return [];
   const terms = results[0].terms || [];
   if (terms.length < 1) return [];
@@ -224,7 +224,7 @@ export function insight(results, { max = 3 } = {}) {
   results.slice(0, 5).forEach((r, i) => {
     const quote = bestQuote(r.passage.text, terms);
     const cov = sentScore(quote, terms) / terms.length;
-    if (quote && cov >= (terms.length <= 2 ? 1 : 0.6) && (r.cover ?? 1) >= 0.6 && !tocLike(quote)) pts.push({ quote, source: i, score: cov * (1 - i * 0.08) });
+    if (quote && cov >= (terms.length <= 2 && min >= 0.6 ? 1 : min) && (r.cover ?? 1) >= min && !tocLike(quote)) pts.push({ quote, source: i, score: cov * (1 - i * 0.08) });
   });
   pts.sort((a, b) => b.score - a.score);
   const out = [];
