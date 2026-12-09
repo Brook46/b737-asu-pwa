@@ -1,6 +1,6 @@
 {
  "v": 1,
- "note": "Airport general information from official AIPs (public). Shown read-only in Flight Card's airport window, Info tab. ==x== marks a key limit.",
+ "note": "Airport key limits from official AIPs (public). Flight Card airport window, Info tab. Short form: the limit only.",
  "a": {
   "EHAM": {
    "src": "Netherlands AIP, AIRAC AMDT 12-2026 (eff. 26 NOV 2026)",
@@ -8,27 +8,23 @@
    "items": [
     [
      "Clearance",
-     "DCL. Request ==max 20 min before EOBT or 35 min before CTOT== (RWY 36L: 30 / 45 min). With de-icing: from 20 min before TOBT or 35 min before CTOT"
-    ],
-    [
-     "Start-up",
-     "Call Schiphol Ground in the TSAT window for start-up and taxi"
+     "DCL ≤ EOBT −20 / CTOT −35 (36L: −30/−45)"
     ],
     [
      "APU",
-     "Off ==no later than 5 min after parking brake set==. Restart for engine start no earlier than 5 min before TOBT (narrow body); off again if TOBT slips > 20 min"
+     "off ≤ 5 min after brakes set · on ≥ TOBT −5"
     ],
     [
      "Reverse",
-     "==Idle reverse advised 2030–0530 LT== (1930–0430 UTC) on all runways except 04/22, safety permitting. No power-back"
+     "idle 2030–0530 LT (not 04/22)"
     ],
     [
      "NADP",
-     "NADP 2 recommended; if NADP 1 is needed, tell Delivery (monitored)"
+     "2 (tell DEL if 1)"
     ],
     [
      "Night",
-     "No take-off or landing 2200–0600 LT for the noisiest certified aircraft (margin rule — check status)"
+     "2200–0600 noisiest types banned"
     ]
    ]
   },
@@ -38,27 +34,23 @@
    "items": [
     [
      "Clearance",
-     "From ==EOBT −30 min to TSAT +5== (A-CDM) or EOBT −30 to EOBT +15. A DCL must be confirmed within 5 min"
-    ],
-    [
-     "De-icing",
-     "Tell the handler 25 min before TOBT (EOBT without CDM) and Ruzyně Delivery on first call"
+     "EOBT −30 → TSAT +5 · DCL confirm in 5 min"
     ],
     [
      "APU",
-     "Off ==within 5 min after stopping on stand== (400 Hz available). On ==not earlier than 20 min before ETD==. No GPU: may run. No external air and standing > 40 min: as needed"
+     "off ≤ 5 min on stand · on ≥ ETD −20"
     ],
     [
      "Reverse",
-     "More than idle only if needed for safety, ==2100–0500 LT== (2000–0400 UTC)"
+     "idle 2100–0500 LT"
     ],
     [
-     "Departure",
-     "T/O power, V2+10 to 2700 ft AMSL (1500 ft AAL), then reduce and accelerate (220 kt below 5000 ft, 250 kt below FL100)"
+     "NADP",
+     "V2+10 to 2700 ft, then accel"
     ],
     [
      "Night",
-     "2100–0500 LT: aircraft over 45 t MTOW only types on the night list"
+     "2100–0500 >45 t night list only"
     ]
    ]
   },
@@ -68,23 +60,23 @@
    "items": [
     [
      "Clearance",
-     "DCL: ATC clearance ==TOBT −30 to TOBT −5==; clearance + start-up TOBT −5 to TOBT +5. Push/start within 5 min of transfer to Ground"
+     "TOBT −30 → −5"
     ],
     [
      "APU",
-     "0700–2300 LT: contact stands — not from 2 min after chocks on to 6 min before TOBT; remote stands — 10 min after chocks and 10 min before TOBT. Night 2300–0700: ==5 min before chocks off=="
+     "contact stand: off after 2 min · on ≥ TOBT −6"
     ],
     [
      "Reverse",
-     "Above idle ==forbidden at night 2300–0700 LT== on landing RWY 06L/24R and 02, except for safety (notify Environment); also recommended on 06R/24L"
+     "idle 2300–0700 LT (06L/24R, 02)"
     ],
     [
      "NADP",
-     "NADP 1 if unable to meet the SID gradient: V2+10–20 to 1500 ft, reduce, accelerate at 3500 ft"
+     "1 if SID gradient needs it"
     ],
     [
      "Night",
-     "2300–0700 LT night configuration: arrivals RWY 02, departures RWY 06R"
+     "2300–0700: ARR 02, DEP 06R"
     ]
    ]
   },
@@ -94,19 +86,19 @@
    "items": [
     [
      "Clearance",
-     "DCL ==max 30 min before TOBT== (CDM) or EOBT; ATC clearance and start-up requested together"
+     "≤ TOBT −30 (ATC + S/U together)"
     ],
     [
      "APU",
-     "Depends on stand: with 400 Hz, from 2 min after blocks to 5 min before off-blocks is off; other stands 10 / 10 min. No APU while taxiing"
+     "400 Hz stands: off +2 · on ≥ off-blocks −5"
     ],
     [
      "Reverse",
-     "Above idle ==prohibited at night 2300–0700 LT== except for safety (notify TWR). No reverse to leave a stand"
+     "idle 2300–0700 LT · no power-back"
     ],
     [
      "Night",
-     "2300–0659 LT: noise category CR-4 or higher prohibited. Preferred north configuration: arrivals 32L/R, departures 36L/R"
+     "2300–0659 CR-4+ banned · north config"
     ]
    ]
   },
@@ -116,19 +108,15 @@
    "items": [
     [
      "Clearance",
-     "DCL ==max 30 min before EOBT== (ATC clearance and start-up together)"
+     "≤ EOBT −30"
     ],
     [
      "Reverse",
-     "Other than idle not used ==2200–0500== except for safety; no reverse for push-back"
+     "idle 2200–0500 · no power-back"
     ],
     [
-     "Runway",
-     "RWY 24 preferential if tailwind ≤ 5 kt and runway dry or good braking"
-    ],
-    [
-     "Hours",
-     "From 1 Nov: 0630–2300"
+     "Night",
+     "AD open 0630–2300"
     ]
    ]
   },
@@ -138,19 +126,19 @@
    "items": [
     [
      "Clearance",
-     "DCL via ACARS (approved operators); otherwise Brussels Delivery. TSAT given from TOBT −10 min"
+     "DCL · TSAT from TOBT −10"
     ],
     [
      "APU",
-     "Off ==within 5 min after in-block==. Start ==no earlier than 15 min before TOBT=="
+     "off ≤ 5 min after in-block · on ≥ TOBT −15"
     ],
     [
      "Reverse",
-     "Except for safety, ==not above idle==. Prohibited on aprons; no power-out"
+     "idle only · none on apron"
     ],
     [
-     "Departure",
-     "T/O power, V2+10–20 to 1700 ft QNH, then reduce. ==7% minimum climb gradient to 3200 ft=="
+     "NADP",
+     "V2+10–20 to 1700 ft · 7% to 3200 ft"
     ]
    ]
   },
@@ -160,19 +148,15 @@
    "items": [
     [
      "Clearance",
-     "DCL ==from EOBT −30 to EOBT −1== (earliest reply EOBT −18). Accept within 5 min or revert to voice"
+     "DCL EOBT −30 → −1 · accept in 5 min"
     ],
     [
-     "Start-up",
-     "Request start/push only when imminently ready (doors closed, steps off, tug on). Beacon on only once start approved"
+     "NADP",
+     "noise routes to 3000 ft (night 4000)"
     ],
     [
      "Night",
-     "2300–0700: QC above 1 not allowed. Departure noise limit 78 dB at night (79 by day)"
-    ],
-    [
-     "Departure",
-     "Noise routes apply up to 3000 ft by day, 4000 ft at night"
+     "2300–0700 QC > 1 banned · 78 dB"
     ]
    ]
   },
@@ -182,23 +166,23 @@
    "items": [
     [
      "Clearance",
-     "DCL H24. With a CTOT: slot window CTOT −3 / +3 min"
+     "DCL H24 · slot CTOT −3/+3"
     ],
     [
      "APU",
-     "Departing: on ==10 min before SOBT== with ground power/air, 30 min without. Arriving: off 10 min after with, 15 min without"
+     "on ≥ SOBT −10 (−30 no GPU) · off +10 (+15)"
     ],
     [
      "Reverse",
-     "Beyond idle only for operational or safety reasons"
+     "idle unless needed"
     ],
     [
      "NADP",
-     "NADP 1 to 3000 ft from RWY 13"
+     "1 to 3000 ft (RWY 13)"
     ],
     [
      "Night",
-     "2300–0600: low traffic and wind ≤ 5 kt — land RWY 13, take off RWY 31. Chapter 3 aircraft with margin < 10 EPNdB restricted"
+     "2300–0600 ch. 3 < 10 EPNdB restricted"
     ]
    ]
   },
@@ -208,23 +192,19 @@
    "items": [
     [
      "Clearance",
-     "From ==TOBT −15 min== (radio or DCL)"
-    ],
-    [
-     "Start-up",
-     "Flight blocked if no clearance by TSAT +2, no start-up by TSAT +5, or not off stand by ASAT +5"
+     "from TOBT −15"
     ],
     [
      "APU",
-     "On ==10 min before TOBT== with ground power/air available"
+     "on ≥ TOBT −10 (with GPU)"
     ],
     [
      "Reverse",
-     "Idle whenever possible"
+     "idle when possible"
     ],
     [
      "NADP",
-     "NADP 1"
+     "1"
     ]
    ]
   },
@@ -234,19 +214,19 @@
    "items": [
     [
      "Clearance",
-     "Routing clearance ==earliest 15 min before EOBT== (DCL or Wien Delivery). Accept a DCL within 10 min. De-icing: write DEICE in the DCL free text"
+     "≥ EOBT −15 · accept DCL in 10 min"
     ],
     [
      "Reverse",
-     "No more than idle except for safety or operational reasons"
+     "idle unless needed"
     ],
     [
-     "Departure",
-     "SIDs are the noise abatement procedures"
+     "NADP",
+     "SIDs are noise procedures"
     ],
     [
      "Night",
-     "2000–0600 LT: noise abatement SIDs; single runway 29 in calm or west wind"
+     "2000–0600 single RWY 29 (calm/W)"
     ]
    ]
   },
@@ -255,16 +235,16 @@
    "url": "https://ais.hungarocontrol.hu/",
    "items": [
     [
-     "Start-up",
-     "Ask Budapest Ground only when fully ready: doors closed, tug ready, ATC clearance received, able to start within 1 min"
+     "Clearance",
+     "start-up only when fully ready"
     ],
     [
      "APU",
-     "Off ==within 5 min of arrival== on stands with power; restart no more than 5–30 min before boarding"
+     "off ≤ 5 min on stand · on ≥ boarding −30"
     ],
     [
      "Reverse",
-     "Idle except for safety (e.g. wet or snowy runway)"
+     "idle unless needed (wet/snow)"
     ],
     [
      "NADP",
@@ -272,7 +252,7 @@
     ],
     [
      "Night",
-     "2100–0500 LT: 50 movements; only 6 between 2300–0400"
+     "2100–0500 quota · 6 mvts 2300–0400"
     ]
    ]
   },
@@ -282,23 +262,19 @@
    "items": [
     [
      "Clearance",
-     "Ask Lisbon Delivery ==no earlier than 25 min before EOBT or CTOT==, and not later than 10 / 5 min before. DCL in the same window. Push/start from Lisboa Ground (TWR when Ground closed)"
+     "EOBT/CTOT −25 → −10/−5"
     ],
     [
      "APU",
-     "Off at the earliest chance on stand. Narrow body: ==15 min after arrival, not more than 30 min before departure== (60 min if OAT < 5 °C or > 25 °C; may stay on if turnaround < 55 min). ==Not 2300–0600 LT== except emergency"
+     "off +15 · on ≥ dep −30 (−60 if < 5 or > 25 °C) · none 2300–0600"
     ],
     [
      "Reverse",
-     "Night landings: ==no reverse after landing==. No power-back; no reverse to stop on stand except for safety"
+     "none after night landings · no power-back"
     ],
     [
      "Night",
-     "0000–0600 LT: jets ≥ 34 t only within the night quota (26 a day, 91 a week)"
-    ],
-    [
-     "De-icing",
-     "Not available"
+     "0000–0600 quota only"
     ]
    ]
   },
@@ -308,31 +284,23 @@
    "items": [
     [
      "Clearance",
-     "Call Clearance Delivery (PREVOL) or send RCD ==at TOBT −15 min== (SOBT −15 if no TOBT). Start-up and push are given by Ground/Apron a few minutes before TSAT"
-    ],
-    [
-     "Start-up",
-     "Taken out of the sequence (SEQOUT) if not activated by ==TSAT +5== or not off blocks by ASAT +5 — call Delivery again"
+     "TOBT −15 · out of sequence at TSAT +5"
     ],
     [
      "APU",
-     "Departing: on ==10 min before TOBT== on stands with ground power and air; 30 min without (MTOW < 140 t). Arriving: off ==5 min after on-block== with ground power and air; 20 min without"
+     "on ≥ TOBT −10 (−30 no GPU) · off on-block +5 (+20)"
     ],
     [
      "Reverse",
-     "On landing ==not beyond idle 2200–0500 LT==, except for safety or operational needs"
+     "idle 2200–0500 LT"
     ],
     [
      "NADP",
-     "==NADP 1== (ICAO Doc 8168): V2+10–20 to 1500 ft AAL, then accelerate to 250 kt max retracting flaps. Tell De Gaulle Departure about any speed other than 250 kt below FL100"
+     "1 · 250 kt to FL100"
     ],
     [
      "Night",
-     "No take-off 0000–0459 LT (off-block time) without a night slot. Chapter 3 aircraft with margin < 10 EPNdB restricted at night"
-    ],
-    [
-     "De-icing",
-     "Request REP CDGR by telex (CDGDEXH) and TWR 121.840. Closed pads open 60 min after the first request"
+     "no T/O 0000–0459 without slot"
     ]
    ]
   },
@@ -342,23 +310,19 @@
    "items": [
     [
      "Clearance",
-     "DCL: RCD ==from TOBT −30 min, latest TSAT==. Clearance is based on TSAT (start-up approved acc. TSAT)"
-    ],
-    [
-     "Start-up",
-     "Be ready for take-off at the runway no earlier than CTOT −5, no later than CTOT"
+     "DCL TOBT −30 → TSAT"
     ],
     [
      "APU",
-     "Minimum use: off ==by end of deboarding==, on ==no earlier than 5 min before boarding starts=="
+     "off end of deboarding · on ≥ boarding −5"
     ],
     [
      "Reverse",
-     "==Idle reverse only== on all runways, except unavoidable safety cases (e.g. the shorter LDA on 25R/07L). Report a non-idle use to the supervision office. No power-back"
+     "idle only (25R/07L safety excepted)"
     ],
     [
      "Night",
-     "==No movements 2300–0500 LT== (2200–0400 UTC). 2200–2300 and 0500–0600 LT only Chapter 4 aircraft coordinated by the day before. Late landings (slot before 2200 LT) allowed until 0000 LT. 2200–0500 LT: expect an RNP approach"
+     "no mvts 2300–0500 LT · late LDG to 0000"
     ]
    ]
   },
@@ -368,19 +332,15 @@
    "items": [
     [
      "Clearance",
-     "Radio: ask München Delivery for start-up and en-route clearance ==within TSAT ±5 min== (say \"start-up and en-route\" or \"en-route only\"). DCL: RCD from TOBT −30, latest TSAT"
-    ],
-    [
-     "Start-up",
-     "Push-back / taxi from Apron within 5 min after start-up approval (DCL: TSAT −5 to TSAT +5)"
+     "TSAT ±5 · DCL TOBT −30 → TSAT"
     ],
     [
      "Reverse",
-     "On landing ==only as needed for safety==; idle reverse is not limited"
+     "idle unless needed"
     ],
     [
      "Night",
-     "2200–0600 LT (2100–0500 UTC) restricted: only aircraft meeting Annex 16 Ch. 3 limits; scheduled flights limited to 28 movements in 2200–2330 and 0500–0600 LT"
+     "2200–0600 restricted · ch. 3 only"
     ]
    ]
   },
@@ -390,25 +350,291 @@
    "items": [
     [
      "Clearance",
-     "Radio: Berlin Delivery, start-up and en-route ==within TSAT ±5 min==. DCL: RCD from TOBT −30, latest TSAT"
-    ],
-    [
-     "Start-up",
-     "DCL: push-back / taxi request within TSAT −5 to TSAT +5"
-    ],
-    [
-     "De-icing",
-     "Register before TSAT is published (TOBT −40 min), at the latest 20 min before end of boarding"
+     "TSAT ±5 · DCL TOBT −30 → TSAT"
     ],
     [
      "Reverse",
-     "More than idle ==only if needed for flight safety=="
+     "idle unless needed"
     ],
     [
      "Night",
-     "==No take-off or landing 2330–0530 LT== (2230–0430 UTC). 2200–0600 LT jets > 20 t need noise levels ≥ 10 EPNdB below the limit"
+     "no T/O or LDG 2330–0530 LT"
     ]
    ]
+  },
+  "LEVC": {
+   "src": "AIP España, AIRAC Nov 2026",
+   "url": "https://aip.enaire.es/",
+   "items": [
+    [
+     "Clearance",
+     "DCL ≥ EOBT −30 · S/U EOBT −15 → +10 (CTOT −20 → −10)"
+    ],
+    [
+     "Reverse",
+     "idle 2300–0700 LT"
+    ]
+   ]
+  },
+  "LEZL": {
+   "src": "AIP España, AIRAC Nov 2026",
+   "url": "https://aip.enaire.es/",
+   "items": [
+    [
+     "Clearance",
+     "DCL ≥ EOBT −30 · S/U EOBT −15 → +5 (CTOT −20 → −10)"
+    ]
+   ]
+  },
+  "EDDS": {
+   "src": "Germany AIP (DFS), AIRAC eff. 26 NOV 2026",
+   "url": "https://aip.dfs.de/BasicIFR/",
+   "items": [
+    [
+     "Clearance",
+     "TSAT ±5 · DCL TOBT −30 → TSAT"
+    ],
+    [
+     "Reverse",
+     "idle unless needed · no power-back"
+    ],
+    [
+     "Night",
+     "jets: no T/O 2300–0600, no LDG 2330–0600 LT · late LDG to 0000"
+    ]
+   ]
+  },
+  "EDDN": {
+   "src": "Germany AIP (DFS), AIRAC eff. 26 NOV 2026",
+   "url": "https://aip.dfs.de/BasicIFR/",
+   "items": [
+    [
+     "Reverse",
+     "idle 2200–0600 LT · no power-back"
+    ],
+    [
+     "Night",
+     "no T/O or LDG 2200–0600 LT · delays to 2300"
+    ]
+   ]
+  },
+  "LOWS": {
+   "src": "Austria AIP (Austro Control), AIRAC 27 NOV 2026",
+   "url": "https://eaip.austrocontrol.at/",
+   "items": [
+    [
+     "Reverse",
+     "idle unless needed"
+    ],
+    [
+     "NADP",
+     "SIDs are noise procedures"
+    ],
+    [
+     "Night",
+     "AD open 0500–2300 LT"
+    ]
+   ]
+  },
+  "LOWL": {
+   "src": "Austria AIP (Austro Control), AIRAC 27 NOV 2026",
+   "url": "https://eaip.austrocontrol.at/",
+   "items": [
+    [
+     "Night",
+     "AD open 0530–2300 LT (weekend from 0600)"
+    ]
+   ]
+  },
+  "LOWG": {
+   "src": "Austria AIP (Austro Control), AIRAC 27 NOV 2026",
+   "url": "https://eaip.austrocontrol.at/",
+   "items": [
+    [
+     "Night",
+     "AD open 0600–2330 LT"
+    ]
+   ]
+  },
+  "EGLL": {
+   "src": "UK AIP (NATS), AIRAC eff. 26 NOV 2026",
+   "url": "https://www.aurora.nats.co.uk/",
+   "items": [
+    [
+     "Clearance",
+     "DCL EOBT −25 → +15"
+    ],
+    [
+     "APU",
+     "on ≤ ETD −15 · off 10 min after on-stand"
+    ],
+    [
+     "Reverse",
+     "no reverse to/from stand"
+    ],
+    [
+     "Night",
+     "2330–0600 quota"
+    ]
+   ]
+  },
+  "EGSS": {
+   "src": "UK AIP (NATS), AIRAC eff. 26 NOV 2026",
+   "url": "https://www.aurora.nats.co.uk/",
+   "items": [
+    [
+     "Clearance",
+     "start-up TSAT ±5"
+    ],
+    [
+     "Reverse",
+     "avoid after landing 2330–0600"
+    ],
+    [
+     "Night",
+     "2330–0600 quota"
+    ]
+   ]
+  },
+  "LIMC": {
+   "src": "Boeing airport noise data (from the airport, 2011) — older, verify",
+   "url": "https://web.archive.org/web/2024/https://www.boeing.com/commercial/noise/",
+   "items": [
+    [
+     "APU",
+     "on ≥ STD −5 (engine start only) · no GPU: STD −60, off +20"
+    ],
+    [
+     "Reverse",
+     "idle unless needed"
+    ],
+    [
+     "NADP",
+     "V2+10/20 to 1500 QFE · reduce · accel 3000 QFE"
+    ]
+   ],
+   "old": true
+  },
+  "LIRF": {
+   "src": "Fiumicino Airport Regulations (ADR, 17 MAR 2026) + Boeing noise data 2011",
+   "url": "https://www.adr.it/",
+   "items": [
+    [
+     "APU",
+     "none on stands with 400 Hz + air · else only as needed, with ADR OK"
+    ],
+    [
+     "Reverse",
+     "idle on 16L/34R and 16R unless needed"
+    ],
+    [
+     "NADP",
+     "V2+10/20 to 1500 QFE · reduce · accel 3000 QFE"
+    ],
+    [
+     "Night",
+     "RWY 16R not used 2300–0600 LT"
+    ]
+   ]
+  },
+  "LIRN": {
+   "src": "Boeing airport noise data (from the airport, 2011) — older, verify",
+   "url": "https://web.archive.org/web/2024/https://www.boeing.com/commercial/noise/",
+   "items": [
+    [
+     "APU",
+     "on ≥ EOBT −60 · off ≤ ATA +20 · none on stands 51–57"
+    ],
+    [
+     "Reverse",
+     "idle unless needed"
+    ],
+    [
+     "NADP",
+     "V2+10/20 to 1500 QFE · reduce · accel 3000 QFE"
+    ],
+    [
+     "Night",
+     "2100–0600 LT land using full RWY length"
+    ]
+   ],
+   "old": true
+  },
+  "LIME": {
+   "src": "Boeing airport noise data (from the airport, 2011) — older, verify",
+   "url": "https://web.archive.org/web/2024/https://www.boeing.com/commercial/noise/",
+   "items": [
+    [
+     "APU",
+     "on ≥ EOBT −5 (engine start only) · no GPU: EOBT −30, off +20"
+    ],
+    [
+     "NADP",
+     "V2+10/20 to 1500 QFE · reduce · accel 3000 QFE"
+    ],
+    [
+     "Night",
+     "2300–0600 LT T/O RWY 10"
+    ]
+   ],
+   "old": true
+  },
+  "LGAV": {
+   "src": "Boeing airport noise data (from the airport, 2011) — older, verify",
+   "url": "https://web.archive.org/web/2024/https://www.boeing.com/commercial/noise/",
+   "items": [
+    [
+     "APU",
+     "with GPU/PCA: off +15 after arrival · on ≥ dep −15"
+    ],
+    [
+     "Reverse",
+     "minimal"
+    ],
+    [
+     "NADP",
+     "no thrust reduction < 1800 ft, no accel < 3300 ft MSL (03L/R)"
+    ],
+    [
+     "Night",
+     "2300–0700 LT ad-hoc flights need approval"
+    ]
+   ],
+   "old": true
+  },
+  "LSGG": {
+   "src": "Boeing airport noise data (from the airport, 2011) — older, verify",
+   "url": "https://web.archive.org/web/2024/https://www.boeing.com/commercial/noise/",
+   "items": [
+    [
+     "APU",
+     "400 Hz + PCA stands: use them"
+    ],
+    [
+     "Night",
+     "ARR banned 0000–0600 LT (delays to 0030)"
+    ]
+   ],
+   "old": true
+  },
+  "LROP": {
+   "src": "Boeing airport noise data (from the airport, 2011) — older, verify",
+   "url": "https://web.archive.org/web/2024/https://www.boeing.com/commercial/noise/",
+   "items": [
+    [
+     "APU",
+     "off ≤ on-block +15 · on ≥ STD −30"
+    ],
+    [
+     "Reverse",
+     "avoid after landing, esp. 2300–0700 LT"
+    ],
+    [
+     "NADP",
+     "SIDs are noise routes"
+    ]
+   ],
+   "old": true
   }
  }
 }

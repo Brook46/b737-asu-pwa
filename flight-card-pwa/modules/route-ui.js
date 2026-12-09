@@ -8,15 +8,15 @@
 // before departure until arrival (autoUpdate, called on the app's 10-minute
 // tick) — so whatever was last fetched is on the device for the flight.
 
-import * as storage from './storage.js?v=365';
-import * as ri from './route-info.js?v=365';
-import { legTs, nearestHm, legPlanActual } from './dates.js?v=365';
-import * as wxm from './wx.js?v=365';
-import * as nb from './notam-brief.js?v=365';
-import { toast, showOverlay, hideOverlay, raiseOverlay } from './ui.js?v=365';
-import * as plan from './plan-route.js?v=365';
-import * as ely from './ely-traffic.js?v=365';
-import * as al from './altn.js?v=365';
+import * as storage from './storage.js?v=370';
+import * as ri from './route-info.js?v=370';
+import { legTs, nearestHm, legPlanActual } from './dates.js?v=370';
+import * as wxm from './wx.js?v=370';
+import * as nb from './notam-brief.js?v=370';
+import { toast, showOverlay, hideOverlay, raiseOverlay } from './ui.js?v=370';
+import * as plan from './plan-route.js?v=370';
+import * as ely from './ely-traffic.js?v=370';
+import * as al from './altn.js?v=370';
 
 const FRESH_MS = 15 * 60 * 1000;
 const H = 3600000;
@@ -112,7 +112,7 @@ let avoidMod = null;
 const avoidMemo = new Map();
 async function avoidFor(a, b, keep) {
   try {
-    avoidMod ||= await import('./avoid.js?v=365');
+    avoidMod ||= await import('./avoid.js?v=370');
     const k = `${a.lat.toFixed(2)},${a.lon.toFixed(2)}>${b.lat.toFixed(2)},${b.lon.toFixed(2)}`;
     if (avoidMemo.has(k)) return avoidMemo.get(k);
     const r = avoidMod.avoidRoute(a, b);
@@ -880,6 +880,9 @@ function colourAtis(text, rwys, letter = '', items = null) {
       }
       twy = null;
     }
+    // ILS faults — only within the same sentence and a few words: "EXPECT
+    // ILS 26L" must not pick up a "NOT AVBL" about something else lines later.
+    if (ils && out.length - ils.idx > 14) ils = null;
     // ILS faults.
     if (/^(ILS|LOC|LLZ|GP|GS|GLIDEPATH|LOCALIZER|LOCALISER)$/.test(W0)) ils = { idx: out.length, rwy: '', what: W0 };
     else if (ils && /^(APCH|APPROACH|APCHS|APPROACHES)$/.test(W0) && out.length - ils.idx <= 4) ils = null;   // "EXP ILS APCH" is the approach in use
@@ -1684,7 +1687,7 @@ async function saveDiagrams(leg) {
   if (contextFor(leg, legTs(leg.dep_date, leg.dep_time, leg.dep_year)) !== 'plan') return;
   diagramsBusy = true;
   try {
-    const ad = await import('./atis-diagram.js?v=365');
+    const ad = await import('./atis-diagram.js?v=370');
     for (const ap of await endAirports(leg)) {
       if (ad.hasGeo(ap.icao)) continue;
       await ad.airportGeo(ap.icao, ap.lat, ap.lon).catch(() => null);
@@ -1710,7 +1713,7 @@ export async function readiness(leg) {
   }
   let noMap = [];
   try {
-    const ad = await import('./atis-diagram.js?v=365');
+    const ad = await import('./atis-diagram.js?v=370');
     noMap = (await endAirports(leg)).filter(ap => !ad.hasGeo(ap.icao)).map(ap => ap.icao);
   } catch {}
   return {
@@ -1876,6 +1879,21 @@ function inFlightNow() {
   const now = Date.now();
   return now >= start - 20 * 60000 && now <= end + 20 * 60000;
 }
+// Flying right now by this leg's times, or by the iPad's own GPS (which also
+// covers the leg before or after the one on screen).
+function flyingNow() {
+  return inFlightNow() || !!(gpsFix && gpsFix.airborne && Date.now() - gpsFix.at < 10 * 60000);
+}
+// The aircraft's last sighting, only while it still means something: never
+// while we're flying (then it's us), and a sighting in the air goes stale in
+// half an hour — it has landed somewhere else since.
+function lastSeenOk(reg) {
+  if (!reg || flyingNow()) return null;
+  const ls = ely.lastSeen(reg);
+  if (!ls) return null;
+  if (!ls.ground && Date.now() - ls.seen > 30 * 60000) return null;
+  return ls;
+}
 // This leg's aircraft: its registration (EKJ → 4X-EKJ) and callsign (ELY541).
 function ownIds() {
   const leg = state && state.model.leg;
@@ -1904,9 +1922,9 @@ async function elyRefresh(now = false) {
     const { reg: reg0 } = ownIds();
     if (navigator.onLine === false) {
       if (now && elyOn) toast('No internet — El Al traffic needs a connection');
-      if (inFlightNow()) elyList = elyList.filter(a => !a.stale);
+      if (flyingNow()) elyList = elyList.filter(a => !a.stale);
       // Offline: where it was last seen, if we know.
-      const ls = reg0 && !inFlightNow() && ely.lastSeen(reg0);
+      const ls = lastSeenOk(reg0);
       if (ls && !elyList.some(a => a.own)) elyList = [...elyList, { ...ls, own: true, stale: true, hex: 'last-' + ls.hex }];
     } else {
       const list = elyOn ? await ely.fetchEly(state.model.route.pts).catch(() => null) : [];
@@ -1916,7 +1934,7 @@ async function elyRefresh(now = false) {
       if (list) {
         if (own) { const i = list.findIndex(a => a.hex === own.hex); if (i >= 0) list[i] = own; else list.push(own); }
         // Its last position only when we aren't flying it now (then it's us).
-        else { const ls = reg && !inFlightNow() && ely.lastSeen(reg); if (ls) list.push({ ...ls, own: true, stale: true, hex: 'last-' + ls.hex }); }
+        else { const ls = lastSeenOk(reg); if (ls) list.push({ ...ls, own: true, stale: true, hex: 'last-' + ls.hex }); }
         for (const a of list) { const was = elyList.find(x => x.hex === a.hex); if (was && was.route !== undefined) { a.route = was.route; a.fits = ely.routeFits(a.route, a); } }
         elyList = list; elyAt = Date.now();
         if (elySel && !list.some(a => a.hex === elySel)) closeEly();
@@ -2300,7 +2318,7 @@ async function paintCpdlc(g) {
   const el = $('ri-cpdlc');
   if (!el) return;
   if (!state) { el.hidden = true; return; }
-  try { cpdlcMod ||= await import('./cpdlc.js?v=365'); } catch { el.hidden = true; return; }
+  try { cpdlcMod ||= await import('./cpdlc.js?v=370'); } catch { el.hidden = true; return; }
   const m = state.model, B = m.B;
   const air = !!(g && g.airborne);
   const tag = (id) => {
