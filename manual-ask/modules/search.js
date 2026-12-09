@@ -1,7 +1,7 @@
 // search.js — keyword search over the passages (MiniSearch, vendored), then
 // re-ranked by rank.js: question words dropped, fuzzy only for long words,
 // closeness and phrase count, contents pages pushed down, weak hits cut.
-import * as rank from './rank.js?v=38';
+import * as rank from './rank.js?v=39';
 
 let MS = null, index = null, byId = new Map(), hasHe = false;
 export const hasHebrew = () => hasHe;   // an OM A (or any Hebrew document) is in the library

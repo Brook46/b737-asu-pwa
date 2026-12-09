@@ -158,12 +158,15 @@ details.more[open] summary { margin-bottom: 8px; }
 .composer input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--fg); font: inherit; font-size: 16px; padding: 8px 4px; }
 .composer input::placeholder { color: var(--dim); }
 .lang { flex: none; height: 32px; min-width: 40px; border: 0; border-radius: 16px; background: var(--chip); color: var(--mute); font-size: 12px; font-weight: 700; cursor: pointer; }
+.mic[hidden] { display: none; }
 .mic, .send { flex: none; width: 40px; height: 40px; border: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer; }
 .mic { background: transparent; color: var(--mute); }
 .mic:hover { background: var(--sunk); color: var(--fg); }
 .mic.live { background: var(--danger); color: #fff; animation: pulse 1.2s ease-in-out infinite; }
 @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(217,48,37,.45); } 50% { box-shadow: 0 0 0 8px rgba(217,48,37,0); } }
 .send { background: var(--accent); color: var(--on-accent); }
+.send.stop { background: var(--danger, #e5484d); }
+.send.stop svg rect { fill: currentColor; stroke: none; }
 .send:disabled { background: var(--chip); color: var(--dim); }
 .toast { position: absolute; left: 50%; bottom: 84px; transform: translateX(-50%); background: var(--fg); color: var(--pane); font-size: 13px; padding: 8px 14px; border-radius: 12px; max-width: 90%; text-align: center; animation: rise .2s ease-out; z-index: 5; }
 
@@ -378,7 +381,8 @@ details.more[open] summary { margin-bottom: 8px; }
 .viewer .doc-tabs { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 6px); background: var(--pane); }
 body > .doc-tabs { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 6px); }
 @media (max-width: 760px) { body > .doc-tabs { padding-bottom: 6px; } }
-.dtab { --mc: var(--c-other); flex: none; display: inline-flex; align-items: center; gap: 7px; max-width: 260px; height: 38px; padding: 0 4px 0 10px; border-radius: 10px; border: 1px solid var(--line); border-top: 3px solid var(--mc); background: var(--raise); color: var(--fg); font-size: 13px; cursor: pointer; }
+.dtab { flex: none; display: inline-flex; align-items: center; gap: 7px; max-width: 260px; height: 38px; padding: 0 4px 0 10px; border-radius: 10px; border: 1px solid var(--line); border-top: 3px solid var(--mc, var(--c-other)); background: color-mix(in srgb, var(--mc, var(--c-other)) 7%, var(--raise)); color: var(--fg); font-size: 13px; cursor: pointer; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; transition: transform .12s, box-shadow .12s; }
+.dtab.dragging { transform: scale(1.06); box-shadow: 0 6px 18px rgba(0,0,0,.25); z-index: 2; position: relative; }
 .dtab.on { background: color-mix(in srgb, var(--mc) 16%, var(--pane)); border-color: var(--mc); }
 .dtab .m { font-weight: 750; font-size: 11.5px; color: var(--mc); }
 .dtab .w { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

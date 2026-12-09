@@ -1,18 +1,18 @@
 // Ask the manuals — keeps the page and its libraries for offline use. The
 // manuals themselves live in IndexedDB on the device, never in this cache.
-const CACHE_VERSION = 'manualask-v38';
+const CACHE_VERSION = 'manualask-v39';
 const SHELL = [
   './',
   './index.html',
-  './app.css?v=38',
-  './app.js?v=38',
-  './modules/library.js?v=38',
-  './modules/chunk.js?v=38',
-  './modules/search.js?v=38',
-  './modules/rank.js?v=38',
-  './modules/hebrew.js?v=38',
-  './modules/answer.js?v=38', './modules/online.js?v=38',
-  './modules/ai.js?v=38',
+  './app.css?v=39',
+  './app.js?v=39',
+  './modules/library.js?v=39',
+  './modules/chunk.js?v=39',
+  './modules/search.js?v=39',
+  './modules/rank.js?v=39',
+  './modules/hebrew.js?v=39',
+  './modules/answer.js?v=39', './modules/online.js?v=39',
+  './modules/ai.js?v=39',
   './vendor/pdfjs/pdf.min.mjs?v=1',
   './vendor/pdfjs/pdf.worker.min.mjs',
   './vendor/minisearch.min.js',

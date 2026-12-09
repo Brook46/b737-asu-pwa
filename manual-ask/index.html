@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light dark" />
 <meta name="theme-color" content="#000000" />
 <title>Ask the manuals</title>
-<link rel="stylesheet" href="app.css?v=38" />
+<link rel="stylesheet" href="app.css?v=39" />
 <script>
   // Follow Flight Card's theme (same origin): Day / Night / Cockpit / Auto.
   try { const t = localStorage.getItem('fc.theme') || 'auto', r = document.documentElement;
@@ -105,6 +105,10 @@
         <p class="m-msg" id="ol-msg"></p>
         <div class="m-btns"><button type="button" class="btn danger" data-ol="forget">Remove key</button><button type="button" class="btn" data-ol="check">Check key</button></div>
       </section>
+      <section class="ol">
+        <h3>Voice</h3>
+        <label class="ol-on"><input type="checkbox" id="mic-on" /> <span>Show the mic button (otherwise use the keyboard's 🎤)</span></label>
+      </section>
     </div>
   </div>
 
@@ -155,6 +159,6 @@
     </div>
   </div>
 
-  <script type="module" src="app.js?v=38"></script>
+  <script type="module" src="app.js?v=39"></script>
 </body>
 </html>

@@ -6,14 +6,14 @@
 // highlighter. Manuals in IndexedDB, notes and highlights in localStorage:
 // nothing is sent anywhere.
 import * as pdfjs from './vendor/pdfjs/pdf.min.mjs?v=1';
-import * as lib from './modules/library.js?v=38';
-import * as chunk from './modules/chunk.js?v=38';
-import * as search from './modules/search.js?v=38';
-import * as rank from './modules/rank.js?v=38';
-import * as he from './modules/hebrew.js?v=38';
-import * as answer from './modules/answer.js?v=38';
-import * as online from './modules/online.js?v=38';
-import * as ai from './modules/ai.js?v=38';
+import * as lib from './modules/library.js?v=39';
+import * as chunk from './modules/chunk.js?v=39';
+import * as search from './modules/search.js?v=39';
+import * as rank from './modules/rank.js?v=39';
+import * as he from './modules/hebrew.js?v=39';
+import * as answer from './modules/answer.js?v=39';
+import * as online from './modules/online.js?v=39';
+import * as ai from './modules/ai.js?v=39';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdfjs/pdf.worker.min.mjs', import.meta.url).href;
 
@@ -271,13 +271,33 @@ function paintWelcome() {
 
 // A question → its answer. With t0 (Edit / Refresh) the same turn is answered
 // again in place, with the manuals as they are now.
+// A question being answered: Stop puts it back in the box to fix it.
+let busy = null;   // { t, ac, isNew }
+function paintSend() {
+  const b = $('send'); if (!b) return;
+  b.classList.toggle('stop', !!busy);
+  b.setAttribute('aria-label', busy ? 'Stop — edit the question' : 'Ask');
+  b.innerHTML = busy ? '<svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg>';
+}
+function stopAsk() {
+  const b = busy; if (!b) return;
+  busy = null; b.ac.abort(); paintSend();
+  if (b.isNew) turns = turns.filter(x => x !== b.t);
+  else b.t.ai = { state: 'off', text: '' };
+  saveTurns(); paintThread();
+  $('q').value = b.t.q; $('q').focus();
+  const n = $('q').value.length; try { $('q').setSelectionRange(n, n); } catch {}
+}
 async function ask(q, t0) {
   q = String(q || '').trim(); if (!q) return;
+  if (busy) stopAsk();
   stopSpeaking();
   let { sq, hits } = searchFor(q);
   const t = t0 || { id: 't' + Date.now().toString(36) };
   Object.assign(t, { q, terms: rank.queryTerms(sq), refs: [], points: [], ai: { state: 'off', text: '' }, searched: null, wide: false, lib: libSig(), editing: false, olErr: null });
   if (!t0) turns.push(t);
+  const ac = new AbortController(), gone = () => ac.signal.aborted;
+  busy = { t, ac, isNew: !t0 }; paintSend();
   const paintAll = () => t0 ? paintThread() : paintThread(true);
   const useOnline = online.usable(), useAi = useOnline || (ai.enabled() && ai.supported());
   t.online = useOnline;
@@ -298,11 +318,13 @@ async function ask(q, t0) {
         t.ai.msg = 'Searching the manuals…'; paintTurn(t);
         qs = await ai.queries(q, { hebrew: search.hasHebrew() });
       }
+      if (gone()) return;
       qs = qs || [];
       const lists = [hits, ...qs.map(x => search.search(x, 8, only()))].filter(l => l.length);
       if (lists.length && qs.length) { hits = search.fuse(lists, useOnline ? 10 : 8, t.terms); t.searched = qs; t.wide = true; t.terms = [...new Set([...t.terms, ...qs.flatMap(x => rank.queryTerms(x))])]; }
     } catch {}
   }
+  if (gone()) return;
   const quoteTerms = rank.queryTerms(sq).length ? rank.queryTerms(sq) : t.terms;
   t.refs = hits.map(h => ({ fileId: h.passage.fileId, manual: h.passage.manual, label: h.passage.label, section: h.passage.section, page: h.passage.page, cover: h.cover, quote: rank.bestQuote(h.passage.text, t.terms), text: h.passage.text }));
   const forQuote = hits.map(h => ({ ...h, terms: quoteTerms }));
@@ -313,7 +335,9 @@ async function ask(q, t0) {
   if (t.olErr && !(ai.enabled() && ai.supported())) t.ai = { state: 'error', text: '', msg: `Online AI didn’t answer (${t.olErr.replace(/^.*?: /, '')}) — these are the manual’s own words` };
   paintAll();
   saveTurns();
-  if (t.ai.state === 'loading') await writeAnswer(t);
+  if (t.ai.state === 'loading') await writeAnswer(t, ac.signal);
+  if (gone()) return;
+  if (busy?.t === t) { busy = null; paintSend(); }
   syncSaved(t);
   saveTurns();
 }
@@ -340,7 +364,7 @@ function aiSources(t) {
   while (k < Math.min(max, t.refs.length) && (k === 0 || t.wide || (t.refs[k].cover ?? 1) >= need)) k++;
   return t.refs.slice(0, k).map(r => ({ ...r, text: (t.online ? (r.text || r.quote) : rank.focus(r.text || r.quote, t.terms, 140)) || r.quote }));
 }
-async function writeAnswer(t) {
+async function writeAnswer(t, signal) {
   const paint = () => paintTurn(t);
   let last = 0;
   const onText = (txt) => { t.ai.text = txt; const now = performance.now(); if (now - last > 80) { last = now; paint(); } };
@@ -352,9 +376,10 @@ async function writeAnswer(t) {
   if (t.online) {
     try {
       t.ai.state = 'writing'; t.ai.msg = `Asking ${online.label()}…`; t.ai.via = online.label(); paint();
-      await online.write(t.q, aiSources(t), onText, null, (m) => { t.ai.text = ''; t.ai.msg = `${online.label()} busy — trying ${m}…`; paint(); });
+      await online.write(t.q, aiSources(t), onText, signal, (m) => { t.ai.text = ''; t.ai.msg = `${online.label()} busy — trying ${m}…`; paint(); });
       return finish();
     } catch (err) {
+      if (signal?.aborted) return;
       t.online = false; t.ai.text = '';
       if (!(ai.enabled() && ai.supported())) { t.ai = { state: 'error', text: '', msg: `Online AI didn’t answer (${String(err?.message || err).replace(/^.*?: /, '')}) — these are the manual’s own words` }; paint(); return; }
       t.ai.fellBack = String(err?.message || err);
@@ -364,9 +389,11 @@ async function writeAnswer(t) {
     t.ai.via = 'iPad';
     if (!ai.ready()) { t.ai.state = 'loading'; t.ai.msg = 'Warming up the AI on this iPad…'; paint(); await ai.load((f) => { t.ai.msg = f < 1 ? `Warming up the AI… ${Math.round(f * 100)}%` : 'Writing…'; paint(); }); }
     t.ai.state = 'writing'; t.ai.msg = ''; paint();
-    await ai.write(t.q, aiSources(t), onText);
+    await ai.write(t.q, aiSources(t), onText, signal);
+    if (signal?.aborted) return;
     finish();
   } catch (err) {
+    if (signal?.aborted) return;
     t.ai = { state: 'error', text: '', msg: `The AI couldn’t answer (${err?.message || err}) — these are the manual’s own words` };
     paint();
   }
@@ -465,11 +492,12 @@ $('thread').addEventListener('submit', (e) => {
 });
 $('composer').addEventListener('submit', (e) => {
   e.preventDefault();
+  if (busy) { stopAsk(); return; }
   if (dict) { clearTimeout(dict.timer); dict = null; $('mic').classList.remove('live'); $('q').placeholder = 'Ask your manuals…'; }
   const q = $('q').value; $('q').value = ''; $('q').blur();
   ask(q);
 });
-$('clear').onclick = () => { if (turns.length > 1 && !confirm('Clear this conversation? Saved answers stay in Notes.')) return; stopSpeaking(); turns = []; saveTurns(); paintThread(); };
+$('clear').onclick = () => { if (turns.length > 1 && !confirm('Clear this conversation? Saved answers stay in Notes.')) return; if (busy) { busy.ac.abort(); busy = null; paintSend(); } stopSpeaking(); turns = []; saveTurns(); paintThread(); };
 $('thread').addEventListener('click', (e) => {
   const s = e.target.closest('[data-ask]'); if (s) { ask(s.dataset.ask); return; }
   const ed = e.target.closest('[data-edit]');
@@ -1337,3 +1365,45 @@ window.__embedBack = () => {
   if (!$('viewer').hidden) { minimizeViewer(); return true; }
   return false;
 };
+
+// The mic button: off unless turned on in the AI sheet — the keyboard's own
+// 🎤 (Apple dictation) works anywhere in the question box.
+const paintMic = () => { const on = store.get('ma.mic', false); $('mic').hidden = !on; $('mic-on').checked = on; };
+$('mic-on').onchange = () => { store.set('ma.mic', $('mic-on').checked); paintMic(); };
+paintMic();
+
+// ---- Document tabs: long-press, then drag sideways to reorder ----
+for (const id of ['doc-tabs', 'v-tabs']) {
+  const strip = $(id);
+  let drag = null;   // { el, timer, x, on }
+  const tabAt = (x, y) => { const e = document.elementFromPoint(x, y)?.closest('.dtab'); return e && e !== drag?.el && strip.contains(e) ? e : null; };
+  const start = (el, x) => { drag = { el, x, on: false, timer: setTimeout(() => { if (!drag) return; drag.on = true; el.classList.add('dragging'); try { navigator.vibrate?.(10); } catch {} }, 380) }; };
+  const move = (x, y, e) => {
+    if (!drag) return;
+    if (!drag.on) { if (Math.abs(x - drag.x) > 8) { clearTimeout(drag.timer); drag = null; } return; }   // a swipe: the strip scrolls
+    e.preventDefault();
+    const over = tabAt(x, y); if (!over) return;
+    const r = over.getBoundingClientRect();
+    strip.insertBefore(drag.el, x < r.left + r.width / 2 ? over : over.nextSibling);
+  };
+  const end = () => {
+    if (!drag) return;
+    clearTimeout(drag.timer);
+    if (drag.on) {
+      drag.el.classList.remove('dragging');
+      const order = [...strip.querySelectorAll('.dtab')].map(e => e.dataset.dtab);
+      dtabs.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id)); saveTabs();
+      strip.dataset.dragged = '1'; setTimeout(() => { delete strip.dataset.dragged; paintDocTabs(); }, 50);
+    }
+    drag = null;
+  };
+  strip.addEventListener('touchstart', (e) => { const el = e.target.closest('.dtab'); if (el && !e.target.closest('[data-dx]')) start(el, e.touches[0].clientX); }, { passive: true });
+  strip.addEventListener('touchmove', (e) => move(e.touches[0].clientX, e.touches[0].clientY, e), { passive: false });
+  strip.addEventListener('touchend', end); strip.addEventListener('touchcancel', end);
+  strip.addEventListener('mousedown', (e) => { const el = e.target.closest('.dtab'); if (el && !e.target.closest('[data-dx]')) start(el, e.clientX); });
+  window.addEventListener('mousemove', (e) => move(e.clientX, e.clientY, e));
+  window.addEventListener('mouseup', end);
+  strip.addEventListener('contextmenu', (e) => { if (e.target.closest('.dtab')) e.preventDefault(); });
+  // A drag isn't a tap.
+  strip.addEventListener('click', (e) => { if (strip.dataset.dragged) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+}
