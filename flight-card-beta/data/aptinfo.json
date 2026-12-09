@@ -495,6 +495,146 @@
      "2330–0600 quota"
     ]
    ]
+  },
+  "LIMC": {
+   "src": "Boeing airport noise data (from the airport, 2011) — older, verify",
+   "url": "https://web.archive.org/web/2024/https://www.boeing.com/commercial/noise/",
+   "items": [
+    [
+     "APU",
+     "on ≥ STD −5 (engine start only) · no GPU: STD −60, off +20"
+    ],
+    [
+     "Reverse",
+     "idle unless needed"
+    ],
+    [
+     "NADP",
+     "V2+10/20 to 1500 QFE · reduce · accel 3000 QFE"
+    ]
+   ],
+   "old": true
+  },
+  "LIRF": {
+   "src": "Fiumicino Airport Regulations (ADR, 17 MAR 2026) + Boeing noise data 2011",
+   "url": "https://www.adr.it/",
+   "items": [
+    [
+     "APU",
+     "none on stands with 400 Hz + air · else only as needed, with ADR OK"
+    ],
+    [
+     "Reverse",
+     "idle on 16L/34R and 16R unless needed"
+    ],
+    [
+     "NADP",
+     "V2+10/20 to 1500 QFE · reduce · accel 3000 QFE"
+    ],
+    [
+     "Night",
+     "RWY 16R not used 2300–0600 LT"
+    ]
+   ]
+  },
+  "LIRN": {
+   "src": "Boeing airport noise data (from the airport, 2011) — older, verify",
+   "url": "https://web.archive.org/web/2024/https://www.boeing.com/commercial/noise/",
+   "items": [
+    [
+     "APU",
+     "on ≥ EOBT −60 · off ≤ ATA +20 · none on stands 51–57"
+    ],
+    [
+     "Reverse",
+     "idle unless needed"
+    ],
+    [
+     "NADP",
+     "V2+10/20 to 1500 QFE · reduce · accel 3000 QFE"
+    ],
+    [
+     "Night",
+     "2100–0600 LT land using full RWY length"
+    ]
+   ],
+   "old": true
+  },
+  "LIME": {
+   "src": "Boeing airport noise data (from the airport, 2011) — older, verify",
+   "url": "https://web.archive.org/web/2024/https://www.boeing.com/commercial/noise/",
+   "items": [
+    [
+     "APU",
+     "on ≥ EOBT −5 (engine start only) · no GPU: EOBT −30, off +20"
+    ],
+    [
+     "NADP",
+     "V2+10/20 to 1500 QFE · reduce · accel 3000 QFE"
+    ],
+    [
+     "Night",
+     "2300–0600 LT T/O RWY 10"
+    ]
+   ],
+   "old": true
+  },
+  "LGAV": {
+   "src": "Boeing airport noise data (from the airport, 2011) — older, verify",
+   "url": "https://web.archive.org/web/2024/https://www.boeing.com/commercial/noise/",
+   "items": [
+    [
+     "APU",
+     "with GPU/PCA: off +15 after arrival · on ≥ dep −15"
+    ],
+    [
+     "Reverse",
+     "minimal"
+    ],
+    [
+     "NADP",
+     "no thrust reduction < 1800 ft, no accel < 3300 ft MSL (03L/R)"
+    ],
+    [
+     "Night",
+     "2300–0700 LT ad-hoc flights need approval"
+    ]
+   ],
+   "old": true
+  },
+  "LSGG": {
+   "src": "Boeing airport noise data (from the airport, 2011) — older, verify",
+   "url": "https://web.archive.org/web/2024/https://www.boeing.com/commercial/noise/",
+   "items": [
+    [
+     "APU",
+     "400 Hz + PCA stands: use them"
+    ],
+    [
+     "Night",
+     "ARR banned 0000–0600 LT (delays to 0030)"
+    ]
+   ],
+   "old": true
+  },
+  "LROP": {
+   "src": "Boeing airport noise data (from the airport, 2011) — older, verify",
+   "url": "https://web.archive.org/web/2024/https://www.boeing.com/commercial/noise/",
+   "items": [
+    [
+     "APU",
+     "off ≤ on-block +15 · on ≥ STD −30"
+    ],
+    [
+     "Reverse",
+     "avoid after landing, esp. 2300–0700 LT"
+    ],
+    [
+     "NADP",
+     "SIDs are noise routes"
+    ]
+   ],
+   "old": true
   }
  }
 }

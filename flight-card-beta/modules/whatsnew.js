@@ -11,8 +11,8 @@ export const TOURS = [
     steps: [
       { sel: '#apt-split', title: 'Notes side by side',
         text: 'On the iPad, ◫ in an airport note or My notes opens the other beside it. Reading down, the menus scroll away and the note gets the screen.' },
-      { sel: '#apt-tab-info', title: 'Airport Info',
-        text: 'A new Info tab in each airport: elevation, runways, and for main airports the AIP rules — clearance time, APU, reverse thrust, night limits — with the source date.' },
+      { sel: '#airport-info', title: 'Airport limits',
+        text: 'Above each airport\'s Personal note: clearance time, APU, reverse thrust, NADP and night limits, in a fold you open or close — with the source and date.' },
     ],
   },
   {
