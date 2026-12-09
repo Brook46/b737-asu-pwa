@@ -20,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./app.css?v=371" />
+  <link rel="stylesheet" href="./app.css?v=372" />
 </head>
 <body>
   <!-- Pinned as one block, so the flight strip never slides behind the bar. -->
@@ -63,6 +63,7 @@
             <circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/>
             <line x1="12" y1="12" x2="19" y2="6.5"/>
           </svg><span>Radar — track this tail</span></button>
+            <button id="ask-btn" data-action="ask" class="more-item" role="menuitem"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v15H5.5A1.5 1.5 0 0 0 4 20.5z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v15h5.5a1.5 1.5 0 0 1 1.5 1.5z"/><circle cx="17.5" cy="16.5" r="0" /></svg><span>Ask the manuals</span></button>
             <button id="systems-btn" data-action="systems" class="more-item" role="menuitem"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 3l9 5-9 5-9-5 9-5z"/>
             <path d="M3 12.5l9 5 9-5"/>
@@ -1164,6 +1165,6 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./app.js?v=371"></script>
+  <script type="module" src="./app.js?v=372"></script>
 </body>
 </html>

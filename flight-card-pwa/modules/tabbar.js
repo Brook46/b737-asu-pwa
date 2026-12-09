@@ -25,6 +25,7 @@ export const ITEMS = [
   { id: 'print',     label: 'Print',     menu: 'print-btn',   action: 'checklist-print', title: 'Print checklist' },
   { id: 'radar',     label: 'Radar',     menu: 'radar-btn',   action: 'radar' },
   { id: 'systems',   label: '737 NG',    menu: 'systems-btn', action: 'systems', title: '737 NG Inside' },
+  { id: 'ask',       label: 'Manuals',   menu: 'ask-btn',     action: 'ask', title: 'Ask the manuals (FCOM, FCTM)' },
   { id: 'settings',  label: 'Settings',  menu: 'share-toggle', action: 'settings' },
 ];
 export const DEFAULT = ['brief', 'air', 'pa', 'asu', 'notes', 'apps'];
