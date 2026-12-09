@@ -1,7 +1,7 @@
 // answer.js — the on-device AI's job, as pure logic (no model here):
 // the prompt it gets (only the numbered sources from your manuals), and the
 // [1] [2] references in what it writes turned into tappable numbers.
-import { isHebrew } from './hebrew.js?v=34';
+import { isHebrew } from './hebrew.js?v=35';
 
 // The AI's instructions. Small models need them short, firm and shown by
 // example: the direct answer first, then only the details that matter.
@@ -17,12 +17,25 @@ const EXAMPLE = [
   { role: 'user', content: 'Excerpts:\n\n[1] FCOM 9.9.9 — EXAMPLE SYSTEM\nThe example pump runs when its switch is ON. With the switch OFF, the standby supply takes over after 10 seconds. A LOW PRESSURE light shows pressure below 1,000 psi.\n\n[2] FCOM 9.9.8 — EXAMPLE SYSTEM\nThe example system has two pumps.\n\nQuestion: what happens when the example pump switch is off?' },
   { role: 'assistant', content: 'The standby supply takes over after 10 seconds [1]. Until it does, pressure can drop, and the LOW PRESSURE light comes on below 1,000 psi [1].' },
 ];
-export function messages(q, sources) {
+// For the online models (Gemini, GPT, Claude, Groq's big ones): they read
+// more pages, so they're asked for a complete answer — the direct answer,
+// then the conditions, numbers and crew actions the pages give — still only
+// from the pages, each point with its page number.
+const RULES_BIG = `You answer a Boeing 737 NG pilot's question using ONLY the numbered excerpts from the pilot's own FCOM / FCTM.
+How to answer:
+- First sentence: the direct answer.
+- Then what a pilot needs from the excerpts: conditions, limits and numbers, what the crew sees (lights, messages, indications) and what to do. Use short bullet points ("- ") when there are several facts or steps; at most 6 bullets.
+- Keep the manual's exact names for switches, lights, systems and limits, and its exact numbers.
+- Put the excerpt number in square brackets after every sentence or bullet, like [2]. Use only numbers of excerpts that say it.
+- Several excerpts may be about other things: ignore those.
+- If the excerpts answer only part of the question, answer that part and say in one sentence what they do not cover. Do not add anything from general knowledge.
+- Only if no excerpt is about the question at all, reply only: NOT_FOUND`;
+export function messages(q, sources, { big = false } = {}) {
   const he = isHebrew(q);
   const ctx = sources.map((s, i) => `[${i + 1}] ${s.manual}${s.label ? ' ' + s.label : ''}${s.section ? ' — ' + s.section : ''}\n${s.text}`).join('\n\n');
   return [
-    { role: 'system', content: RULES + (he ? '\nThe question is in Hebrew: answer in Hebrew, keeping switch names, limits and abbreviations in English.' : '') },
-    ...EXAMPLE,
+    { role: 'system', content: (big ? RULES_BIG : RULES) + (he ? '\nThe question is in Hebrew: answer in Hebrew, keeping switch names, limits and abbreviations in English.' : '') },
+    ...(big ? [] : EXAMPLE),
     { role: 'user', content: `Excerpts:\n\n${ctx}\n\nQuestion: ${q}` },
   ];
 }

@@ -282,6 +282,37 @@ test('online: Gemini thinking kept short, and an empty reply says why instead of
     assert.equal(body.generationConfig.maxOutputTokens, undefined);
   } finally { globalThis.fetch = real; }
 });
+test('online: a silent model gives up in seconds, a busy one is tried on the next model', async () => {
+  const real = globalThis.fetch;
+  const online = await import('../manual-ask/modules/online.js');
+  const keep = { ...online.LIMITS };
+  Object.assign(online.LIMITS, { first: 80, gap: 80, total: 300, qFirst: 80, qTotal: 150 });
+  try {
+    // Never answers: the fetch only ends when aborted.
+    globalThis.fetch = (url, opt) => new Promise((_, rej) => opt.signal.addEventListener('abort', () => rej(new DOMException('aborted', 'AbortError'))));
+    online.setSettings({ provider: 'gemini', key: 'TEST-KEY', model: 'gemini-2.5-flash', models: ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.5-pro'], on: true });
+    const t0 = Date.now();
+    await assert.rejects(online.queries('why'), /no reply in time/);
+    assert.ok(Date.now() - t0 < 400, 'query rewrite: one try only');
+    // 503 on Flash → Flash-Lite answers; never the slow Pro.
+    const asked = [];
+    globalThis.fetch = async (url) => {
+      asked.push(url.match(/models\/([^:]+)/)[1]);
+      if (asked.length === 1) return new Response('{"error":{"message":"overloaded"}}', { status: 503 });
+      return new Response('data: {"candidates":[{"content":{"parts":[{"text":"OK [1]."}]}}]}\n\n');
+    };
+    let retried = '';
+    const out = await online.write('why', [{ manual: 'FCOM', text: 'x' }], () => {}, null, (m) => { retried = m; });
+    assert.equal(out, 'OK [1].');
+    assert.deepEqual(asked, ['gemini-2.5-flash', 'gemini-2.5-flash-lite']);
+    assert.equal(retried, 'gemini-2.5-flash-lite');
+    // A refused key is not retried.
+    asked.length = 0;
+    globalThis.fetch = async (url) => { asked.push(url); return new Response('{"error":{"message":"API key not valid"}}', { status: 400 }); };
+    await assert.rejects(online.write('why', [{ manual: 'FCOM', text: 'x' }], () => {}));
+    assert.equal(asked.length, 2, 'a 400 is tried once more only without the thinking setting');
+  } finally { globalThis.fetch = real; Object.assign(online.LIMITS, keep); }
+});
 test('an online model’s own wording is kept (no sentence dropped)', () => {
   const src = [{ text: 'The transfer unit supplies fluid for gear retraction from system B when engine No. 1 RPM drops.' }];
   const said = 'Pilots should always brief carefully before every single departure in poor weather.';

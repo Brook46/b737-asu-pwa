@@ -6,14 +6,14 @@
 // highlighter. Manuals in IndexedDB, notes and highlights in localStorage:
 // nothing is sent anywhere.
 import * as pdfjs from './vendor/pdfjs/pdf.min.mjs?v=1';
-import * as lib from './modules/library.js?v=34';
-import * as chunk from './modules/chunk.js?v=34';
-import * as search from './modules/search.js?v=34';
-import * as rank from './modules/rank.js?v=34';
-import * as he from './modules/hebrew.js?v=34';
-import * as answer from './modules/answer.js?v=34';
-import * as online from './modules/online.js?v=34';
-import * as ai from './modules/ai.js?v=34';
+import * as lib from './modules/library.js?v=35';
+import * as chunk from './modules/chunk.js?v=35';
+import * as search from './modules/search.js?v=35';
+import * as rank from './modules/rank.js?v=35';
+import * as he from './modules/hebrew.js?v=35';
+import * as answer from './modules/answer.js?v=35';
+import * as online from './modules/online.js?v=35';
+import * as ai from './modules/ai.js?v=35';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdfjs/pdf.worker.min.mjs', import.meta.url).href;
 
@@ -256,18 +256,23 @@ async function ask(q, t0) {
   stopSpeaking();
   let { sq, hits } = searchFor(q);
   const t = t0 || { id: 't' + Date.now().toString(36) };
-  Object.assign(t, { q, terms: rank.queryTerms(sq), refs: [], points: [], ai: { state: 'off', text: '' }, searched: null, wide: false, lib: libSig(), editing: false });
+  Object.assign(t, { q, terms: rank.queryTerms(sq), refs: [], points: [], ai: { state: 'off', text: '' }, searched: null, wide: false, lib: libSig(), editing: false, olErr: null });
   if (!t0) turns.push(t);
   const paintAll = () => t0 ? paintThread() : paintThread(true);
   const useOnline = online.usable(), useAi = useOnline || (ai.enabled() && ai.supported());
   t.online = useOnline;
   // A complex (or Hebrew) question: the AI first turns it into a few searches
   // in the manual's own terms; the results are merged with the plain search.
-  if (useAi && (t.terms.length >= 5 || he.isHebrew(q) || hits.length < 2)) {
+  if (useOnline || (useAi && (t.terms.length >= 5 || he.isHebrew(q) || hits.length < 2))) {
     t.ai = { state: 'loading', text: '', msg: 'Understanding the question…' }; paintAll();
     try {
       let qs;
-      if (useOnline) { t.ai.msg = 'Searching the manuals…'; paintTurn(t); qs = await online.queries(q).catch(() => null); }
+      if (useOnline) { t.ai.msg = 'Searching the manuals…'; paintTurn(t); qs = await online.queries(q).catch((e) => {
+        // A refused key or a used-up limit won't work for the answer either:
+        // don't wait for it twice.
+        if ([401, 403, 429].includes(e?.status)) { t.online = false; t.olErr = String(e?.message || e); }
+        return null;
+      }); }
       if (!qs && ai.enabled() && ai.supported()) {
         if (!ai.ready()) await ai.load((f) => { t.ai.msg = f < 1 ? `Warming up the AI… ${Math.round(f * 100)}%` : 'Understanding the question…'; paintTurn(t); });
         t.ai.msg = 'Searching the manuals…'; paintTurn(t);
@@ -275,13 +280,14 @@ async function ask(q, t0) {
       }
       qs = qs || [];
       const lists = [hits, ...qs.map(x => search.search(x, 8, only()))].filter(l => l.length);
-      if (lists.length) { hits = search.fuse(lists, 8, t.terms); t.searched = qs; t.wide = true; t.terms = [...new Set([...t.terms, ...qs.flatMap(x => rank.queryTerms(x))])]; }
+      if (lists.length && qs.length) { hits = search.fuse(lists, useOnline ? 10 : 8, t.terms); t.searched = qs; t.wide = true; t.terms = [...new Set([...t.terms, ...qs.flatMap(x => rank.queryTerms(x))])]; }
     } catch {}
   }
   const quoteTerms = rank.queryTerms(sq).length ? rank.queryTerms(sq) : t.terms;
   t.refs = hits.map(h => ({ fileId: h.passage.fileId, manual: h.passage.manual, label: h.passage.label, section: h.passage.section, page: h.passage.page, cover: h.cover, quote: rank.bestQuote(h.passage.text, t.terms), text: h.passage.text }));
   t.points = rank.insight(hits.map(h => ({ ...h, terms: quoteTerms }))).map(pt => ({ quote: pt.quote, ref: pt.source }));
   t.ai = { state: t.refs.length && useAi ? 'loading' : 'off', text: '' };
+  if (t.olErr && !(ai.enabled() && ai.supported())) t.ai = { state: 'error', text: '', msg: `Online AI didn’t answer (${t.olErr.replace(/^.*?: /, '')}) — these are the manual’s own words` };
   paintAll();
   if (t.ai.state === 'loading') await writeAnswer(t);
   syncSaved(t);
@@ -304,10 +310,10 @@ function libChange(t) {
 function aiSources(t) {
   // A long question may need more pages, each covering a part of it.
   // An online model reads more, and more of each page.
-  const long = t.terms.length > 4, max = t.online ? 6 : long || t.wide ? 4 : 3, need = t.online ? 0.34 : long ? 0.45 : 0.67;
+  const long = t.terms.length > 4, max = t.online ? 8 : long || t.wide ? 4 : 3, need = t.online ? 0.25 : long ? 0.45 : 0.67;
   let k = 0;
   while (k < Math.min(max, t.refs.length) && (k === 0 || t.wide || (t.refs[k].cover ?? 1) >= need)) k++;
-  return t.refs.slice(0, k).map(r => ({ ...r, text: rank.focus(r.text || r.quote, t.terms, t.online ? 300 : 140) || r.quote }));
+  return t.refs.slice(0, k).map(r => ({ ...r, text: (t.online ? r.text : rank.focus(r.text || r.quote, t.terms, 140)) || r.quote }));
 }
 async function writeAnswer(t) {
   const paint = () => paintTurn(t);
@@ -321,7 +327,7 @@ async function writeAnswer(t) {
   if (t.online) {
     try {
       t.ai.state = 'writing'; t.ai.msg = `Asking ${online.label()}…`; t.ai.via = online.label(); paint();
-      await online.write(t.q, aiSources(t), onText);
+      await online.write(t.q, aiSources(t), onText, null, (m) => { t.ai.text = ''; t.ai.msg = `${online.label()} busy — trying ${m}…`; paint(); });
       return finish();
     } catch (err) {
       t.online = false; t.ai.text = '';
