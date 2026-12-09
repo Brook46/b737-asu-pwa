@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light dark" />
 <meta name="theme-color" content="#000000" />
 <title>Ask the manuals</title>
-<link rel="stylesheet" href="app.css?v=36" />
+<link rel="stylesheet" href="app.css?v=37" />
 <script>
   // Follow Flight Card's theme (same origin): Day / Night / Cockpit / Auto.
   try { const t = localStorage.getItem('fc.theme') || 'auto', r = document.documentElement;
@@ -129,13 +129,12 @@
     <div class="v-scrim" data-v="close"></div>
     <div class="v-panel">
       <div class="v-bar">
-        <button type="button" class="icon-btn sm" data-v="min" aria-label="Keep in tabs and go back" title="Keep in tabs"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+        <button type="button" class="v-done" data-v="min" aria-label="Back to the chat (the page stays in the tabs below)">‹ Chat</button>
         <button type="button" class="v-back" data-v="back" id="v-back" hidden>‹ <span></span></button>
         <span id="v-title" class="v-title"></span>
         <button type="button" class="ghost" data-v="toc" id="v-toc-btn" hidden>Contents</button>
         <button type="button" class="round" data-v="prev" aria-label="Previous page">‹</button>
         <button type="button" class="round" data-v="next" aria-label="Next page">›</button>
-        <button type="button" class="icon-btn sm" data-v="close" aria-label="Close this document" title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </div>
       <div class="v-tools">
         <button type="button" class="dot" data-brush="yellow" aria-label="Yellow highlighter"></button>
@@ -156,6 +155,6 @@
     </div>
   </div>
 
-  <script type="module" src="app.js?v=36"></script>
+  <script type="module" src="app.js?v=37"></script>
 </body>
 </html>

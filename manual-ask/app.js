@@ -6,14 +6,14 @@
 // highlighter. Manuals in IndexedDB, notes and highlights in localStorage:
 // nothing is sent anywhere.
 import * as pdfjs from './vendor/pdfjs/pdf.min.mjs?v=1';
-import * as lib from './modules/library.js?v=36';
-import * as chunk from './modules/chunk.js?v=36';
-import * as search from './modules/search.js?v=36';
-import * as rank from './modules/rank.js?v=36';
-import * as he from './modules/hebrew.js?v=36';
-import * as answer from './modules/answer.js?v=36';
-import * as online from './modules/online.js?v=36';
-import * as ai from './modules/ai.js?v=36';
+import * as lib from './modules/library.js?v=37';
+import * as chunk from './modules/chunk.js?v=37';
+import * as search from './modules/search.js?v=37';
+import * as rank from './modules/rank.js?v=37';
+import * as he from './modules/hebrew.js?v=37';
+import * as answer from './modules/answer.js?v=37';
+import * as online from './modules/online.js?v=37';
+import * as ai from './modules/ai.js?v=37';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdfjs/pdf.worker.min.mjs', import.meta.url).href;
 
@@ -439,10 +439,13 @@ function paintThread(scroll) {
   if (!turns.length) { paintWelcome(); return; }
   $('thread').innerHTML = turns.map((t, i) => `${qHtml(t, i)}<div class="answer" id="ans-${t.id}">${answerHtml(t, i)}</div>`).join('');
   $('clear').hidden = false;
-  if (scroll) {
-    const qs = $('thread').querySelectorAll('.q-bubble');
-    qs[qs.length - 1]?.scrollIntoView({ block: 'start', behavior: 'smooth' });
-  }
+  // scroll: true → the newest question; a turn id → that question (a saved
+  // answer opened from Notes), wherever it is, up or down.
+  if (scroll) requestAnimationFrame(() => {
+    const ti = typeof scroll === 'string' ? turns.findIndex(t => t.id === scroll) : turns.length - 1;
+    const el = $('thread').querySelectorAll('.q-row')[ti];
+    if (el) $('thread').scrollTo({ top: Math.max(0, el.offsetTop - $('thread').offsetTop - 8), behavior: typeof scroll === 'string' ? 'auto' : 'smooth' });
+  });
 }
 // The question, with Edit and Refresh beside it (or the edit box).
 function qHtml(t, i) {
@@ -548,7 +551,7 @@ function micStart() {
   const r = new Rec();
   rec = r;
   r.lang = lang === 'he' ? 'he-IL' : 'en-US';
-  r.interimResults = true; r.continuous = true; r.maxAlternatives = 1;
+  r.interimResults = true; r.continuous = !/iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent) || !('ontouchend' in document); r.maxAlternatives = 1;
   let base = st.text;
   r.onresult = (e) => {
     const txt = joinParts([...e.results].map(x => x[0].transcript));
@@ -558,13 +561,21 @@ function micStart() {
     st.silence = setTimeout(() => micDone(true), 1600);
   };
   r.onerror = (e) => {
-    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { toast('Allow the microphone for this app in Settings, or use the keyboard’s microphone.'); micDone(false); }
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+      // A restart iOS won't allow without a tap: send what was heard.
+      if (st.text) { micDone(true); return; }
+      toast('Allow the microphone for this app in Settings, or use the keyboard’s microphone.'); micDone(false);
+    }
     else if (e.error === 'audio-capture') { toast('The microphone is busy — try again.'); micDone(false); }
   };
   r.onend = () => {
     if (rec !== r || !recState || recState.done) return;
     // Ended early (a pause, a hiccup): keep listening a few times, then send what we have.
-    if (recState.tries++ < 3 && Date.now() - recState.started < 20000) { setTimeout(micStart, 120); return; }
+    // iOS ends at every pause: listen again — a few times while nothing was
+    // heard yet, and while the pilot is still talking (up to 20 s).
+    const st = recState;
+    if (!st.text) { if (st.tries++ < 4) micStart(); else micDone(false); return; }
+    if (st.tries++ < 3 && Date.now() - st.started < 20000) { micStart(); return; }
     micDone(true);
   };
   try { r.start(); } catch { micDone(false); }
@@ -577,7 +588,10 @@ $('mic').onclick = () => {
   recState = { text: '', silence: 0, tries: 0, done: false, started: Date.now() };
   $('q').value = ''; $('mic').classList.add('live');
   toast(lang === 'he' ? 'מקשיב… דבר' : 'Listening… ask your question', 1400);
-  setTimeout(micStart, 150);                         // let the speaker release the audio first
+  micStart();                                        // inside the tap: iOS refuses a start that isn't
+  // Nothing heard at all in 8 s: stop, and say how else to ask.
+  const st0 = recState;
+  setTimeout(() => { if (recState === st0 && st0 && !st0.text) { micDone(false); toast(lang === 'he' ? 'לא שמעתי — נסה שוב, או המיקרופון במקלדת' : 'Didn’t hear anything — try again, or the keyboard’s microphone', 2600); } }, 8000);
 };
 
 // ---- AI answers: set up ----
@@ -772,8 +786,8 @@ $('notes').addEventListener('click', (e) => {
   const c = e.target.closest('[data-note]'); if (!c) return;
   const n = notes[+c.dataset.note];
   if (n.kind === 'answer') {
-    if (!turns.some(t => t.id === n.turn)) turns.push({ id: n.turn, q: n.q, terms: n.terms, refs: n.refs, points: n.points, lib: n.lib, ai: n.ai ? { state: 'done', text: n.ai, via: n.via || '' } : { state: 'off', text: '' } });
-    tab('chat'); paintThread(true);
+    if (!turns.some(t => t.id === n.turn)) { turns.push({ id: n.turn, q: n.q, terms: n.terms, refs: n.refs, points: n.points, lib: n.lib, ai: n.ai ? { state: 'done', text: n.ai, via: n.via || '' } : { state: 'off', text: '' } }); saveTurns(); }
+    tab('chat'); paintThread(n.turn);
   } else openPage({ fileId: n.fileId, manual: n.manual, label: n.label, page: n.page });
 });
 // Keep the highlight note of a page in step with its marks.
@@ -868,7 +882,7 @@ function paintDocTabs() {
       <button type="button" class="dx" data-dx="${d.id}" aria-label="Close ${esc(d.manual)} page ${d.cur || d.page}">${ICON.x}</button></div>`).join('');
   $('doc-tabs').innerHTML = html; $('v-tabs').innerHTML = html;
   $('doc-tabs').hidden = !dtabs.length || !$('viewer').hidden;
-  $('v-tabs').hidden = dtabs.length < 2;
+  $('v-tabs').hidden = !dtabs.length;
 }
 for (const id of ['doc-tabs', 'v-tabs']) $(id).addEventListener('click', (e) => {
   const x = e.target.closest('[data-dx]'); if (x) { e.stopPropagation(); closeTab(x.dataset.dx); return; }
@@ -1283,3 +1297,12 @@ $('v-page').addEventListener('touchmove', (e) => { if (brush || e.touches.length
 
 paintNotes();
 refresh().catch(err => { $('status').textContent = 'Couldn’t open the library: ' + (err?.message || err); });
+
+// Flight Card's Done (this page inside its frame) asks here first: an open
+// page or sheet closes, and only a Done with nothing open leaves the app.
+window.__embedBack = () => {
+  if (!$('note-meta').hidden) { $('note-meta').hidden = true; return true; }
+  if (!$('ai-sheet').hidden) { $('ai-sheet').hidden = true; return true; }
+  if (!$('viewer').hidden) { minimizeViewer(); return true; }
+  return false;
+};
