@@ -6,14 +6,14 @@
 // highlighter. Manuals in IndexedDB, notes and highlights in localStorage:
 // nothing is sent anywhere.
 import * as pdfjs from './vendor/pdfjs/pdf.min.mjs?v=1';
-import * as lib from './modules/library.js?v=37';
-import * as chunk from './modules/chunk.js?v=37';
-import * as search from './modules/search.js?v=37';
-import * as rank from './modules/rank.js?v=37';
-import * as he from './modules/hebrew.js?v=37';
-import * as answer from './modules/answer.js?v=37';
-import * as online from './modules/online.js?v=37';
-import * as ai from './modules/ai.js?v=37';
+import * as lib from './modules/library.js?v=38';
+import * as chunk from './modules/chunk.js?v=38';
+import * as search from './modules/search.js?v=38';
+import * as rank from './modules/rank.js?v=38';
+import * as he from './modules/hebrew.js?v=38';
+import * as answer from './modules/answer.js?v=38';
+import * as online from './modules/online.js?v=38';
+import * as ai from './modules/ai.js?v=38';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdfjs/pdf.worker.min.mjs', import.meta.url).href;
 
@@ -465,6 +465,7 @@ $('thread').addEventListener('submit', (e) => {
 });
 $('composer').addEventListener('submit', (e) => {
   e.preventDefault();
+  if (dict) { clearTimeout(dict.timer); dict = null; $('mic').classList.remove('live'); $('q').placeholder = 'Ask your manuals…'; }
   const q = $('q').value; $('q').value = ''; $('q').blur();
   ask(q);
 });
@@ -580,7 +581,37 @@ function micStart() {
   };
   try { r.start(); } catch { micDone(false); }
 }
+// iPad / iPhone: the page's own speech recognition is unreliable in a
+// Home-Screen app (and inside Flight Card's frame), while Apple's dictation
+// works. So there the mic opens the keyboard for dictation, and once the
+// words stop changing for 2 s the question is sent by itself.
+const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+let dict = null;   // { timer, last }
+function dictEnd(send) {
+  if (!dict) return;
+  clearTimeout(dict.timer); dict = null;
+  $('mic').classList.remove('live');
+  $('q').placeholder = 'Ask your manuals…';
+  const q = $('q').value.trim();
+  if (send && q) { $('q').value = ''; $('q').blur(); ask(q); }
+}
+$('q').addEventListener('input', () => {
+  if (!dict) return;
+  clearTimeout(dict.timer);
+  if ($('q').value.trim()) dict.timer = setTimeout(() => dictEnd(true), 2000);
+});
+$('q').addEventListener('blur', () => { if (dict && !$('q').value.trim()) dictEnd(false); });
 $('mic').onclick = () => {
+  if (dict) { dictEnd(true); return; }               // tap again: send now
+  if (IOS) {
+    stopSpeaking(); stopReading();
+    dict = { timer: 0 };
+    $('q').value = ''; $('mic').classList.add('live');
+    $('q').placeholder = lang === 'he' ? 'הקש על 🎤 במקלדת ודבר' : 'Tap 🎤 on the keyboard and speak';
+    $('q').focus();                                  // inside the tap, so the keyboard opens
+    toast(lang === 'he' ? 'הקש על המיקרופון במקלדת ודבר — נשלח לבד' : 'Tap the keyboard’s 🎤 and speak — it sends itself when you stop', 2600);
+    return;
+  }
   if (recState) { micDone(true); return; }          // tap again: send now
   if (!Rec) { $('q').focus(); toast('Tap the microphone on the keyboard to dictate.'); return; }
   stopSpeaking(); stopReading();                     // the speaker and the mic don't share well on iOS

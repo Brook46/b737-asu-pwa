@@ -3,7 +3,7 @@
 // or the repo) and the iPad talks straight to that provider. With internet the
 // question and the few manual passages found go to the provider; without it
 // the on-device model (ai.js) answers instead.
-import * as answer from './answer.js?v=37';
+import * as answer from './answer.js?v=38';
 
 export const PROVIDERS = {
   gemini: { name: 'Google Gemini', keyUrl: 'https://aistudio.google.com/apikey', note: 'Free key available. On the free tier Google may use what is sent to improve its models; a key with billing on is not used that way.' },
