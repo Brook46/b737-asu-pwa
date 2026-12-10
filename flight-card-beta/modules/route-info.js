@@ -25,8 +25,8 @@
 // /notams (autorouter / FAA, off until the pilot's login is set). OurAirports
 // carries no ILS, so approach categories are never guessed.
 
-import { WORKER_BASE } from './proxy.js?v=376';
-import { inForce, closedRwys } from './notam-brief.js?v=376';
+import { WORKER_BASE } from './proxy.js?v=377';
+import { inForce, closedRwys } from './notam-brief.js?v=377';
 
 export const RADIUS_NM = 420;            // one hour at a diversion speed of ~420 kt
 const NM_PER_RAD = 3440.065;
@@ -364,19 +364,41 @@ function bestRunwayForWind(rwys, wdir, wind) {
 }
 
 // ---------- Approaches ----------
-// What a runway end offers, from the AIP data: 3 = ILS CAT III, 2 = an ILS
-// (CAT I/II, or category not given), 1 = no ILS (RNP, VOR… or visual only).
-export function approachLevel(app, end) {
-  const l = (app && app[end]) || [];
-  return l.some(x => /^ILS III/.test(x)) ? 3 : l.some(x => /^ILS/.test(x)) ? 2 : 1;
+// Best approach to a runway end from the AIP data, skipping the ILS (and its
+// LOC) when the ATIS or a NOTAM says it's out: { txt: 'CAT I', lv, down }.
+// lv 3 = ILS CAT III, 2 = another ILS, 1 = no ILS (RNP, VOR… or nothing).
+const APP_ORDER = [['ILS III', 'CAT III'], ['ILS II', 'CAT II'], ['ILS I', 'CAT I'], ['ILS', 'ILS'], ['ILS offset', 'ILS'],
+  ['GLS', 'GLS'], ['RNP', 'RNP'], ['LOC', 'LOC'], ['VOR', 'VOR'], ['NDB', 'NDB']];
+export function approachBest(app, end, out) {
+  const l = app && app[end];
+  if (!l) return null;
+  const down = !!(out && out.has(end) && l.some(x => /^(ILS|LOC)/.test(x)));
+  for (const [k, txt] of APP_ORDER) {
+    if (down && /^(ILS|LOC)/.test(k)) continue;
+    if (l.includes(k)) return { txt, lv: k === 'ILS III' ? 3 : /^ILS/.test(k) ? 2 : 1, down };
+  }
+  return { txt: '', lv: 1, down };
 }
-// The runway end the rating judges: the one the wind favours, else (calm, no
-// wind) the best-equipped usable end.
-export function approachEnd(ap, usable, xw) {
+export function approachLevel(app, end, out) { const b = approachBest(app, end, out); return b ? b.lv : 1; }
+// Runway ends whose ILS / LOC / glide path the text (ATIS or NOTAMs) says is
+// out: "ILS RWY 26L U/S", "RWY 27R ILS NOT AVBL", "LOC 09 OUT OF SERVICE".
+const OUT_WORDS = /\b(U\/S|UNSERVICEABLE|NOT AVBL|NOT AVAILABLE|OUT OF SERVICE|OTS|WITHDRAWN|SUSPENDED|INOP)\b/;
+export function ilsOutEnds(texts) {
+  const out = new Set();
+  for (const t0 of texts || []) {
+    for (const seg of String(t0 || '').toUpperCase().split(/[.\n]|\s{3,}/)) {
+      if (!/\b(ILS|LOC|LLZ|GP|GS|GLIDE ?PATH)\b/.test(seg) || !OUT_WORDS.test(seg)) continue;
+      for (const m of seg.matchAll(/\b(?:RWY|RUNWAY|ILS|LOC|LLZ)\s*(?:RWY\s*)?([0-3]\d[LCR]?)\b/g)) out.add(m[1]);
+    }
+  }
+  return out;
+}
+// The runway end the rating judges: the one the wind favours (the better-
+// equipped of a parallel pair), else (calm) the best-equipped usable end.
+export function approachEnd(ap, usable, xw, out) {
   if (!ap.app) return null;
-  const best = (ends) => ends.filter(e => ap.app[e]).sort((a, b) => approachLevel(ap.app, b) - approachLevel(ap.app, a))[0] || null;
+  const best = (ends) => ends.filter(e => ap.app[e]).sort((a, b) => approachLevel(ap.app, b, out) - approachLevel(ap.app, a, out))[0] || null;
   if (xw && xw.rwy) {
-    // The wind favours parallel runways alike (31L/31R): take the better-equipped.
     const hdg = (e) => { for (const r of usable) { const k = String(r[0]).split('/').indexOf(e); if (k >= 0 && r[3] != null) return (r[3] + k * 180) % 360; } return null; };
     const h = hdg(xw.rwy);
     const par = usable.flatMap(r => String(r[0]).split('/')).filter(e => e === xw.rwy || (h != null && hdg(e) != null && Math.abs(((hdg(e) - h + 540) % 360) - 180) <= 15));
@@ -391,7 +413,7 @@ export function approachEnd(ap, usable, xw) {
 // diversion decision. Only NOTAMs in force at `ts` (or with no end) count.
 // In force within ±`win` of ts — validity AND the Item D schedule.
 export function notamFlags(items, ts, win = 30 * 60e3) {
-  const out = { adClosed: false, rwyClosed: [], ilsOut: [], noFuel: false, rffs: null, distReduced: false, lightsOut: false, count: 0 };
+  const out = { adClosed: false, rwyClosed: [], ilsOut: [], ilsOutEnds: [], noFuel: false, rffs: null, distReduced: false, lightsOut: false, count: 0 };
   if (!Array.isArray(items)) return out;
   for (const n of items) {
     if (!inForce(n, ts - win, ts + win)) continue;
@@ -402,7 +424,7 @@ export function notamFlags(items, ts, win = 30 * 60e3) {
     // Closed for take-off only still takes a diversion landing.
     if (rw && !/^\s*(FOR|TO)\s+(T\/?O|TKOF|TAKE-?OFF|DEP\w*)\b/.test(t.slice(rw.end))) out.rwyClosed.push(...rw.rwys);
     const ils = /\b(ILS|LOC|LLZ|GP|GS|GLIDE ?PATH)\b[^.]{0,50}\b(U\/S|UNSERVICEABLE|NOT AVBL|NOT AVAILABLE|OUT OF SERVICE|OTS|WITHDRAWN|SUSPENDED)/.exec(t);
-    if (ils) out.ilsOut.push(t.slice(0, 80));
+    if (ils) { out.ilsOut.push(t.slice(0, 80)); out.ilsOutEnds.push(...ilsOutEnds([t])); }
     if (/\b(NO FUEL|FUEL\b[^.]{0,30}\b(NOT AVBL|NOT AVAILABLE|U\/S|UNAVAILABLE))/.test(t)) out.noFuel = true;
     const rf = /\b(RFFS?|FIRE ?FIGHTING|RESCUE AND FIRE)\b[^.]{0,40}\bCAT(?:EGORY)?\s*([1-9]|10)\b/.exec(t);
     if (rf) out.rffs = out.rffs == null ? +rf[2] : Math.min(out.rffs, +rf[2]);
@@ -504,16 +526,16 @@ export function rate(ap, { distNm, eta, wxEntry, notams, rules = getCountryRules
   if (pen) { score += pen; why.push(`${who} ${pen > 0 ? '+' : ''}${pen}`); if (pen < 0) lost.push({ pts: -pen, what: `${who} (${own ? 'airport' : 'country'} factor, Settings)` }); }
   // Approach to the runway in use (AIP data, 25 airports): no CAT III −1,
   // no ILS at all −1 more. Airports without the data aren't marked down.
-  const appEnd = approachEnd(ap, usable, xw);
-  if (appEnd) {
-    const lv = approachLevel(ap.app, appEnd), has = ap.app[appEnd].join(', ') || 'visual only';
-    if (lv < 3) {
-      const pts = lv === 2 ? 1 : 2;
-      const what = lv === 2 ? `No CAT III on RWY ${appEnd} (${has})` : `No ILS on RWY ${appEnd} (${has})`;
-      score -= pts; why.push(what); lost.push({ pts, what: `${what}${xw && xw.rwy === appEnd ? ' — the runway for the wind' : ''}` });
-    }
+  const outSet = new Set((flags && flags.ilsOutEnds) || []);
+  const appEnd = approachEnd(ap, usable, xw, outSet);
+  const appB = appEnd ? approachBest(ap.app, appEnd, outSet) : null;
+  if (appB && appB.lv < 3) {
+    const pts = appB.lv === 2 ? 1 : 2, has = appB.txt || 'visual only';
+    const what = appB.down ? `ILS RWY ${appEnd} out (NOTAM) — ${has}`
+      : appB.lv === 2 ? `No CAT III on RWY ${appEnd} (${has})` : `No ILS on RWY ${appEnd} (${has})`;
+    score -= pts; why.push(what); lost.push({ pts, what: `${what}${xw ? ' — the runway for the wind' : ''}` });
   }
-  if (flags && flags.ilsOut.length) { score -= 0.5; why.push('ILS/LOC unserviceable (NOTAM)'); lost.push({ pts: 0.5, what: 'ILS / LOC unserviceable (NOTAM)' }); }
+  if (flags && flags.ilsOut.length && !(appB && appB.down)) { score -= 0.5; why.push('ILS/LOC unserviceable (NOTAM)'); lost.push({ pts: 0.5, what: 'ILS / LOC unserviceable (NOTAM)' }); }
   // Runways: one runway is no spare if it's blocked (a disabled aircraft,
   // an inspection), and a long runway closed by NOTAM costs on top of that.
   const isClosed = (r) => closed.has(r[0]) || String(r[0]).split('/').some(e => closed.has(e));

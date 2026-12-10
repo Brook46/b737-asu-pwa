@@ -5787,17 +5787,11 @@ html.notes-split .mynotes-curname { display: inline; }
 .airport-info .ai-src { margin: 5px 0 0; font-size: 10.5px; color: var(--fg-mute); }
 .airport-info .ai-src.is-old { color: var(--warn); }
 
-/* Approaches per runway end (AIP data): Route info runway panel, ATIS window */
-.ap-chips { display: inline-flex; flex-wrap: wrap; gap: 4px; vertical-align: middle; }
-.ap { font-size: 11.5px; font-weight: 650; padding: 1px 6px; border-radius: 6px; border: 1px solid var(--line); color: var(--fg-mute); white-space: nowrap; }
-.ap-3 { color: var(--good); border-color: color-mix(in srgb, var(--good) 55%, transparent); background: color-mix(in srgb, var(--good) 12%, transparent); }
-.ap-ils { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 55%, transparent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
-.rw-app { margin-left: 4px; font-size: 9.5px; font-weight: 700; padding: 0 4px; border-radius: 4px; vertical-align: 1px; }
-.rw-app.ap-l3 { color: var(--good); background: color-mix(in srgb, var(--good) 14%, transparent); }
-.rw-app.ap-l2 { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
-.rw-app.ap-l1 { color: var(--warn, #c77700); background: color-mix(in srgb, var(--warn, #c77700) 14%, transparent); }
-.ad-app { margin: 6px 0 2px; display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
-.ad-app-row { display: grid; grid-template-columns: max-content 1fr; gap: 6px; align-items: baseline; }
-.ad-app-row > b { font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 40px; }
-.ad-app-row.is-inuse > b { color: var(--accent); }
-.ad-app-row.is-inuse > b::after { content: " · in use"; font-weight: 500; font-size: 11px; }
+/* Best approach under a runway number on the drawings (AIP data) */
+.rd-app, .atis-diagram .ad-app { fill: var(--fg-mute); font-size: 9.5px; font-weight: 750; letter-spacing: .02em; pointer-events: none;
+  paint-order: stroke; stroke: var(--bg-sunk); stroke-width: 2.5px; stroke-linejoin: round; }
+.rd-app { stroke: var(--bg-elev); }
+.rd-app.is-3, .atis-diagram .ad-app.is-3 { fill: var(--good); }
+.rd-app.is-ils, .atis-diagram .ad-app.is-ils { fill: var(--accent); }
+.rd-app.is-down, .atis-diagram .ad-app.is-down { fill: var(--warn); }
+.atis-diagram.has-inuse:not(.is-zoomed) .ad-end:not(.is-sel):not(.is-ldg) .ad-app { display: none; }

@@ -543,3 +543,36 @@ test('diversion rating: approach to the runway for the wind', () => {
   assert.equal(w22.appEnd, '22'); assert.ok(w22.lost.some(l => l.pts === 2 && /No ILS on RWY 22/.test(l.what)));
   assert.ok(w22.score <= w27.score - 2 + 0.5);
 });
+
+// Pilot: on the airport drawing, the best approach per runway ("26 CAT I");
+// if the ATIS or a NOTAM says the ILS is out, the next best (RNP, VOR).
+test('best approach per runway end, next best when the ILS is out', () => {
+  const app = { '26': ['ILS I', 'RNP', 'VOR'], '08': ['RNP', 'VOR'], '09': ['ILS III', 'GLS'], '27': ['VOR', 'NDB'] };
+  assert.deepEqual(ri.approachBest(app, '26'), { txt: 'CAT I', lv: 2, down: false });
+  assert.equal(ri.approachBest(app, '09').txt, 'CAT III');
+  assert.equal(ri.approachBest(app, '08').txt, 'RNP');
+  assert.equal(ri.approachBest(app, '27').txt, 'VOR');
+  assert.equal(ri.approachBest(app, '18'), null);
+  const out = ri.ilsOutEnds(['EXPECT RNP APCH RWY 26. ILS RWY 26 NOT AVBL. RWY 08 IN USE', 'LOC 09 U/S']);
+  assert.deepEqual([...out].sort(), ['09', '26']);
+  assert.deepEqual(ri.approachBest(app, '26', out), { txt: 'RNP', lv: 1, down: true });
+  assert.equal(ri.approachBest(app, '09', out).txt, 'GLS');
+  assert.equal(ri.approachBest(app, '08', out).down, false);
+  assert.equal(ri.ilsOutEnds(['ILS RWY 26 AVBL. RWY 08 CLSD']).size, 0);
+  assert.deepEqual([...ri.ilsOutEnds(['RWY 27R ILS UNSERVICEABLE'])], ['27R']);
+});
+test('diversion rating: ILS out by NOTAM on the runway for the wind', () => {
+  const ap = { icao: 'TEST', lat: 0, lon: 0, elev: 100, cc: 'XX', country: 'X', size: 2, nav: [],
+    rwy: [['09/27', 10000, 148, 90, 1], ['04/22', 9000, 148, 40, 1]], app: { '27': ['ILS III', 'RNP'], '09': ['ILS III'], '04': ['ILS III'], '22': ['ILS III'] } };
+  const notams = [{ text: 'ILS RWY 27 U/S', start: new Date(Date.now() - 3600e3).toISOString(), end: new Date(Date.now() + 3600e3).toISOString() }];
+  const r = ri.rate(ap, { distNm: 0, eta: Date.now(), wxEntry: { metar: { wdir: 270, wspd: 15, visib: 10, clouds: [] } }, notams, mode: 'browse' });
+  assert.equal(r.appEnd, '27');
+  assert.ok(r.lost.some(l => l.pts === 2 && /ILS RWY 27 out \(NOTAM\) — RNP/.test(l.what)), JSON.stringify(r.lost));
+  assert.ok(!r.lost.some(l => /ILS \/ LOC unserviceable/.test(l.what)));
+});
+test('ATIS landing runways: both of a pair, not the departure ones or the RSCD lines', async () => {
+  const ru = await import(M + 'route-ui.js');
+  const ids = new Set(['08L', '26R', '08R', '26L', '09L', '27R', '09R', '27L']);
+  const atis = '0742Z\nEXPECT 1W ILS 27R AND 1W ILS 26L\nARR RWY 27R AND 26L DEP RWY 27L AND 26R SID 7A\n/RSCD\n27R 555 0137 Z WET WET WET\n27L 555 0152 Z WET';
+  assert.deepEqual(ru.atisLandingRunways(atis, ids).sort(), ['26L', '27R']);
+});
