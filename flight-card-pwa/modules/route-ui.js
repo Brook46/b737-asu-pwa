@@ -8,15 +8,15 @@
 // before departure until arrival (autoUpdate, called on the app's 10-minute
 // tick) — so whatever was last fetched is on the device for the flight.
 
-import * as storage from './storage.js?v=379';
-import * as ri from './route-info.js?v=379';
-import { legTs, nearestHm, legPlanActual } from './dates.js?v=379';
-import * as wxm from './wx.js?v=379';
-import * as nb from './notam-brief.js?v=379';
-import { toast, showOverlay, hideOverlay, raiseOverlay } from './ui.js?v=379';
-import * as plan from './plan-route.js?v=379';
-import * as ely from './ely-traffic.js?v=379';
-import * as al from './altn.js?v=379';
+import * as storage from './storage.js?v=382';
+import * as ri from './route-info.js?v=382';
+import { legTs, nearestHm, legPlanActual } from './dates.js?v=382';
+import * as wxm from './wx.js?v=382';
+import * as nb from './notam-brief.js?v=382';
+import { toast, showOverlay, hideOverlay, raiseOverlay } from './ui.js?v=382';
+import * as plan from './plan-route.js?v=382';
+import * as ely from './ely-traffic.js?v=382';
+import * as al from './altn.js?v=382';
 
 const FRESH_MS = 15 * 60 * 1000;
 const H = 3600000;
@@ -112,7 +112,7 @@ let avoidMod = null;
 const avoidMemo = new Map();
 async function avoidFor(a, b, keep) {
   try {
-    avoidMod ||= await import('./avoid.js?v=379');
+    avoidMod ||= await import('./avoid.js?v=382');
     const k = `${a.lat.toFixed(2)},${a.lon.toFixed(2)}>${b.lat.toFixed(2)},${b.lon.toFixed(2)}`;
     if (avoidMemo.has(k)) return avoidMemo.get(k);
     const r = avoidMod.avoidRoute(a, b);
@@ -1482,6 +1482,7 @@ function cardHtml(c, m) {
       </div>
       <div class="ri-sub">Abeam ≈ ${hm(c.eta)} · ${Math.round(c.distNm)} nm off the route</div>
       ${whyNot10(r)}
+      <div class="ri-cols"><div class="ri-col">
       <h5>Runways</h5>
       ${bestRunwayLine(c)}
       ${runwayDiagram(c)}
@@ -1490,6 +1491,7 @@ function cardHtml(c, m) {
       <div class="ri-upd">Runway data: OurAirports, ${esc(m.dbDate || '—')} · LDA ≈ length − displaced threshold · grooving / friction treatment isn't in the free data</div>
       <h5>Runway</h5>
       ${runwayPanel(c, m)}
+      </div><div class="ri-col">
       <h5>Weather</h5>
       <div class="ri-wxctx">${esc(wxContext(c, m, r))}</div>
       <div class="ri-upd">${m.fetchedAt ? `Fetched ${hm(m.fetchedAt)} (${ago(m.fetchedAt)}) from aviationweather.gov` : 'Not fetched yet — tap Update'}${c.wxEntry?.metar?.time ? ` · METAR issued ${hm(c.wxEntry.metar.time * 1000)}` : ''}</div>
@@ -1510,6 +1512,7 @@ function cardHtml(c, m) {
       <div class="ri-key"><span class="wx-g">good</span> · <span class="wx-y">marginal</span> · <span class="wx-o">below CAT I</span> · <span class="wx-r">below 737 minima / hazard</span> · <span class="wx-b">change</span> · <span class="wx-eta">in force ±1 h</span></div>
       <h5>NOTAMs</h5>
       ${notamList(c, m)}
+      </div></div>
     </div>`;
 }
 
@@ -1714,7 +1717,7 @@ async function saveDiagrams(leg) {
   if (contextFor(leg, legTs(leg.dep_date, leg.dep_time, leg.dep_year)) !== 'plan') return;
   diagramsBusy = true;
   try {
-    const ad = await import('./atis-diagram.js?v=379');
+    const ad = await import('./atis-diagram.js?v=382');
     for (const ap of await endAirports(leg)) {
       if (ad.hasGeo(ap.icao)) continue;
       await ad.airportGeo(ap.icao, ap.lat, ap.lon).catch(() => null);
@@ -1740,7 +1743,7 @@ export async function readiness(leg) {
   }
   let noMap = [];
   try {
-    const ad = await import('./atis-diagram.js?v=379');
+    const ad = await import('./atis-diagram.js?v=382');
     noMap = (await endAirports(leg)).filter(ap => !ad.hasGeo(ap.icao)).map(ap => ap.icao);
   } catch {}
   return {
@@ -2345,7 +2348,7 @@ async function paintCpdlc(g) {
   const el = $('ri-cpdlc');
   if (!el) return;
   if (!state) { el.hidden = true; return; }
-  try { cpdlcMod ||= await import('./cpdlc.js?v=379'); } catch { el.hidden = true; return; }
+  try { cpdlcMod ||= await import('./cpdlc.js?v=382'); } catch { el.hidden = true; return; }
   const m = state.model, B = m.B;
   const air = !!(g && g.airborne);
   const tag = (id) => {
