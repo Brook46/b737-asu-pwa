@@ -506,3 +506,23 @@ test('Social changes: spacing-only edits are not an update; real ones are listed
   assert.deepEqual(list.map(x => x.kind + (x.old ? x.old + '>' : '') + x.text), ['~K>L', '+until 2200']);
   assert.equal(list[1].before, 'Gate L APU ok');
 });
+
+// Approaches per runway (aptinfo.json `app`): real runway ends only, known tags.
+test('airport approaches: every runway is a real runway end, every tag known', async () => {
+  const fs = await import('node:fs');
+  const info = JSON.parse(fs.readFileSync(new URL('../flight-card-pwa/data/aptinfo.json', import.meta.url)));
+  const db = JSON.parse(fs.readFileSync(new URL('../flight-card-pwa/data/divdb.json', import.meta.url))).a;
+  const TAG = /^(ILS (I|II|III)|ILS offset|ILS|LOC|RNP|VOR|NDB|GLS|VPT|SRA)$/;
+  let n = 0;
+  for (const [code, e] of Object.entries(info.a)) {
+    if (!e.app) continue;
+    const ends = new Set((db[code]?.[8] || []).flatMap(r => String(r[0]).split('/')));
+    for (const [rwy, tags] of Object.entries(e.app)) {
+      assert.ok(ends.has(rwy), `${code} ${rwy} is not a runway end`);
+      for (const t of tags) assert.match(t, TAG, `${code} ${rwy}: ${t}`);
+      n++;
+    }
+  }
+  assert.ok(n > 80);
+  assert.deepEqual(info.a.LFPG.app['26L'], ['ILS III', 'RNP']);
+});

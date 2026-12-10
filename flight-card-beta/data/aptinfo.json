@@ -1,6 +1,6 @@
 {
  "v": 1,
- "note": "Airport key limits from official AIPs (public). Flight Card airport window, Info tab. Short form: the limit only.",
+ "note": "Airport key limits from official AIPs (public). Flight Card airport window, Info tab. Short form: the limit only. · app: approaches per runway end from the same AIP (AD 2.19 ILS category, AD 2.24 charts).",
  "a": {
   "EHAM": {
    "src": "Netherlands AIP, AIRAC AMDT 12-2026 (eff. 26 NOV 2026)",
@@ -26,7 +26,46 @@
      "Night",
      "2200–0600 noisiest types banned"
     ]
-   ]
+   ],
+   "app": {
+    "04": [
+     "RNP"
+    ],
+    "06": [
+     "ILS III",
+     "RNP"
+    ],
+    "09": [
+     "RNP"
+    ],
+    "18C": [
+     "ILS III",
+     "RNP"
+    ],
+    "18R": [
+     "ILS III",
+     "RNP"
+    ],
+    "22": [
+     "ILS I",
+     "RNP"
+    ],
+    "24": [
+     "RNP"
+    ],
+    "27": [
+     "ILS III",
+     "RNP"
+    ],
+    "36C": [
+     "ILS III",
+     "RNP"
+    ],
+    "36R": [
+     "ILS III",
+     "RNP"
+    ]
+   }
   },
   "LKPR": {
    "src": "Czech AIP, AIRAC AMDT 12/26 (eff. 29 OCT 2026)",
@@ -52,7 +91,27 @@
      "Night",
      "2100–0500 >45 t night list only"
     ]
-   ]
+   ],
+   "app": {
+    "06": [
+     "ILS I",
+     "RNP"
+    ],
+    "12": [
+     "ILS I",
+     "RNP",
+     "VOR"
+    ],
+    "24": [
+     "ILS III",
+     "RNP"
+    ],
+    "30": [
+     "ILS I",
+     "RNP",
+     "VOR"
+    ]
+   }
   },
   "LEBL": {
    "src": "AIP España, AIRAC AMDT 11/26 (eff. 26 NOV 2026)",
@@ -78,7 +137,35 @@
      "Night",
      "2300–0700: ARR 02, DEP 06R"
     ]
-   ]
+   ],
+   "app": {
+    "02": [
+     "ILS I",
+     "RNP",
+     "VOR"
+    ],
+    "06L": [
+     "ILS III",
+     "RNP",
+     "VOR"
+    ],
+    "06R": [
+     "ILS III",
+     "RNP",
+     "VOR"
+    ],
+    "20": [],
+    "24L": [
+     "ILS III",
+     "RNP",
+     "VOR"
+    ],
+    "24R": [
+     "ILS III",
+     "RNP",
+     "VOR"
+    ]
+   }
   },
   "LEMD": {
    "src": "AIP España, AIRAC AMDT 11/26 (eff. 26 NOV 2026)",
@@ -100,7 +187,29 @@
      "Night",
      "2300–0659 CR-4+ banned · north config"
     ]
-   ]
+   ],
+   "app": {
+    "18L": [
+     "ILS III",
+     "RNP",
+     "VOR"
+    ],
+    "18R": [
+     "ILS III",
+     "RNP",
+     "VOR"
+    ],
+    "32L": [
+     "ILS III",
+     "RNP",
+     "VOR"
+    ],
+    "32R": [
+     "ILS III",
+     "RNP",
+     "VOR"
+    ]
+   }
   },
   "LEIB": {
    "src": "AIP España, AIRAC AMDT 11/26 (eff. 26 NOV 2026)",
@@ -118,7 +227,19 @@
      "Night",
      "AD open 0630–2300"
     ]
-   ]
+   ],
+   "app": {
+    "06": [
+     "ILS I",
+     "RNP",
+     "VOR"
+    ],
+    "24": [
+     "ILS I",
+     "RNP",
+     "VOR"
+    ]
+   }
   },
   "EBBR": {
    "src": "Belgium AIP (skeyes), AIRAC eff. 26 NOV 2026",
@@ -140,7 +261,33 @@
      "NADP",
      "V2+10–20 to 1700 ft · 7% to 3200 ft"
     ]
-   ]
+   ],
+   "app": {
+    "01": [
+     "ILS I",
+     "RNP"
+    ],
+    "07L": [
+     "RNP",
+     "VOR"
+    ],
+    "07R": [
+     "VOR"
+    ],
+    "19": [
+     "ILS I",
+     "RNP"
+    ],
+    "25L": [
+     "ILS III",
+     "RNP",
+     "VOR"
+    ],
+    "25R": [
+     "ILS III",
+     "RNP"
+    ]
+   }
   },
   "EGGW": {
    "src": "UK AIP (NATS), AIRAC eff. 26 NOV 2026",
@@ -158,7 +305,17 @@
      "Night",
      "2300–0700 QC > 1 banned · 78 dB"
     ]
-   ]
+   ],
+   "app": {
+    "07": [
+     "ILS III",
+     "SRA"
+    ],
+    "25": [
+     "ILS III",
+     "SRA"
+    ]
+   }
   },
   "LFML": {
    "src": "France AIP (SIA), AIRAC eff. 26 NOV 2026",
@@ -184,7 +341,24 @@
      "Night",
      "2300–0600 ch. 3 < 10 EPNdB restricted"
     ]
-   ]
+   ],
+   "app": {
+    "13L": [
+     "ILS III",
+     "RNP"
+    ],
+    "13R": [
+     "ILS I",
+     "RNP"
+    ],
+    "31L": [
+     "RNP"
+    ],
+    "31R": [
+     "ILS I",
+     "RNP"
+    ]
+   }
   },
   "LFMN": {
    "src": "France AIP (SIA), AIRAC eff. 26 NOV 2026",
@@ -206,7 +380,29 @@
      "NADP",
      "1"
     ]
-   ]
+   ],
+   "app": {
+    "04L": [
+     "ILS I",
+     "RNP",
+     "VPT"
+    ],
+    "04R": [
+     "ILS offset",
+     "RNP",
+     "VPT"
+    ],
+    "22L": [
+     "RNP",
+     "VOR",
+     "VPT"
+    ],
+    "22R": [
+     "RNP",
+     "VOR",
+     "VPT"
+    ]
+   }
   },
   "LOWW": {
    "src": "Austria AIP (Austro Control), AIRAC 27 NOV 2026",
@@ -228,7 +424,29 @@
      "Night",
      "2000–0600 single RWY 29 (calm/W)"
     ]
-   ]
+   ],
+   "app": {
+    "11": [
+     "ILS III",
+     "NDB",
+     "RNP"
+    ],
+    "16": [
+     "ILS III",
+     "RNP",
+     "VOR"
+    ],
+    "29": [
+     "ILS III",
+     "NDB",
+     "RNP"
+    ],
+    "34": [
+     "ILS III",
+     "RNP",
+     "VOR"
+    ]
+   }
   },
   "LHBP": {
    "src": "Hungary AIP (HungaroControl), AIRAC eff. 26 NOV 2026",
@@ -254,7 +472,23 @@
      "Night",
      "2100–0500 quota · 6 mvts 2300–0400"
     ]
-   ]
+   ],
+   "app": {
+    "13L": [
+     "ILS II"
+    ],
+    "13R": [
+     "ILS III",
+     "RNP"
+    ],
+    "31L": [
+     "ILS II"
+    ],
+    "31R": [
+     "ILS III",
+     "RNP"
+    ]
+   }
   },
   "LPPT": {
    "src": "Portugal AIP (NAV Portugal), AIRAC eff. 26 NOV 2026",
@@ -276,7 +510,17 @@
      "Night",
      "0000–0600 quota only"
     ]
-   ]
+   ],
+   "app": {
+    "02": [
+     "ILS III",
+     "RNP"
+    ],
+    "20": [
+     "ILS III",
+     "RNP"
+    ]
+   }
   },
   "LFPG": {
    "src": "France AIP (SIA), AIRAC eff. 26 NOV 2026",
@@ -302,7 +546,41 @@
      "Night",
      "no T/O 0000–0459 without slot"
     ]
-   ]
+   ],
+   "app": {
+    "08L": [
+     "ILS III",
+     "RNP"
+    ],
+    "08R": [
+     "ILS III",
+     "RNP"
+    ],
+    "09L": [
+     "ILS III",
+     "RNP"
+    ],
+    "09R": [
+     "ILS III",
+     "RNP"
+    ],
+    "26L": [
+     "ILS III",
+     "RNP"
+    ],
+    "26R": [
+     "ILS III",
+     "RNP"
+    ],
+    "27L": [
+     "ILS III",
+     "RNP"
+    ],
+    "27R": [
+     "ILS III",
+     "RNP"
+    ]
+   }
   },
   "EDDF": {
    "src": "Germany AIP (DFS), AIRAC eff. 26 NOV 2026",
@@ -324,7 +602,42 @@
      "Night",
      "no mvts 2300–0500 LT · late LDG to 0000"
     ]
-   ]
+   ],
+   "app": {
+    "07C": [
+     "ILS III",
+     "GLS",
+     "RNP",
+     "VOR"
+    ],
+    "07L": [
+     "ILS III",
+     "RNP"
+    ],
+    "07R": [
+     "ILS III",
+     "GLS",
+     "RNP",
+     "VOR"
+    ],
+    "25C": [
+     "ILS III",
+     "GLS",
+     "RNP",
+     "VOR"
+    ],
+    "25L": [
+     "ILS III",
+     "GLS",
+     "RNP",
+     "VOR"
+    ],
+    "25R": [
+     "ILS III",
+     "GLS",
+     "RNP"
+    ]
+   }
   },
   "EDDM": {
    "src": "Germany AIP (DFS), AIRAC eff. 26 NOV 2026",
@@ -342,7 +655,28 @@
      "Night",
      "2200–0600 restricted · ch. 3 only"
     ]
-   ]
+   ],
+   "app": {
+    "08L": [
+     "ILS III",
+     "NDB",
+     "RNP"
+    ],
+    "08R": [
+     "ILS III",
+     "NDB",
+     "RNP"
+    ],
+    "26L": [
+     "ILS III",
+     "NDB",
+     "RNP"
+    ],
+    "26R": [
+     "ILS III",
+     "RNP"
+    ]
+   }
   },
   "EDDB": {
    "src": "Germany AIP (DFS), AIRAC eff. 26 NOV 2026",
@@ -360,7 +694,25 @@
      "Night",
      "no T/O or LDG 2330–0530 LT"
     ]
-   ]
+   ],
+   "app": {
+    "06L": [
+     "ILS III",
+     "RNP"
+    ],
+    "06R": [
+     "ILS III",
+     "RNP"
+    ],
+    "24L": [
+     "ILS III",
+     "RNP"
+    ],
+    "24R": [
+     "ILS III",
+     "RNP"
+    ]
+   }
   },
   "LEVC": {
    "src": "AIP España, AIRAC Nov 2026",
@@ -374,7 +726,19 @@
      "Reverse",
      "idle 2300–0700 LT"
     ]
-   ]
+   ],
+   "app": {
+    "12": [
+     "ILS I",
+     "RNP",
+     "VOR"
+    ],
+    "30": [
+     "ILS I",
+     "RNP",
+     "VOR"
+    ]
+   }
   },
   "LEZL": {
    "src": "AIP España, AIRAC Nov 2026",
@@ -384,7 +748,18 @@
      "Clearance",
      "DCL ≥ EOBT −30 · S/U EOBT −15 → +5 (CTOT −20 → −10)"
     ]
-   ]
+   ],
+   "app": {
+    "09": [
+     "ILS I",
+     "VOR"
+    ],
+    "27": [
+     "ILS I",
+     "NDB",
+     "VOR"
+    ]
+   }
   },
   "EDDS": {
    "src": "Germany AIP (DFS), AIRAC eff. 26 NOV 2026",
@@ -402,7 +777,18 @@
      "Night",
      "jets: no T/O 2300–0600, no LDG 2330–0600 LT · late LDG to 0000"
     ]
-   ]
+   ],
+   "app": {
+    "07": [
+     "ILS III",
+     "VOR"
+    ],
+    "25": [
+     "ILS III",
+     "RNP",
+     "VOR"
+    ]
+   }
   },
   "EDDN": {
    "src": "Germany AIP (DFS), AIRAC eff. 26 NOV 2026",
@@ -416,7 +802,18 @@
      "Night",
      "no T/O or LDG 2200–0600 LT · delays to 2300"
     ]
-   ]
+   ],
+   "app": {
+    "10": [
+     "ILS I",
+     "RNP",
+     "VOR"
+    ],
+    "28": [
+     "ILS III",
+     "RNP"
+    ]
+   }
   },
   "LOWS": {
    "src": "Austria AIP (Austro Control), AIRAC 27 NOV 2026",
@@ -434,7 +831,17 @@
      "Night",
      "AD open 0500–2300 LT"
     ]
-   ]
+   ],
+   "app": {
+    "15": [
+     "ILS III",
+     "RNP",
+     "VOR"
+    ],
+    "33": [
+     "RNP"
+    ]
+   }
   },
   "LOWL": {
    "src": "Austria AIP (Austro Control), AIRAC 27 NOV 2026",
@@ -444,7 +851,18 @@
      "Night",
      "AD open 0530–2300 LT (weekend from 0600)"
     ]
-   ]
+   ],
+   "app": {
+    "08": [
+     "RNP",
+     "VOR"
+    ],
+    "26": [
+     "ILS III",
+     "RNP",
+     "VOR"
+    ]
+   }
   },
   "LOWG": {
    "src": "Austria AIP (Austro Control), AIRAC 27 NOV 2026",
@@ -454,7 +872,18 @@
      "Night",
      "AD open 0600–2330 LT"
     ]
-   ]
+   ],
+   "app": {
+    "16C": [
+     "RNP",
+     "VOR"
+    ],
+    "34C": [
+     "ILS III",
+     "RNP",
+     "VOR"
+    ]
+   }
   },
   "EGLL": {
    "src": "UK AIP (NATS), AIRAC eff. 26 NOV 2026",
@@ -476,7 +905,25 @@
      "Night",
      "2330–0600 quota"
     ]
-   ]
+   ],
+   "app": {
+    "09L": [
+     "ILS III",
+     "RNP"
+    ],
+    "09R": [
+     "ILS III",
+     "RNP"
+    ],
+    "27L": [
+     "ILS III",
+     "RNP"
+    ],
+    "27R": [
+     "ILS III",
+     "RNP"
+    ]
+   }
   },
   "EGSS": {
    "src": "UK AIP (NATS), AIRAC eff. 26 NOV 2026",
@@ -494,7 +941,17 @@
      "Night",
      "2330–0600 quota"
     ]
-   ]
+   ],
+   "app": {
+    "04": [
+     "ILS III",
+     "RNP"
+    ],
+    "22": [
+     "ILS III",
+     "RNP"
+    ]
+   }
   },
   "LIMC": {
    "src": "Boeing airport noise data (from the airport, 2011) — older, verify",
