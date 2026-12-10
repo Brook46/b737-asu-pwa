@@ -357,6 +357,9 @@ body.is-past-leg #card-data {
   text-align: center;
   text-overflow: ellipsis;
 }
+/* Flight time not typed yet (empty or the roster's): a soft red until entered. */
+.hdr-input.is-unset { color: var(--danger); background: color-mix(in srgb, var(--danger) 9%, var(--bg-sunk)); border-color: color-mix(in srgb, var(--danger) 45%, transparent); }
+.hdr-input.is-unset::placeholder { color: color-mix(in srgb, var(--danger) 70%, transparent); }
 .hdr-input:focus { outline: none; border-color: var(--accent); background: var(--accent-soft); }
 .hdr-input::placeholder {
   color: var(--fg-dim); font-weight: 500; letter-spacing: .08em;
