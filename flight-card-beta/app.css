@@ -358,8 +358,13 @@ body.is-past-leg #card-data {
   text-overflow: ellipsis;
 }
 /* Flight time not typed yet (empty or the roster's): a soft red until entered. */
-.hdr-input.is-unset { color: var(--danger); background: color-mix(in srgb, var(--danger) 9%, var(--bg-sunk)); border-color: color-mix(in srgb, var(--danger) 45%, transparent); }
-.hdr-input.is-unset::placeholder { color: color-mix(in srgb, var(--danger) 70%, transparent); }
+/* The header block time: "BLOCK" inside the box, left of the time. */
+.hdr-block { position: relative; display: flex; flex: 1 1 0; min-width: 0; }
+.hdr-block .hdr-input { width: 100%; padding-left: 50px !important; text-align: left; }
+.hdr-block-lbl { position: absolute; left: 8px; top: 50%; transform: translateY(-50%); font-size: 9.5px; font-weight: 800; letter-spacing: .06em; color: var(--fg-mute); pointer-events: none; }
+.hdr-input.is-unset { color: var(--warn); background: color-mix(in srgb, var(--warn) 10%, var(--bg-sunk)); border-color: color-mix(in srgb, var(--warn) 45%, transparent); }
+.hdr-input.is-unset::placeholder { color: color-mix(in srgb, var(--warn) 70%, transparent); }
+.hdr-block:has(.is-unset) .hdr-block-lbl { color: var(--warn); }
 .hdr-input:focus { outline: none; border-color: var(--accent); background: var(--accent-soft); }
 .hdr-input::placeholder {
   color: var(--fg-dim); font-weight: 500; letter-spacing: .08em;
@@ -5801,3 +5806,12 @@ html.notes-split .mynotes-curname { display: inline; }
 .rd-app.is-ils, .atis-diagram .ad-app.is-ils { fill: var(--accent); }
 .rd-app.is-down, .atis-diagram .ad-app.is-down { fill: var(--warn); }
 .atis-diagram.has-inuse:not(.is-zoomed) .ad-end:not(.is-sel):not(.is-ldg) .ad-app { display: none; }
+
+/* Diversion card: runways | weather + NOTAMs side by side when there's room
+   (iPad landscape, the wide pane); one column on a phone or narrow pane. */
+.ri-card { container-type: inline-size; }
+.ri-cols { display: block; }
+@container (min-width: 720px) {
+  .ri-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 18px; align-items: start; }
+  .ri-col > h5:first-child { margin-top: 10px; }
+}
