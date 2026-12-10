@@ -25,8 +25,8 @@
 // /notams (autorouter / FAA, off until the pilot's login is set). OurAirports
 // carries no ILS, so approach categories are never guessed.
 
-import { WORKER_BASE } from './proxy.js?v=375';
-import { inForce, closedRwys } from './notam-brief.js?v=375';
+import { WORKER_BASE } from './proxy.js?v=376';
+import { inForce, closedRwys } from './notam-brief.js?v=376';
 
 export const RADIUS_NM = 420;            // one hour at a diversion speed of ~420 kt
 const NM_PER_RAD = 3440.065;
@@ -70,10 +70,16 @@ export function setCountryRules(rules) {
 let dbPromise = null;
 export function loadDb() {
   if (!dbPromise) {
+    // Approaches per runway end (AIP AD 2.19 / 2.24) for the airports that
+    // have them; a missing file just means no approach data.
+    const app = fetch('./data/approaches.json').then(r => r.ok ? r.json() : null).catch(() => null);
     dbPromise = fetch('./data/divdb.json').then(r => {
       if (!r.ok) throw new Error('diversion database HTTP ' + r.status);
       return r.json();
-    }).then(db => {
+    }).then(async db => {
+      const a = await app;
+      db.app = (a && a.a) || {};
+      db.appSrc = (a && a.src) || {};
       const byIata = new Map();
       for (const [icao, a] of Object.entries(db.a)) if (a[7]) byIata.set(a[7], icao);
       db.byIata = byIata;
@@ -86,7 +92,8 @@ function airport(db, icao) {
   const a = db.a[icao];
   if (!a) return null;
   const [lat, lon, elev, name, city, cc, size, iata, rwy, nav] = a;
-  return { icao, lat, lon, elev, name, city, cc, country: db.countries[cc] || cc, size, iata, rwy, nav };
+  return { icao, lat, lon, elev, name, city, cc, country: db.countries[cc] || cc, size, iata, rwy, nav,
+    app: (db.app && db.app[icao]) || null, appSrc: (db.appSrc && db.appSrc[icao]) || '' };
 }
 export function findAirport(db, code) {
   const c = String(code || '').toUpperCase().trim();
@@ -356,6 +363,29 @@ function bestRunwayForWind(rwys, wdir, wind) {
   return best;
 }
 
+// ---------- Approaches ----------
+// What a runway end offers, from the AIP data: 3 = ILS CAT III, 2 = an ILS
+// (CAT I/II, or category not given), 1 = no ILS (RNP, VOR… or visual only).
+export function approachLevel(app, end) {
+  const l = (app && app[end]) || [];
+  return l.some(x => /^ILS III/.test(x)) ? 3 : l.some(x => /^ILS/.test(x)) ? 2 : 1;
+}
+// The runway end the rating judges: the one the wind favours, else (calm, no
+// wind) the best-equipped usable end.
+export function approachEnd(ap, usable, xw) {
+  if (!ap.app) return null;
+  const best = (ends) => ends.filter(e => ap.app[e]).sort((a, b) => approachLevel(ap.app, b) - approachLevel(ap.app, a))[0] || null;
+  if (xw && xw.rwy) {
+    // The wind favours parallel runways alike (31L/31R): take the better-equipped.
+    const hdg = (e) => { for (const r of usable) { const k = String(r[0]).split('/').indexOf(e); if (k >= 0 && r[3] != null) return (r[3] + k * 180) % 360; } return null; };
+    const h = hdg(xw.rwy);
+    const par = usable.flatMap(r => String(r[0]).split('/')).filter(e => e === xw.rwy || (h != null && hdg(e) != null && Math.abs(((hdg(e) - h + 540) % 360) - 180) <= 15));
+    const b = best(par);
+    if (b) return b;
+  }
+  return best(usable.flatMap(r => String(r[0]).split('/')));
+}
+
 // ---------- NOTAMs ----------
 // Plain-text scan of the NOTAM items for the three things that change a
 // diversion decision. Only NOTAMs in force at `ts` (or with no end) count.
@@ -472,6 +502,17 @@ export function rate(ap, { distNm, eta, wxEntry, notams, rules = getCountryRules
   const pen = Number(own ? rules.penalty[ap.icao] : rules.penalty[ap.cc]) || 0;
   const who = own ? ap.icao : ap.country;
   if (pen) { score += pen; why.push(`${who} ${pen > 0 ? '+' : ''}${pen}`); if (pen < 0) lost.push({ pts: -pen, what: `${who} (${own ? 'airport' : 'country'} factor, Settings)` }); }
+  // Approach to the runway in use (AIP data, 25 airports): no CAT III −1,
+  // no ILS at all −1 more. Airports without the data aren't marked down.
+  const appEnd = approachEnd(ap, usable, xw);
+  if (appEnd) {
+    const lv = approachLevel(ap.app, appEnd), has = ap.app[appEnd].join(', ') || 'visual only';
+    if (lv < 3) {
+      const pts = lv === 2 ? 1 : 2;
+      const what = lv === 2 ? `No CAT III on RWY ${appEnd} (${has})` : `No ILS on RWY ${appEnd} (${has})`;
+      score -= pts; why.push(what); lost.push({ pts, what: `${what}${xw && xw.rwy === appEnd ? ' — the runway for the wind' : ''}` });
+    }
+  }
   if (flags && flags.ilsOut.length) { score -= 0.5; why.push('ILS/LOC unserviceable (NOTAM)'); lost.push({ pts: 0.5, what: 'ILS / LOC unserviceable (NOTAM)' }); }
   // Runways: one runway is no spare if it's blocked (a disabled aircraft,
   // an inspection), and a long runway closed by NOTAM costs on top of that.
@@ -497,7 +538,7 @@ export function rate(ap, { distNm, eta, wxEntry, notams, rules = getCountryRules
   if (FAMILIAR.has(ap.icao)) { score += 1; why.push(`One of your destinations (${FAMILIAR.get(ap.icao)}×) +1`); }
   score = Math.max(0, Math.min(10, Math.round(score)));
   lost.sort((a, b) => b.pts - a.pts);
-  return { score, why, wx: w, wind, xw, flags, longest: L, width, usable, lost };
+  return { score, why, wx: w, wind, xw, flags, longest: L, width, usable, lost, appEnd };
 }
 
 // Colour band for a rating.

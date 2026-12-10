@@ -8,15 +8,15 @@
 // before departure until arrival (autoUpdate, called on the app's 10-minute
 // tick) — so whatever was last fetched is on the device for the flight.
 
-import * as storage from './storage.js?v=375';
-import * as ri from './route-info.js?v=375';
-import { legTs, nearestHm, legPlanActual } from './dates.js?v=375';
-import * as wxm from './wx.js?v=375';
-import * as nb from './notam-brief.js?v=375';
-import { toast, showOverlay, hideOverlay, raiseOverlay } from './ui.js?v=375';
-import * as plan from './plan-route.js?v=375';
-import * as ely from './ely-traffic.js?v=375';
-import * as al from './altn.js?v=375';
+import * as storage from './storage.js?v=376';
+import * as ri from './route-info.js?v=376';
+import { legTs, nearestHm, legPlanActual } from './dates.js?v=376';
+import * as wxm from './wx.js?v=376';
+import * as nb from './notam-brief.js?v=376';
+import { toast, showOverlay, hideOverlay, raiseOverlay } from './ui.js?v=376';
+import * as plan from './plan-route.js?v=376';
+import * as ely from './ely-traffic.js?v=376';
+import * as al from './altn.js?v=376';
 
 const FRESH_MS = 15 * 60 * 1000;
 const H = 3600000;
@@ -112,7 +112,7 @@ let avoidMod = null;
 const avoidMemo = new Map();
 async function avoidFor(a, b, keep) {
   try {
-    avoidMod ||= await import('./avoid.js?v=375');
+    avoidMod ||= await import('./avoid.js?v=376');
     const k = `${a.lat.toFixed(2)},${a.lon.toFixed(2)}>${b.lat.toFixed(2)},${b.lon.toFixed(2)}`;
     if (avoidMemo.has(k)) return avoidMemo.get(k);
     const r = avoidMod.avoidRoute(a, b);
@@ -1294,6 +1294,12 @@ export function rwyWindHtml(info, id) {
     <div class="ad-wp-lim">${limTxt(P.lim)}</div>`;
 }
 
+// One runway end's approaches as tags: ILS CAT III green, CAT I/II and GLS
+// blue, the rest (RNP, VOR, NDB, LOC…) plain.
+export function approachChips(list) {
+  const l = list && list.length ? list : ['visual only'];
+  return `<span class="ap-chips">${l.map(x => `<span class="ap ${/^ILS III/.test(x) ? 'ap-3' : /^(ILS|GLS)/.test(x) ? 'ap-ils' : 'ap-np'}">${esc(x)}</span>`).join('')}</span>`;
+}
 function runwayPanel(c, m) {
   const ap = c.ap, w = c.r.wind && c.r.wind.src ? c.r.wind : c.r.wx;
   const ends = runwayEnds(ap);
@@ -1304,7 +1310,9 @@ function runwayPanel(c, m) {
   const chips = ends.map(e => {
     const P = w ? windParts(e, w) : null;
     const tone = P ? ri.worstBand(P.xb, P.tb) : '';
-    return `<button type="button" class="rw-chip${e.id === sel.id ? ' is-sel' : ''}${tone ? ' t-' + tone : ''}" data-rw-end="${esc(e.id)}">${esc(e.id)}${e.id === best ? ' ★' : ''}</button>`;
+    const lv = ap.app && ap.app[e.id] ? ri.approachLevel(ap.app, e.id) : 0;
+    const ilsTag = lv ? `<span class="rw-app ap-l${lv}">${lv === 3 ? 'III' : lv === 2 ? 'ILS' : 'no ILS'}</span>` : '';
+    return `<button type="button" class="rw-chip${e.id === sel.id ? ' is-sel' : ''}${tone ? ' t-' + tone : ''}" data-rw-end="${esc(e.id)}">${esc(e.id)}${e.id === best ? ' ★' : ''}${ilsTag}</button>`;
   }).join('');
   const P = w ? windParts(sel, w) : null;
   const k = P ? P.k : null;
@@ -1337,7 +1345,9 @@ function runwayPanel(c, m) {
         ${sel.hdg != null ? `${String(Math.round(sel.hdg)).padStart(3, '0')}°T · ` : ''}LDA <b>${fmt(sel.lda)} ft</b>${sel.disp ? ` (threshold displaced ${fmt(sel.disp)} ft)` : ''}
         · ${sel.r[2] || '—'} ft wide${surfaceText(sel.r) ? ' · ' + esc(surfaceText(sel.r)) : ''}${sel.r[4] ? ' · lit' : ''}${sel.r[1] < 5500 ? ' · <span class="wx-r">too short for a 737</span>' : ''}</div>
       <div>${windLine}</div>
-      <div class="rw-sub"><b>Approaches:</b> ${ilsHint ? `an ILS / LOC to RWY ${esc(sel.id)} is named in a NOTAM — ` : ''}approach types and CAT I-II-III aren't in any free data — check the chart.</div>
+      <div class="rw-sub"><b>Approaches RWY ${esc(sel.id)}:</b> ${ap.app && ap.app[sel.id]
+        ? `${approachChips(ap.app[sel.id])} <span class="rw-src">(AIP${ap.appSrc ? ' — ' + esc(ap.appSrc) : ''}; check NOTAMs)</span>`
+        : `${ilsHint ? `an ILS / LOC to RWY ${esc(sel.id)} is named in a NOTAM — ` : ''}not in the data for ${esc(ap.icao)} — check the chart.`}</div>
       <div class="rw-sub"><b>Navaids at ${esc(ap.icao)}:</b> ${nav}</div>
       ${m.notamsOff ? '' : (() => {
         const ls = nb.briefs(mentions, c.eta, 3600e3, { lat: ap.lat, lon: ap.lon });
@@ -1687,7 +1697,7 @@ async function saveDiagrams(leg) {
   if (contextFor(leg, legTs(leg.dep_date, leg.dep_time, leg.dep_year)) !== 'plan') return;
   diagramsBusy = true;
   try {
-    const ad = await import('./atis-diagram.js?v=375');
+    const ad = await import('./atis-diagram.js?v=376');
     for (const ap of await endAirports(leg)) {
       if (ad.hasGeo(ap.icao)) continue;
       await ad.airportGeo(ap.icao, ap.lat, ap.lon).catch(() => null);
@@ -1713,7 +1723,7 @@ export async function readiness(leg) {
   }
   let noMap = [];
   try {
-    const ad = await import('./atis-diagram.js?v=375');
+    const ad = await import('./atis-diagram.js?v=376');
     noMap = (await endAirports(leg)).filter(ap => !ad.hasGeo(ap.icao)).map(ap => ap.icao);
   } catch {}
   return {
@@ -2318,7 +2328,7 @@ async function paintCpdlc(g) {
   const el = $('ri-cpdlc');
   if (!el) return;
   if (!state) { el.hidden = true; return; }
-  try { cpdlcMod ||= await import('./cpdlc.js?v=375'); } catch { el.hidden = true; return; }
+  try { cpdlcMod ||= await import('./cpdlc.js?v=376'); } catch { el.hidden = true; return; }
   const m = state.model, B = m.B;
   const air = !!(g && g.airborne);
   const tag = (id) => {

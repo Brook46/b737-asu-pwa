@@ -507,22 +507,39 @@ test('Social changes: spacing-only edits are not an update; real ones are listed
   assert.equal(list[1].before, 'Gate L APU ok');
 });
 
-// Approaches per runway (aptinfo.json `app`): real runway ends only, known tags.
+// Approaches per runway (data/approaches.json): real runway ends only, known tags.
 test('airport approaches: every runway is a real runway end, every tag known', async () => {
   const fs = await import('node:fs');
+  const app = JSON.parse(fs.readFileSync(new URL('../flight-card-pwa/data/approaches.json', import.meta.url)));
   const info = JSON.parse(fs.readFileSync(new URL('../flight-card-pwa/data/aptinfo.json', import.meta.url)));
   const db = JSON.parse(fs.readFileSync(new URL('../flight-card-pwa/data/divdb.json', import.meta.url))).a;
   const TAG = /^(ILS (I|II|III)|ILS offset|ILS|LOC|RNP|VOR|NDB|GLS|VPT|SRA)$/;
   let n = 0;
-  for (const [code, e] of Object.entries(info.a)) {
-    if (!e.app) continue;
+  for (const [code, a] of Object.entries(app.a)) {
     const ends = new Set((db[code]?.[8] || []).flatMap(r => String(r[0]).split('/')));
-    for (const [rwy, tags] of Object.entries(e.app)) {
+    for (const [rwy, tags] of Object.entries(a)) {
       assert.ok(ends.has(rwy), `${code} ${rwy} is not a runway end`);
       for (const t of tags) assert.match(t, TAG, `${code} ${rwy}: ${t}`);
       n++;
     }
   }
   assert.ok(n > 80);
-  assert.deepEqual(info.a.LFPG.app['26L'], ['ILS III', 'RNP']);
+  assert.deepEqual(app.a.LFPG['26L'], ['ILS III', 'RNP']);
+  // Not in the airport limits fold any more (pilot: diversion + ATIS pages only).
+  assert.ok(!Object.values(info.a).some(e => e.app));
+});
+
+// Pilot: no CAT III on the runway in use −1, no ILS at all −1 more.
+test('diversion rating: approach to the runway for the wind', () => {
+  const base = { icao: 'TEST', lat: 0, lon: 0, elev: 100, cc: 'XX', country: 'X', size: 2, nav: [],
+    rwy: [['09/27', 10000, 148, 90, 1], ['04/22', 9000, 148, 40, 1]] };
+  const wx = (wdir) => ({ metar: { wdir, wspd: 15, visib: 10, clouds: [] } });
+  const run = (app, wdir) => ri.rate({ ...base, app }, { distNm: 0, eta: Date.now(), wxEntry: wx(wdir), mode: 'browse' });
+  const none = run(null, 270);
+  const app = { '27': ['ILS III', 'RNP'], '09': ['ILS I'], '22': ['RNP', 'VOR'], '04': ['ILS III'] };
+  const w27 = run(app, 270), w09 = run(app, 90), w22 = run(app, 220);
+  assert.equal(w27.appEnd, '27'); assert.equal(w27.score, none.score);
+  assert.equal(w09.appEnd, '09'); assert.ok(w09.lost.some(l => l.pts === 1 && /No CAT III on RWY 09/.test(l.what)));
+  assert.equal(w22.appEnd, '22'); assert.ok(w22.lost.some(l => l.pts === 2 && /No ILS on RWY 22/.test(l.what)));
+  assert.ok(w22.score <= w27.score - 2 + 0.5);
 });
