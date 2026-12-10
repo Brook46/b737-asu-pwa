@@ -13,10 +13,10 @@
 // PWA side — the description's "Slip details (UTC)" line is the source
 // of truth for each leg's dep/arr times.
 
-import { parseIcal } from './ical.js?v=381';
-import { parseRoster } from './roster.js?v=381';
-import { WORKER_BASE } from './proxy.js?v=381';
-import { eventToDuty, mergeRuns, icalToMs } from './duties.js?v=381';
+import { parseIcal } from './ical.js?v=382';
+import { parseRoster } from './roster.js?v=382';
+import { WORKER_BASE } from './proxy.js?v=382';
+import { eventToDuty, mergeRuns, icalToMs } from './duties.js?v=382';
 
 const URL_STORAGE_KEY        = 'fc.gcal.url';
 const LAST_SYNC_STORAGE_KEY  = 'fc.gcal.lastSyncAt';
