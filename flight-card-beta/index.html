@@ -21,7 +21,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./app.css?v=378" />
+  <link rel="stylesheet" href="./app.css?v=379" />
 </head>
 <body>
   <!-- Pinned as one block, so the flight strip never slides behind the bar. -->
@@ -106,6 +106,7 @@
         <button id="leg-dep" class="leg-apt" type="button" hidden aria-label="Departure airport info">—</button>
         <span id="leg-arrow" class="leg-arrow" hidden>→</span>
         <button id="leg-arr" class="leg-apt" type="button" hidden aria-label="Destination airport info">—</button>
+        <span id="leg-std" class="leg-std" hidden></span>
       </span>
       <!-- Ben Gurion's own flight board for this leg (modules/tlv-board.js). -->
       <span id="leg-board" class="leg-board" hidden></span>
@@ -1166,7 +1167,7 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./app.js?v=378"></script>
-  <div class="beta-badge" aria-label="Beta version 378" style="position:fixed;top:calc(env(safe-area-inset-top,0px) + 2px);left:50%;transform:translateX(-50%);z-index:9999;padding:1px 8px;border-radius:999px;background:#c2410c;color:#fff;font:700 11px/16px -apple-system,system-ui,sans-serif;pointer-events:none;opacity:.9">β v378</div>
+  <script type="module" src="./app.js?v=379"></script>
+  <div class="beta-badge" aria-label="Beta version 379" style="position:fixed;top:calc(env(safe-area-inset-top,0px) + 2px);left:50%;transform:translateX(-50%);z-index:9999;padding:1px 8px;border-radius:999px;background:#c2410c;color:#fff;font:700 11px/16px -apple-system,system-ui,sans-serif;pointer-events:none;opacity:.9">β v379</div>
 </body>
 </html>
