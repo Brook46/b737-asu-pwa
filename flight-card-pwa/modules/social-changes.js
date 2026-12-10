@@ -13,6 +13,8 @@ const KEY = 'fc.social.changes';
 function all() { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch { return {}; } }
 function save(a) { try { localStorage.setItem(KEY, JSON.stringify(a)); } catch {} }
 const norm = (t) => String(t == null ? '' : t).replace(/\r\n?/g, '\n');
+// The same words, whatever the spacing (Apple Notes adds and drops blank lines).
+export const same = (x, y) => String(x || '').replace(/\s+/g, ' ').trim() === String(y || '').replace(/\s+/g, ' ').trim();
 
 // before / after: the whole social map, old and new. skip(text) is true for a
 // note still in the old HTML form, which isn't diffed.
@@ -24,10 +26,10 @@ export function record(before, after, skip = () => false) {
   let count = 0;
   for (const [k, v] of Object.entries(n)) {
     const was = norm(b[k]), cur = norm(v);
-    if (was === cur) continue;
+    if (was === cur || same(was, cur)) continue;     // only spaces or line breaks moved: nothing to show
     const base = a[k] ? a[k].base : was;
     if (skip(base) || skip(cur)) { delete a[k]; continue; }
-    if (base === cur) delete a[k];                  // changed back
+    if (base === cur || same(base, cur)) delete a[k];   // changed back
     else { a[k] = { base, at: now }; count++; }
   }
   for (const k of Object.keys(a)) if (!(k in n)) delete a[k];
@@ -102,4 +104,25 @@ export function places(d) {
   const pts = new Set(d.ins.map(r => r[0]));
   for (const x of d.del) if (!d.ins.some(r => x.at >= r[0] && x.at <= r[1])) pts.add('d' + x.at);
   return pts.size;
+}
+
+// The changes as a short list for the banner, in the note's order:
+// [{ kind: '+' | '-', text, before }] — before: a few words leading up to it.
+export function summary(cur, d, max = 6) {
+  if (!d) return [];
+  const C = norm(cur);
+  const lead = (at) => { const w = C.slice(Math.max(0, at - 60), at).split(/\s+/).filter(Boolean); return w.slice(-4).join(' '); };
+  const items = [
+    ...d.ins.map(([s, e]) => ({ at: s, kind: '+', text: C.slice(s, e) })),
+    ...d.del.map(x => ({ at: x.at, kind: '-', text: x.text })),
+  ].sort((a, b) => a.at - b.at || (a.kind === '-' ? -1 : 1));
+  // A word replaced (removed, then new in the same place): one line.
+  const out = [];
+  for (const x of items) {
+    const p = out[out.length - 1];
+    if (p && p.kind === '-' && x.kind === '+' && p.at === x.at) { p.kind = '~'; p.old = p.text; p.text = x.text; continue; }
+    out.push({ ...x });
+  }
+  const sp = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+  return out.slice(0, max).map(x => ({ kind: x.kind, text: sp(x.text), ...(x.old ? { old: sp(x.old) } : {}), before: lead(x.at) }));
 }

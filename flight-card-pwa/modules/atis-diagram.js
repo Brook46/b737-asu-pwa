@@ -289,7 +289,7 @@ export function diagram(geo, items, { whole = false, W = 600, H: Hwant = 0, with
       if (ang > 90 || ang < -90) { ang += 180; out = -1; }
       g += `<g class="ad-end" data-ad-rw="${esc(norm(d))}" data-ad-rwy="${esc(norm(r.ref))}" transform="translate(${X(tip)},${Y(tip)}) rotate(${ang.toFixed(1)})">`
         + `<g class="ad-endk ${out > 0 ? 'ad-out-p' : 'ad-out-n'}"><rect class="ad-hit" x="-22" y="-14" width="44" height="40"/>`
-        + `<rect class="ad-idbox" x="-14" y="-9" width="28" height="17" rx="3"/><text class="ad-id" y="3.8">${esc(d)}</text><text class="ad-lda" y="18"></text></g></g>`;
+        + `<rect class="ad-idbox" x="-14" y="-9" width="28" height="17" rx="3"/><text class="ad-id" y="3.8">${esc(d)}</text><text class="ad-app" x="${out > 0 ? 17 : -17}" y="3.5" text-anchor="${out > 0 ? 'start' : 'end'}"></text><text class="ad-lda" y="18"></text></g></g>`;
     }
   }
   for (const m of marks) {

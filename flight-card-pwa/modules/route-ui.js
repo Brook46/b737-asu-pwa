@@ -8,15 +8,15 @@
 // before departure until arrival (autoUpdate, called on the app's 10-minute
 // tick) — so whatever was last fetched is on the device for the flight.
 
-import * as storage from './storage.js?v=373';
-import * as ri from './route-info.js?v=373';
-import { legTs, nearestHm, legPlanActual } from './dates.js?v=373';
-import * as wxm from './wx.js?v=373';
-import * as nb from './notam-brief.js?v=373';
-import { toast, showOverlay, hideOverlay, raiseOverlay } from './ui.js?v=373';
-import * as plan from './plan-route.js?v=373';
-import * as ely from './ely-traffic.js?v=373';
-import * as al from './altn.js?v=373';
+import * as storage from './storage.js?v=378';
+import * as ri from './route-info.js?v=378';
+import { legTs, nearestHm, legPlanActual } from './dates.js?v=378';
+import * as wxm from './wx.js?v=378';
+import * as nb from './notam-brief.js?v=378';
+import { toast, showOverlay, hideOverlay, raiseOverlay } from './ui.js?v=378';
+import * as plan from './plan-route.js?v=378';
+import * as ely from './ely-traffic.js?v=378';
+import * as al from './altn.js?v=378';
 
 const FRESH_MS = 15 * 60 * 1000;
 const H = 3600000;
@@ -112,7 +112,7 @@ let avoidMod = null;
 const avoidMemo = new Map();
 async function avoidFor(a, b, keep) {
   try {
-    avoidMod ||= await import('./avoid.js?v=373');
+    avoidMod ||= await import('./avoid.js?v=378');
     const k = `${a.lat.toFixed(2)},${a.lon.toFixed(2)}>${b.lat.toFixed(2)},${b.lon.toFixed(2)}`;
     if (avoidMemo.has(k)) return avoidMemo.get(k);
     const r = avoidMod.avoidRoute(a, b);
@@ -1086,6 +1086,7 @@ function runwayDiagram(c) {
   // sideways, until it clears every label already placed.
   const placed = [];
   const selId = selEnd.get(ap.icao) || bestEnd;
+  const appOut = new Set((c.r.flags && c.r.flags.ilsOutEnds) || []);
   for (const e of endLabels) {
     let pos = null;
     outer: for (const dist of [18, 32, 46, 60, 74]) {
@@ -1108,6 +1109,7 @@ function runwayDiagram(c) {
     labels.push(`<g class="rd-end${isSel ? ' is-sel' : ''}${isBest ? ' is-best' : ''}" data-rw-end="${esc(e.id)}" transform="translate(${pos[0].toFixed(1)},${pos[1].toFixed(1)}) rotate(${e.ang.toFixed(1)})">
         <rect x="-14" y="-9" width="28" height="17" rx="3" class="rd-idbox"/>
         <text y="3.8" class="rd-id">${esc(e.id)}</text>
+        ${appLabelSvg(ri.approachBest(ap.app, e.id, appOut), 'rd-app', (e.d[0] * Math.cos(e.ang * Math.PI / 180) + e.d[1] * Math.sin(e.ang * Math.PI / 180)) >= 0 ? 1 : -1)}
         <text y="18" class="rd-lda">LDA ${fmt(e.lda)}</text></g>`);
   }
   const w = c.r.wind && c.r.wind.src ? c.r.wind : c.r.wx;
@@ -1249,6 +1251,16 @@ function atisRunwayInUse(text, ends, end) {
   const m = want.exec(T) || /\bRWYS?\s*(?:IN USE\s*)?(\d{2}[LRC]?)/.exec(T);
   return m && ids.has(m[1]) ? m[1] : '';
 }
+// Every landing runway the ATIS names: "ARR RWY 27R AND 26L", "EXPECT ILS 27R
+// AND ILS 26L" — stopping where the departure part starts.
+export function atisLandingRunways(text, ids) {
+  const T = String(text || '').toUpperCase(), out = new Set();
+  for (const m of T.matchAll(/\b(?:ARR(?:IVALS?)?|LDG|LANDING|APCH|APPROACH|EXPECT|ILS|RNP|VOR|LOC)\b[^\n]*/g)) {
+    const span = m[0].split(/\b(?:DEP(?:ARTURES?)?|TKOF|TAKE-?OFF|SID)\b/)[0];
+    for (const r of span.matchAll(/\b([0-3]\d[LCR]?)\b/g)) if (ids.has(r[1])) out.add(r[1]);
+  }
+  return [...out];
+}
 // What the ATIS window's diagram needs: the wind (true, with where it came
 // from), the runway in use per the ATIS, and every runway end with its
 // heading and LDA. rwyWindHtml() then gives the chosen end's components.
@@ -1267,7 +1279,7 @@ function tafWindAt(raw, ts) {
   }
   return best;
 }
-export async function atisWindInfo(code, { atis = '', metar = '', taf = '', when = NaN, end = 'arr' } = {}) {
+export async function atisWindInfo(code, { atis = '', metar = '', taf = '', when = NaN, end = 'arr', notamOut = [] } = {}) {
   let ap = null;
   try { ap = ri.findAirport(await ri.loadDb(), code); } catch {}
   if (!ap) return null;
@@ -1277,7 +1289,14 @@ export async function atisWindInfo(code, { atis = '', metar = '', taf = '', when
   let w = aw || mw || tw;
   const src = aw ? 'ATIS' : mw ? 'METAR' : tw ? 'TAF' : '';
   if (w && w.mag && w.wdir != null) w = { ...w, wdir: Math.round((w.wdir + variationOf(ends) + 360) % 360) };
-  return { w, src, inUse: atisRunwayInUse(atis, ends, end), ends };
+  // Best approach per end, the ILS skipped where the ATIS or a NOTAM says it's out.
+  const out = new Set([...ri.ilsOutEnds([atis]), ...notamOut]);
+  const app = {};
+  if (ap.app) for (const e of Object.keys(ap.app)) app[e] = ri.approachBest(ap.app, e, out);
+  const inUse = atisRunwayInUse(atis, ends, end);
+  const landing = end === 'dep' ? (inUse ? [inUse] : []) : atisLandingRunways(atis, new Set(ends.map(e => e.id)));
+  if (inUse && !landing.includes(inUse)) landing.unshift(inUse);
+  return { w, src, inUse, landing, ends, app };
 }
 // The wind's own strength band (g y o r) for a wind object, for app.js.
 export function windSpeedBand(w) { return w ? ri.speedBand(w.wspd, w.wgst) : ''; }
@@ -1294,6 +1313,14 @@ export function rwyWindHtml(info, id) {
     <div class="ad-wp-lim">${limTxt(P.lim)}</div>`;
 }
 
+// The best approach under a runway number on a drawing: "CAT I"; orange
+// when the ILS is out (ATIS / NOTAM) and this is the next best.
+// In line with the number, on the side away from the runway: "26 CAT I".
+export function appLabelSvg(b, cls, side = 1) {
+  if (!b || !b.txt) return '';
+  const tone = b.down ? 'is-down' : b.lv === 3 ? 'is-3' : b.lv === 2 ? 'is-ils' : '';
+  return `<text x="${side * 17}" y="3.5" text-anchor="${side > 0 ? 'start' : 'end'}" class="${cls}${tone ? ' ' + tone : ''}">${esc(b.txt)}</text>`;
+}
 function runwayPanel(c, m) {
   const ap = c.ap, w = c.r.wind && c.r.wind.src ? c.r.wind : c.r.wx;
   const ends = runwayEnds(ap);
@@ -1337,7 +1364,7 @@ function runwayPanel(c, m) {
         ${sel.hdg != null ? `${String(Math.round(sel.hdg)).padStart(3, '0')}°T · ` : ''}LDA <b>${fmt(sel.lda)} ft</b>${sel.disp ? ` (threshold displaced ${fmt(sel.disp)} ft)` : ''}
         · ${sel.r[2] || '—'} ft wide${surfaceText(sel.r) ? ' · ' + esc(surfaceText(sel.r)) : ''}${sel.r[4] ? ' · lit' : ''}${sel.r[1] < 5500 ? ' · <span class="wx-r">too short for a 737</span>' : ''}</div>
       <div>${windLine}</div>
-      <div class="rw-sub"><b>Approaches:</b> ${ilsHint ? `an ILS / LOC to RWY ${esc(sel.id)} is named in a NOTAM — ` : ''}approach types and CAT I-II-III aren't in any free data — check the chart.</div>
+      ${ap.app ? '' : `<div class="rw-sub"><b>Approaches:</b> ${ilsHint ? `an ILS / LOC to RWY ${esc(sel.id)} is named in a NOTAM — ` : ''}not in the data for ${esc(ap.icao)} — check the chart.</div>`}
       <div class="rw-sub"><b>Navaids at ${esc(ap.icao)}:</b> ${nav}</div>
       ${m.notamsOff ? '' : (() => {
         const ls = nb.briefs(mentions, c.eta, 3600e3, { lat: ap.lat, lon: ap.lon });
@@ -1687,7 +1714,7 @@ async function saveDiagrams(leg) {
   if (contextFor(leg, legTs(leg.dep_date, leg.dep_time, leg.dep_year)) !== 'plan') return;
   diagramsBusy = true;
   try {
-    const ad = await import('./atis-diagram.js?v=373');
+    const ad = await import('./atis-diagram.js?v=378');
     for (const ap of await endAirports(leg)) {
       if (ad.hasGeo(ap.icao)) continue;
       await ad.airportGeo(ap.icao, ap.lat, ap.lon).catch(() => null);
@@ -1713,7 +1740,7 @@ export async function readiness(leg) {
   }
   let noMap = [];
   try {
-    const ad = await import('./atis-diagram.js?v=373');
+    const ad = await import('./atis-diagram.js?v=378');
     noMap = (await endAirports(leg)).filter(ap => !ad.hasGeo(ap.icao)).map(ap => ap.icao);
   } catch {}
   return {
@@ -2318,7 +2345,7 @@ async function paintCpdlc(g) {
   const el = $('ri-cpdlc');
   if (!el) return;
   if (!state) { el.hidden = true; return; }
-  try { cpdlcMod ||= await import('./cpdlc.js?v=373'); } catch { el.hidden = true; return; }
+  try { cpdlcMod ||= await import('./cpdlc.js?v=378'); } catch { el.hidden = true; return; }
   const m = state.model, B = m.B;
   const air = !!(g && g.airborne);
   const tag = (id) => {

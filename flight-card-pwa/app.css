@@ -4385,12 +4385,24 @@ div.airport-notes.mynote-body { flex: 1 1 auto; min-height: 30vh; max-height: no
 
 /* ---- Social note: changed since Got it (social-changes.js) ---- */
 .soc-changed {
-  display: flex; align-items: center; gap: 8px;
+  display: block;
   margin: 0 0 8px; padding: 6px 6px 6px 10px;
   border: 1px solid rgba(249, 115, 22, .55); border-radius: 12px;
   background: rgba(249, 115, 22, .12);
 }
 .soc-changed.hidden { display: none; }
+.soc-changed-top { display: flex; align-items: center; gap: 8px; }
+.soc-chg-list { display: flex; flex-direction: column; gap: 2px; margin: 4px 4px 2px 0; border-top: 1px solid rgba(249, 115, 22, .35); padding-top: 4px; }
+.soc-chg-item { text-align: start; background: none; border: 0; padding: 4px 2px; font: inherit; font-size: 14px; line-height: 1.35; color: var(--fg); cursor: pointer; border-radius: 6px; unicode-bidi: plaintext; }
+.soc-chg-item:active { background: rgba(249, 115, 22, .18); }
+.soc-chg-lead { color: var(--fg-mute); }
+.soc-chg-new { background: rgba(249, 115, 22, .25); box-shadow: inset 0 -2px 0 #f97316; border-radius: 2px; font-weight: 600; }
+.soc-chg-del { color: var(--fg-dim); text-decoration: line-through; text-decoration-color: #f97316; }
+.soc-chg-more { font-size: 12px; color: var(--fg-mute); padding: 2px; }
+.soc-new .note-img { outline: 3px solid #f97316; outline-offset: 2px; }
+@keyframes soc-flash { 0%, 60% { background: rgba(249, 115, 22, .6); } 100% { background: rgba(249, 115, 22, .22); } }
+.soc-new.soc-flash { animation: soc-flash 1.2s ease-out; }
+del.soc-del.soc-flash::before { background: rgba(249, 115, 22, .45); }
 .soc-changed-go {
   flex: 1 1 auto; min-width: 0; text-align: start;
   background: none; border: 0; padding: 4px 0; color: var(--fg); font: inherit; cursor: pointer;
@@ -5774,3 +5786,12 @@ html.notes-split .mynotes-curname { display: inline; }
 .airport-info .ai-x { color: var(--danger); font-weight: 650; }
 .airport-info .ai-src { margin: 5px 0 0; font-size: 10.5px; color: var(--fg-mute); }
 .airport-info .ai-src.is-old { color: var(--warn); }
+
+/* Best approach under a runway number on the drawings (AIP data) */
+.rd-app, .atis-diagram .ad-app { fill: var(--fg-mute); font-size: 9.5px; font-weight: 750; letter-spacing: .02em; pointer-events: none;
+  paint-order: stroke; stroke: var(--bg-sunk); stroke-width: 2.5px; stroke-linejoin: round; }
+.rd-app { stroke: var(--bg-elev); }
+.rd-app.is-3, .atis-diagram .ad-app.is-3 { fill: var(--good); }
+.rd-app.is-ils, .atis-diagram .ad-app.is-ils { fill: var(--accent); }
+.rd-app.is-down, .atis-diagram .ad-app.is-down { fill: var(--warn); }
+.atis-diagram.has-inuse:not(.is-zoomed) .ad-end:not(.is-sel):not(.is-ldg) .ad-app { display: none; }
