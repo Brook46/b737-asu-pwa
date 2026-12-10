@@ -4328,6 +4328,8 @@ div.airport-notes.mynote-body { flex: 1 1 auto; min-height: 30vh; max-height: no
 .cn-search input { flex: 1; min-width: 0; border: 0; background: none; color: var(--fg); font: inherit; font-size: 15px; padding: 9px 0; -webkit-appearance: none; appearance: none; }
 .cn-search input:focus { outline: none; }
 .cn-list { display: flex; flex-direction: column; gap: 6px; }
+.cn-sub { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--fg-mute); margin: 10px 2px 4px; }
+.cn-sub:first-child { margin-top: 2px; }
 .cn-row {
   display: grid; grid-template-columns: minmax(120px, 34%) minmax(0, 1fr); gap: 12px; align-items: center; text-align: left;
   border: 0; border-left: 4px solid var(--sw); background: var(--bg-elev); color: var(--fg);

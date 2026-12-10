@@ -8,9 +8,9 @@
 // they follow them onto every flight; the Brief tints the name with the
 // colour. Changes go out as `fc:crew-changed` for the Brief to repaint.
 
-import * as storage from './storage.js?v=372';
-import { CREW_COLORS, crewColor } from './crew.js?v=372';
-import { showOverlay, hideOverlay, raiseOverlay } from './ui.js?v=372';
+import * as storage from './storage.js?v=373';
+import { CREW_COLORS, crewColor } from './crew.js?v=373';
+import { showOverlay, hideOverlay, raiseOverlay } from './ui.js?v=373';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c =>
@@ -62,27 +62,43 @@ function paintLegend() {
   }).join('')}</div>`;
 }
 
-function listRows() {
+// The crew of the flight on the Brief: its names carry a note button.
+function flightCrew() {
+  return [...new Set([...document.querySelectorAll('.crew-note-add[data-crew-name]')].map(b => b.dataset.crewName).filter(Boolean))];
+}
+const match = (p) => {
   const q = query.trim().toLowerCase();
+  return (!filter || p.color === filter) && (!q || `${p.name} ${p.nickname || ''} ${p.note || ''}`.toLowerCase().includes(q));
+};
+function listRows() {
+  const here = new Set(flightCrew());
   return storage.allCrew()
-    .filter(p => p.name !== sel && (p.note || p.color))
-    .filter(p => !filter || p.color === filter)
-    .filter(p => !q || `${p.name} ${p.nickname} ${p.note}`.toLowerCase().includes(q))
+    .filter(p => p.name !== sel && !here.has(p.name) && (p.note || p.color))
+    .filter(match)
     .sort((a, b) => storage.displayCrew(a.name).localeCompare(storage.displayCrew(b.name)));
 }
+// This flight's crew, in Brief order — with a note or not (tap to add one).
+function flightRows() {
+  return flightCrew().filter(n => n !== sel)
+    .map(n => storage.getCrew(n) || { name: n, note: '', color: '', nickname: '' })
+    .filter(match);
+}
+function row(p) {
+  const c = crewColor(p.color);
+  const first = String(p.note || '').split('\n')[0];
+  return `<button type="button" class="cn-row" data-cn-pick="${esc(p.name)}" style="--sw:${c ? c.hex : 'transparent'}">
+      <span class="cn-row-n"><b>${esc(storage.displayCrew(p.name))}</b></span>
+      <span class="cn-row-t" dir="auto">${esc(first) || '<i>no note — tap to add</i>'}</span>
+    </button>`;
+}
 function paintList() {
-  const rows = listRows();
-  if (!rows.length) {
+  const fl = flightRows(), rows = listRows();
+  const flight = fl.length ? `<div class="cn-sub">This flight</div>${fl.map(row).join('')}` : '';
+  const rest = rows.length ? `${fl.length ? '<div class="cn-sub">Everyone else</div>' : ''}${rows.map(row).join('')}` : '';
+  if (!flight && !rest) {
     return `<p class="cn-empty">${query || filter ? 'Nobody matches.' : 'Notes and colours you give crew members are listed here.'}</p>`;
   }
-  return rows.map(p => {
-    const c = crewColor(p.color);
-    const first = String(p.note || '').split('\n')[0];
-    return `<button type="button" class="cn-row" data-cn-pick="${esc(p.name)}" style="--sw:${c ? c.hex : 'transparent'}">
-        <span class="cn-row-n"><b>${esc(storage.displayCrew(p.name))}</b></span>
-        <span class="cn-row-t" dir="auto">${esc(first) || '<i>no note</i>'}</span>
-      </button>`;
-  }).join('');
+  return flight + rest;
 }
 
 function paint() {
