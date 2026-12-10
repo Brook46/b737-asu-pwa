@@ -490,3 +490,19 @@ test('filed route: a namesake near the great circle (STEPA by Belgrade) does not
   assert.deepEqual(r.pts.map(p => p.n), ['LLBG', 'SUVAS', 'RIPLI', 'BITLA', 'DOBAR', 'BAXON', 'GIBLO', 'TINIL', 'LFPG']);
   assert.deepEqual(r.missing, ['STEPA', 'ANIDE']);
 });
+
+// Social note said "changed" but showed nothing: a change of spacing only
+// (Apple Notes adds/drops blank lines) was counted, with nothing to mark.
+test('Social changes: spacing-only edits are not an update; real ones are listed', async () => {
+  const mem = {};
+  globalThis.localStorage ??= { getItem: k => mem[k] ?? null, setItem: (k, v) => { mem[k] = String(v); }, removeItem: k => { delete mem[k]; } };
+  const sc = await import('../flight-card-pwa/modules/social-changes.js');
+  localStorage.removeItem('fc.social.changes');
+  assert.equal(sc.record({ LFPG: 'Gate K\nAPU ok' }, { LFPG: 'Gate K\n\nAPU ok \n' }), 0);
+  assert.equal(sc.get('LFPG'), null);
+  assert.equal(sc.record({ LFPG: 'Gate K\nAPU ok' }, { LFPG: 'Gate L\nAPU ok until 2200' }), 1);
+  const cur = 'Gate L\nAPU ok until 2200';
+  const list = sc.summary(cur, sc.diff(sc.get('LFPG').base, cur));
+  assert.deepEqual(list.map(x => x.kind + (x.old ? x.old + '>' : '') + x.text), ['~K>L', '+until 2200']);
+  assert.equal(list[1].before, 'Gate L APU ok');
+});
