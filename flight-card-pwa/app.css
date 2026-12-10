@@ -360,7 +360,7 @@ body.is-past-leg #card-data {
 /* Flight time not typed yet (empty or the roster's): a soft red until entered. */
 /* The header block time: "BLOCK" inside the box, left of the time. */
 .hdr-block { position: relative; display: flex; flex: 1 1 0; min-width: 0; }
-.hdr-block .hdr-input { width: 100%; padding-left: 46px !important; padding-right: 46px !important; text-align: center; }
+.hdr-block .hdr-input { width: 100%; padding-left: 52px !important; padding-right: 52px !important; text-align: center; }
 /* A narrow box (phone): the label small above the time, both centred. */
 @media (max-width: 599px) {
   .hdr-block .hdr-input { padding: 14px 2px 0 !important; font-size: 12.5px; line-height: 16px; height: 32px; }
