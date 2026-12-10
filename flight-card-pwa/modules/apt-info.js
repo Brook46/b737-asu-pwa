@@ -5,7 +5,7 @@
 // only — national AIPs, the airport operators' own published regulations,
 // and (marked older) Boeing's airport noise pages. No company documents.
 // Elevation from data/divdb.json (OurAirports, public domain).
-import { loadDb } from './route-info.js?v=378';
+import { loadDb } from './route-info.js?v=379';
 
 let infoP = null;
 function loadInfo() {
