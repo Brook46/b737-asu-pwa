@@ -9,9 +9,9 @@
 //   history:  [ same shape as current, latest first, capped to HISTORY_MAX ]
 // }
 
-import { flipName } from './roster.js?v=383';
-import { dateTs, legTs } from './dates.js?v=383';
-import { CREW_KEYS, CREW_FIELDS, EXTRA_CPT_KEYS, EXTRA_FO_KEYS, CABIN_KEYS, intoSlots } from './crew.js?v=383';
+import { flipName } from './roster.js?v=384';
+import { dateTs, legTs } from './dates.js?v=384';
+import { CREW_KEYS, CREW_FIELDS, EXTRA_CPT_KEYS, EXTRA_FO_KEYS, CABIN_KEYS, intoSlots } from './crew.js?v=384';
 // The relief-pilot slots before v18 (see the v18 migration).
 const RELIEF_KEYS = ['rp1', 'rp2', 'rp3'];
 
@@ -313,10 +313,27 @@ function read() {
   cache.imported = Array.isArray(cache.imported) ? cache.imported : [];
   cache.duties   = Array.isArray(cache.duties) ? cache.duties : [];
   if (!cache.crew || typeof cache.crew !== 'object') cache.crew = {};
+  if (dropBadTails(cache)) scheduleWrite();
   // The pilot's own named notes (Notes tab) — general, not tied to an
   // airport. First time: a few empty ones to start from.
   if (!Array.isArray(cache.myNotes)) cache.myNotes = ['LVP', 'MEL', 'Diversion', 'Radio'].map((name, i) => ({ id: 'n' + (i + 1), name, html: '' }));
   return cache;
+}
+
+// Placeholder tails the roster once gave as aircraft ("B3"): removed from
+// every saved leg. Same rule as roster.js badTail.
+function badTailCode(t) { const r = String(t || '').trim().toUpperCase(); return !!r && /^[A-Z0-9]{1,3}$/.test(r) && !/^[A-Z]{3}$/.test(r); }
+function dropBadTails(s) {
+  let n = 0;
+  const fix = (leg) => {
+    if (!leg || typeof leg !== 'object') return;
+    if (badTailCode(leg.tail)) { leg.tail = ''; n++; }
+    if (leg.dataCard && badTailCode(leg.dataCard.tail)) { leg.dataCard.tail = ''; n++; }
+  };
+  fix(s.current); (s.current.legs || []).forEach(fix);
+  for (const h of s.history) { fix(h); (h.legs || []).forEach(fix); }
+  s.imported.forEach(fix);
+  return n > 0;
 }
 
 function migrate(s) {
