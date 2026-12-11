@@ -602,3 +602,35 @@ test('roster: a placeholder like B3 is not a tail; three letters are 4X-', async
   const r = ro.parseRoster('Slip details (UTC):\n1) 0340 B3 ZRH-TLV [31.10 08:00 - 31.10 11:45 , 03:45 Hrs]\n2) 0343 EKK TLV-ZRH [29.10 06:00 - 29.10 10:13 , 04:13 Hrs]', { anchorMs: Date.UTC(2026, 9, 29) });
   assert.deepEqual(r.flights.map(f => f.tail), ['', '4X-EKK']);
 });
+// Pay check: the agreement's payments in pay hours (synthetic rule values —
+// the real rules file never goes in the repo).
+test('pay check: night quickies running, night landings, late landing, Moscow, Friday sim, questions', async () => {
+  const pay = await import(M + 'pay.js');
+  const rules = { app: 'flightcard-pay-rules', hourDivisor: 10, creditDays: [[0, 9999, 1]], comp: {
+    nightQuickie3: { sec: 'A', h: 1 }, nightLandings: { sec: 'B', h: 2, from: '03:01', to: '07:59', fromNo: 3 },
+    lateLanding: { sec: 'C', h: 0.5 }, moscow: { sec: 'D', h: 3, airports: ['SVO'] }, simFridayEve: { sec: 'E', h: 4 },
+    twoWeekends: { sec: 'F', h: 5 }, other: { title: 'Other', h: null, manual: true } } };
+  const L = (flight, dep, arr, dd, dt, ad, at, extra = {}) => ({ flight, dep, arr, dep_date: dd, dep_time: dt, arr_date: ad, arr_time: at, dep_year: '2026', arr_year: '2026', dataCard: {}, ...extra });
+  const legs = [];
+  for (const d of [3, 4, 5]) {
+    const a = String(d).padStart(2, '0'), b = String(d + 1).padStart(2, '0');
+    legs.push(L('541', 'TLV', 'ATH', `${a}.11`, '23:00', `${b}.11`, '00:30'));
+    legs.push(L('542', 'ATH', 'TLV', `${b}.11`, '02:30', `${b}.11`, '04:30', d === 5 ? { dataCard: { off_block: '02:30', on_block: '05:30' } } : {}));
+  }
+  legs.push(L('605', 'TLV', 'SVO', '20.11', '08:00', '20.11', '12:00'), L('606', 'SVO', 'TLV', '20.11', '13:00', '20.11', '17:00'));
+  const duties = [{ kind: 'sim', allDay: false, code: 'SIM', start: Date.UTC(2026, 10, 13, 6), end: Date.UTC(2026, 10, 13, 10) }];
+  const run = (answers = {}, manual = []) => pay.monthReport({ legs, duties, rules, card: { base: 1000 }, year: 2026, month: 11, now: Date.UTC(2026, 11, 1), answers, manual }).extra;
+  const x = run();
+  const by = (id) => x.items.filter(i => i.id === id);
+  assert.equal(by('nightQuickie3').length, 1);
+  assert.equal(by('nightLandings').length, 1);
+  assert.equal(by('lateLanding')[0].h, 0.5);
+  assert.equal(by('moscow').length, 1);
+  assert.equal(by('simFridayEve').length, 1);
+  assert.equal(x.hourly, 100);
+  assert.equal(x.hours, 1 + 2 + 0.5 + 3 + 4);
+  assert.equal(x.open, 2);   // two weekends running, twice: asked, not counted
+  const y = run({ [by('twoWeekends')[0].key]: true }, [{ id: 'other', note: 'x', h: 2, at: 1 }]);
+  assert.equal(y.hours, x.hours + 5 + 2);
+  assert.equal(y.amount, y.hours * 100);
+});

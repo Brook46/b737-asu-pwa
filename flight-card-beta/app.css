@@ -5820,3 +5820,22 @@ html.notes-split .mynotes-curname { display: inline; }
   .ri-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 18px; align-items: start; }
   .ri-col > h5:first-child { margin-top: 10px; }
 }
+
+/* Pay check: the agreement's payments (pay hours), questions, own cases. */
+.pay-peak { display: flex; align-items: center; gap: 8px; margin: 4px 2px 10px; font-weight: 600; }
+.pay-peak input { width: 20px; height: 20px; }
+.pay-extra { margin-bottom: 14px; }
+.pay-total-top { margin-top: 4px; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.pay-x-list { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.pay-x { display: flex; justify-content: space-between; gap: 12px; padding: 10px 12px; opacity: .72; }
+.pay-x + .pay-x { border-top: 1px solid var(--line); }
+.pay-x.is-on, .pay-x:has(.pay-x-q) { opacity: 1; }
+.pay-x-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pay-x-t { font-weight: 700; }
+.pay-x-q { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; color: var(--warn); font-weight: 600; }
+.pay-yn { display: inline-flex; gap: 6px; }
+.pay-yn .btn { padding: 4px 14px; min-height: 0; }
+.pay-x-amt { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pay-x-amt .btn { padding: 0 8px; min-height: 0; }
+.pay-add { margin-top: 10px; }
+.pay-add summary { cursor: pointer; color: var(--accent); font-weight: 600; padding: 6px 2px; }
