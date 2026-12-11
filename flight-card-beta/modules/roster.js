@@ -19,8 +19,8 @@
 //
 // Public API: parseRoster(text) → { flights, cpt, fo } | null
 
-import { yearNear } from './dates.js?v=383';
-import { CABIN_SLOTS, CREW_FIELDS, EXTRA_CPT_KEYS, EXTRA_FO_KEYS, intoSlots } from './crew.js?v=383';
+import { yearNear } from './dates.js?v=384';
+import { CABIN_SLOTS, CREW_FIELDS, EXTRA_CPT_KEYS, EXTRA_FO_KEYS, intoSlots } from './crew.js?v=384';
 
 const ROSTER_MARKERS = [
   /\bSlip\s+details\b/i,
@@ -115,9 +115,17 @@ export function flipName(s) {
 
 // Normalise an Israeli 3-letter registration suffix (e.g. "EHE") into "4X-EHE".
 // Other strings come through unchanged.
+// A tail is three letters (EKK → 4X-EKK) or a full registration. A short
+// code with a digit or under three letters ("B3") is a feed placeholder,
+// not an aircraft: no tail.
+export function badTail(raw) {
+  const r = String(raw || '').trim().toUpperCase();
+  return !!r && /^[A-Z0-9]{1,3}$/.test(r) && !/^[A-Z]{3}$/.test(r);
+}
 function normaliseTail(raw) {
   const r = String(raw || '').trim().toUpperCase();
-  if (/^[A-Z]{2,3}$/.test(r) && r.length === 3) return `4X-${r}`;
+  if (badTail(r)) return '';
+  if (/^[A-Z]{3}$/.test(r)) return `4X-${r}`;
   return r;
 }
 

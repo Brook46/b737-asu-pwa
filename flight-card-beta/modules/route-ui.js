@@ -8,15 +8,15 @@
 // before departure until arrival (autoUpdate, called on the app's 10-minute
 // tick) — so whatever was last fetched is on the device for the flight.
 
-import * as storage from './storage.js?v=383';
-import * as ri from './route-info.js?v=383';
-import { legTs, nearestHm, legPlanActual } from './dates.js?v=383';
-import * as wxm from './wx.js?v=383';
-import * as nb from './notam-brief.js?v=383';
-import { toast, showOverlay, hideOverlay, raiseOverlay } from './ui.js?v=383';
-import * as plan from './plan-route.js?v=383';
-import * as ely from './ely-traffic.js?v=383';
-import * as al from './altn.js?v=383';
+import * as storage from './storage.js?v=384';
+import * as ri from './route-info.js?v=384';
+import { legTs, nearestHm, legPlanActual } from './dates.js?v=384';
+import * as wxm from './wx.js?v=384';
+import * as nb from './notam-brief.js?v=384';
+import { toast, showOverlay, hideOverlay, raiseOverlay } from './ui.js?v=384';
+import * as plan from './plan-route.js?v=384';
+import * as ely from './ely-traffic.js?v=384';
+import * as al from './altn.js?v=384';
 
 const FRESH_MS = 15 * 60 * 1000;
 const H = 3600000;
@@ -112,7 +112,7 @@ let avoidMod = null;
 const avoidMemo = new Map();
 async function avoidFor(a, b, keep) {
   try {
-    avoidMod ||= await import('./avoid.js?v=383');
+    avoidMod ||= await import('./avoid.js?v=384');
     const k = `${a.lat.toFixed(2)},${a.lon.toFixed(2)}>${b.lat.toFixed(2)},${b.lon.toFixed(2)}`;
     if (avoidMemo.has(k)) return avoidMemo.get(k);
     const r = avoidMod.avoidRoute(a, b);
@@ -847,6 +847,7 @@ const PHON = { A: 'ALPHA', B: 'BRAVO', C: 'CHARLIE', D: 'DELTA', E: 'ECHO', F: '
 // { key: 'TWY:AZ3' | 'RWY:18L' | 'EXIT:L3' | 'GATE:12' | 'ILS:32R', kind,
 // ref, label } — and each is a tappable span (data-atis-ref) the airport
 // diagram can light up with it (atis-diagram.js).
+const PHON_LETTER = Object.fromEntries([...Object.entries(PHON).map(([l, w]) => [w, l]), ['ALFA', 'A'], ['JULIETT', 'J'], ['WHISKY', 'W'], ['X-RAY', 'X']]);
 export function atisRefKey(kind, ref) { return `${kind}:${String(ref).toUpperCase().replace(/[-\s]/g, '')}`; }
 function colourAtis(text, rwys, letter = '', items = null) {
   const L = String(letter || '').toUpperCase().slice(0, 1);
@@ -866,17 +867,24 @@ function colourAtis(text, rwys, letter = '', items = null) {
   const pieces = String(text || '').split(/(\s+)/);
   for (const tok of pieces) {
     const W0 = tok.toUpperCase().replace(/^[(]+|[.,;:)]+$/g, '');
-    if (/^(TWYS?|TAXIWAYS?|EXITS?|RWYS?|RUNWAYS?|STANDS?|GATES?|APRON)$/.test(W0)) {
+    // Holding points: "HLDG POINT WHISKY 2", "HOLDING POSITION W2".
+    if (/^(HP|HPS)$/.test(W0) || (/^(POINTS?|POSITIONS?)$/.test(W0) && /^(HLDG|HOLDING|HOLD)$/.test(prevW))) { twy = []; twyKind = 'HP'; }
+    else if (/^(TWYS?|TAXIWAYS?|EXITS?|RWYS?|RUNWAYS?|STANDS?|GATES?|APRON)$/.test(W0)) {
       twy = [];
       twyKind = /^T/.test(W0) ? 'TWY' : /^E/.test(W0) ? 'EXIT' : /^R/.test(W0) ? 'RWY' : /^G/.test(W0) ? 'GATE' : /^S/.test(W0) ? 'STAND' : 'APRON';
     }
-    else if (twy && (/^[A-Z]{1,2}\d{0,3}[A-Z]?$/.test(W0) || /^\d{1,3}[LRC]?$/.test(W0)) && !/^(AND|OR|TO|BTN|BETWEEN|CLSD|CLOSED|FOR|DUE|WIP|ON|AT|IN)$/.test(W0)) twy.push(out.length);
+    // A name spoken as a word and a number (WHISKY 2) is one name, W2.
+    else if (twy && /^\d{1,3}[A-Z]?$/.test(W0) && twy.length && twy.at(-1).word && twy.at(-1).idx.length === 1) { const t = twy.at(-1); t.idx.push(out.length); t.ref += W0; }
+    else if (twy && PHON_LETTER[W0]) twy.push({ idx: [out.length], ref: PHON_LETTER[W0], word: true });
+    else if (twy && (/^[A-Z]{1,2}\d{0,3}[A-Z]?$/.test(W0) || /^\d{1,3}[LRC]?$/.test(W0)) && !/^(AND|OR|TO|BTN|BETWEEN|CLSD|CLOSED|FOR|DUE|WIP|ON|AT|IN)$/.test(W0)) twy.push({ idx: [out.length], ref: W0 });
     if (twy && /^(CLSD|CLOSED|U\/S)$/.test(W0) && !(ils && ils.rwy)) {
-      for (const i of twy) {
-        const ref = out[i].replace(/<[^>]+>/g, '').replace(/[.,;:()]/g, '');
+      // A bare spoken letter with no number (… WHISKY CLSD) is still a name.
+      for (const t of twy) {
+        const ref = t.ref.replace(/[.,;:()]/g, '');
         const key = atisRefKey(twyKind, ref);
-        put({ key, kind: twyKind, ref, label: `${twyKind === 'TWY' ? 'Taxiway' : twyKind === 'RWY' ? 'Runway' : twyKind[0] + twyKind.slice(1).toLowerCase()} ${ref} closed` });
-        out[i] = `<span class="wx-o atis-ref" data-atis-ref="${esc(key)}">${out[i]}</span>`;
+        const what = twyKind === 'TWY' ? 'Taxiway' : twyKind === 'RWY' ? 'Runway' : twyKind === 'HP' ? 'Holding point' : twyKind[0] + twyKind.slice(1).toLowerCase();
+        put({ key, kind: twyKind, ref, label: `${what} ${ref} closed` });
+        for (const i of t.idx) out[i] = `<span class="wx-o atis-ref" data-atis-ref="${esc(key)}">${out[i]}</span>`;
       }
       twy = null;
     }
@@ -1717,7 +1725,7 @@ async function saveDiagrams(leg) {
   if (contextFor(leg, legTs(leg.dep_date, leg.dep_time, leg.dep_year)) !== 'plan') return;
   diagramsBusy = true;
   try {
-    const ad = await import('./atis-diagram.js?v=383');
+    const ad = await import('./atis-diagram.js?v=384');
     for (const ap of await endAirports(leg)) {
       if (ad.hasGeo(ap.icao)) continue;
       await ad.airportGeo(ap.icao, ap.lat, ap.lon).catch(() => null);
@@ -1743,7 +1751,7 @@ export async function readiness(leg) {
   }
   let noMap = [];
   try {
-    const ad = await import('./atis-diagram.js?v=383');
+    const ad = await import('./atis-diagram.js?v=384');
     noMap = (await endAirports(leg)).filter(ap => !ad.hasGeo(ap.icao)).map(ap => ap.icao);
   } catch {}
   return {
@@ -2348,7 +2356,7 @@ async function paintCpdlc(g) {
   const el = $('ri-cpdlc');
   if (!el) return;
   if (!state) { el.hidden = true; return; }
-  try { cpdlcMod ||= await import('./cpdlc.js?v=383'); } catch { el.hidden = true; return; }
+  try { cpdlcMod ||= await import('./cpdlc.js?v=384'); } catch { el.hidden = true; return; }
   const m = state.model, B = m.B;
   const air = !!(g && g.airborne);
   const tag = (id) => {

@@ -576,3 +576,29 @@ test('ATIS landing runways: both of a pair, not the departure ones or the RSCD l
   const atis = '0742Z\nEXPECT 1W ILS 27R AND 1W ILS 26L\nARR RWY 27R AND 26L DEP RWY 27L AND 26R SID 7A\n/RSCD\n27R 555 0137 Z WET WET WET\n27L 555 0152 Z WET';
   assert.deepEqual(ru.atisLandingRunways(atis, ids).sort(), ['26L', '27R']);
 });
+// LLBG ATIS "HLDG POINT WHISKY 2 CLSD" wasn't on the map: holding points,
+// spoken names (WHISKY 2 → W2).
+test('ATIS: a closed holding point spoken as WHISKY 2 is W2, marked on the map', async () => {
+  const { readFileSync } = await import('node:fs');
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (u) => ({ ok: true, json: async () => JSON.parse(readFileSync(new URL('../flight-card-pwa/' + String(u).replace(/^\.\//, '').replace(/\?.*$/, ''), import.meta.url), 'utf8')) });
+  try {
+    const ru = await import(M + 'route-ui.js');
+    const items = [];
+    const r = await ru.colouredWx('LLBG', { atis: 'ARR RWY 21.\nHLDG POINT WHISKY 2 CLSD.\nCLEARANCE DELIVERY IS OPERATING ON 121 DECIMAL 950.', items });
+    assert.deepEqual(items.map(i => [i.key, i.label]), [['HP:W2', 'Holding point W2 closed']]);
+    assert.equal((r.atis.match(/data-atis-ref="HP:W2"/g) || []).length, 2);
+    const t = [];
+    await ru.colouredWx('LLBG', { atis: 'TWY ALPHA AND B3 CLSD.', items: t });
+    assert.deepEqual(t.map(i => i.key), ['TWY:A', 'TWY:B3']);
+  } finally { globalThis.fetch = realFetch; }
+});
+// Logbook search offered aircraft "B3": a roster placeholder taken as a tail.
+test('roster: a placeholder like B3 is not a tail; three letters are 4X-', async () => {
+  const ro = await import(M + 'roster.js');
+  assert.equal(ro.badTail('B3'), true);
+  assert.equal(ro.badTail('EKK'), false);
+  assert.equal(ro.badTail('4X-EKK'), false);
+  const r = ro.parseRoster('Slip details (UTC):\n1) 0340 B3 ZRH-TLV [31.10 08:00 - 31.10 11:45 , 03:45 Hrs]\n2) 0343 EKK TLV-ZRH [29.10 06:00 - 29.10 10:13 , 04:13 Hrs]', { anchorMs: Date.UTC(2026, 9, 29) });
+  assert.deepEqual(r.flights.map(f => f.tail), ['', '4X-EKK']);
+});
