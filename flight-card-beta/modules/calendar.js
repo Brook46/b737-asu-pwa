@@ -13,10 +13,11 @@
 // PWA side — the description's "Slip details (UTC)" line is the source
 // of truth for each leg's dep/arr times.
 
-import { parseIcal } from './ical.js?v=389';
-import { parseRoster } from './roster.js?v=389';
-import { WORKER_BASE } from './proxy.js?v=389';
-import { eventToDuty, mergeRuns, icalToMs } from './duties.js?v=389';
+import { parseIcal } from './ical.js?v=390';
+import { parseRoster } from './roster.js?v=390';
+import { WORKER_BASE } from './proxy.js?v=390';
+import { eventToDuty, mergeRuns, icalToMs } from './duties.js?v=390';
+import * as gapi from './gcal-api.js?v=390';
 
 const URL_STORAGE_KEY        = 'fc.gcal.url';
 const LAST_SYNC_STORAGE_KEY  = 'fc.gcal.lastSyncAt';
@@ -41,8 +42,11 @@ export function getLastSyncAt() {
   } catch { return 0; }
 }
 export function isConfigured() {
-  return !!WORKER_BASE && !!getCalendarUrl();
+  return gapi.isLinked() || (!!WORKER_BASE && !!getCalendarUrl());
 }
+// Which way the roster comes in: Google directly (signed in, calendar
+// chosen) or the secret iCal address through the worker.
+export function viaGoogle() { return gapi.isLinked(); }
 
 /**
  * Pull the iCal feed, parse it, and return the flat list of flights ready
@@ -80,6 +84,12 @@ function eventUpdatedAt(ev) {
 }
 
 export async function syncFromCalendar() {
+  // Google directly when linked; the secret address only as a fallback
+  // while the one-hour Google sign-in has run out.
+  if (gapi.isLinked() && (gapi.token() || !getCalendarUrl())) {
+    const events = await gapi.fetchEvents();
+    return digest(events, 'google', 0);
+  }
   if (!WORKER_BASE) {
     throw new Error('Calendar proxy not configured — see cloudflare-worker/');
   }
@@ -114,7 +124,10 @@ export async function syncFromCalendar() {
   const ageSec = parseInt(res.headers.get('x-fc-age') || '0', 10) || 0;
 
   const icsText = await res.text();
-  const events = parseIcal(icsText);
+  return digest(parseIcal(icsText), gapi.isLinked() ? 'ical-fallback' : source, ageSec);
+}
+
+function digest(events, source, ageSec) {
   if (!events.length) return { events: 0, flights: [], duties: [], source, ageSec };
 
   // Each VEVENT description is run through parseRoster. ELALOrganizer

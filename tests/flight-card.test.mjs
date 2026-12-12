@@ -734,3 +734,26 @@ test('pay details PDF: days, legs, totals; per diem and company vs check', async
   assert.equal(withPdf.company.creditH, 9.25);
   assert.ok(withPdf.company.diffs.some(d => d.day === '2026-06-02' && d.theirs === 2.5));
 });
+
+// Google Calendar directly: an API event reads like an iCal one (UTC stamps,
+// all-day DATE values), and the sign-in answer is only kept with our state.
+test('google calendar: API events as iCal events; sign-in answer checked', async () => {
+  const mem = () => { const m = new Map(); return { getItem: k => m.has(k) ? m.get(k) : null, setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) }; };
+  globalThis.sessionStorage = globalThis.sessionStorage || mem();
+  if (!globalThis.localStorage) globalThis.localStorage = mem();
+  const g = await import(M + 'gcal-api.js');
+  const e = g.toIcalEvent({ id: 'x', iCalUID: 'u1@google.com', summary: 'SBY_S', description: 'd', updated: '2026-06-01T10:00:00.000Z',
+    start: { dateTime: '2026-06-03T08:00:00+03:00' }, end: { dateTime: '2026-06-03T20:00:00+03:00' } });
+  assert.equal(e.uid, 'u1@google.com'); assert.equal(e.dtstart, '20260603T050000Z'); assert.equal(e.lastModified, '20260601T100000Z');
+  const d = g.toIcalEvent({ id: 'y', summary: 'VAC', start: { date: '2026-06-05' }, end: { date: '2026-06-06' } });
+  assert.equal(d.dtstart, '20260605'); assert.ok(d.dtstartIsDate);
+  const hist = { replaceState() {} };
+  assert.equal(g.readRedirect({ hash: '', pathname: '/', search: '' }, hist), null);
+  sessionStorage.setItem('fc.gcal.state', 'abc');
+  assert.ok(g.readRedirect({ hash: '#state=zzz&access_token=t&expires_in=3600', pathname: '/', search: '' }, hist).error);
+  assert.equal(g.token(), null);
+  sessionStorage.setItem('fc.gcal.state', 'abc');
+  assert.ok(g.readRedirect({ hash: '#state=abc&access_token=tok1&expires_in=3600', pathname: '/', search: '' }, hist).ok);
+  assert.equal(g.token(), 'tok1');
+  assert.equal(g.redirectUri({ origin: 'https://brook46.github.io', pathname: '/b737-asu-pwa/flight-card-beta/index.html' }), 'https://brook46.github.io/b737-asu-pwa/flight-card-beta/');
+});

@@ -5847,3 +5847,8 @@ html.notes-split .mynotes-curname { display: inline; }
 .pay-day + .pay-day { border-top: 2px solid var(--line); }
 .pay-day-h { display: flex; justify-content: space-between; padding: 8px 12px 0; font-size: 13px; color: var(--accent); }
 .pay-day .pay-x + .pay-x { border-top: 1px dashed var(--line); }
+
+/* Settings → Google account (read-only calendar) */
+.gcal-box { padding: 8px 0 10px; border-bottom: 1px solid var(--line, rgba(127,127,127,.2)); }
+.gcal-box p { margin: 0; }
+.gcal-box [hidden] { display: none !important; }
