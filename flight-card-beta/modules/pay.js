@@ -9,7 +9,7 @@
 //
 // Pure functions, no DOM: app.js paints the sheet from monthReport().
 
-import { legTimes, groupFdps } from './ftl.js?v=387';
+import { legTimes, groupFdps } from './ftl.js?v=388';
 
 const H = 3600000, MIN = 60000, DAY = 86400000;
 const HOME = new Set(['TLV', 'LLBG']);
@@ -342,18 +342,27 @@ function extraPay({ R, card, year, month, from, to, times, fdps, dutyList, peak,
     const planH = plan && num(plan.creditH) != null ? num(plan.creditH) : planMonth.reduce((s, t) => s + (t.sta - t.std) / H, 0);
     const due = freeDaysDue(R, planH, peak);
     const free = plan && Array.isArray(plan.free) ? plan.free.length : freeDayOf.days.filter(d => freeDayOf(d, plannedAll).isFree).length;
-    if (due != null && free < due) add('freeDaysShort', ym(year, month), `${free} free days planned, ${due} due — ${due - free} short`,
-      plan && num(plan.creditH) != null ? `${hm(planH)} planned credit (duty plan)${peak ? ', peak month' : ''} → ${due} free days` : `${hm(planH)} planned block${peak ? ', peak month' : ''} → ${due} free days (block only — upload the duty plan for the credit hours)`, due - free);
+    const fromDay = num(C.freeDaysShort.paidFromDay) ?? 1;
+    if (due != null && free < due && due - free >= fromDay) add('freeDaysShort', ym(year, month), `${free} free days planned, ${due} due — ${due - free} short${fromDay > 1 ? `, paid from day ${fromDay}` : ''}`,
+      plan && num(plan.creditH) != null ? `${hm(planH)} planned credit (duty plan)${peak ? ', peak month' : ''} → ${due} free days` : `${hm(planH)} planned block${peak ? ', peak month' : ''} → ${due} free days (block only — upload the duty plan for the credit hours)`, due - free - fromDay + 1);
   }
-  // §34 two weekends running (Friday or Saturday not free).
+  // §34 flights on two Saturdays running (Shabbat window, Friday evening to
+  // Saturday afternoon, by the plan).
   if (C.twoWeekends) {
-    const freeKey = new Set(plan && plan.free ? plan.free : freeDayOf.days.filter(d => freeDayOf(d, plannedAll).isFree).map(d => d.key));
-    const known = new Set(freeDayOf.days.map(d => d.key));
-    const fris = freeDayOf.days.filter(d => wday(d.key) === 5).map(d => d.key);
-    const worked = (fri) => { const sat = new Date(Date.parse(fri + 'T12:00:00Z') + DAY).toISOString().slice(0, 10); return [fri, sat].some(k => known.has(k) && !freeKey.has(k)); };
-    for (let i = 1; i < fris.length; i++) if (worked(fris[i - 1]) && worked(fris[i]))
-      add('twoWeekends', fris[i], `Weekends ${shortDate(fris[i - 1])} and ${shortDate(fris[i])} both worked`, 'Friday or Saturday with a duty, two weeks running', 1,
-        'Did the company plan both (you didn\'t ask for both)?');
+    const c = C.twoWeekends, f0 = hhmm(c.shabbatFrom) ?? 1200, t0 = hhmm(c.shabbatTo) ?? 960;
+    const sats = freeDayOf.days.filter(d => wday(d.key) === 6);
+    const flew = (sat) => {
+      const [y, m, dd] = sat.key.split('-').map(Number);
+      const s0 = ilMidnight(y, m, dd) - DAY + f0 * MIN, e0 = ilMidnight(y, m, dd) + t0 * MIN;
+      return planFdps.some(f => f.report < e0 && f.plannedEnd > s0);
+    };
+    let prev = false;
+    for (const sat of sats) {
+      const now0 = flew(sat);
+      if (now0 && prev) add('twoWeekends', sat.key, `Flights on Saturday ${shortDate(sat.key)} and the one before`, `Shabbat ${c.shabbatFrom || '20:00'} Friday – ${c.shabbatTo || '16:00'} Saturday, two weeks running`, 1,
+        'Did the company plan both (you didn\'t ask for them)?');
+      prev = now0;
+    }
   }
   // §37 third night quickie running (the FDP takes in 02:00–05:00).
   if (C.nightQuickie3) {
@@ -385,12 +394,12 @@ function extraPay({ R, card, year, month, from, to, times, fdps, dutyList, peak,
   if (C.nightLandings) {
     const a = hhmm(C.nightLandings.from) ?? 181, b = hhmm(C.nightLandings.to) ?? 479, n0 = num(C.nightLandings.fromNo) ?? 3;
     let n = 0;
-    for (const t of planMonth) {
+    const ends = planFdps.filter(f => inMonth(f.legs.at(-1).sta)).map(f => f.legs.at(-1));
+    for (const t of ends) {
       const m = at(t.sta);
       if (m < a || m > b) continue;
       n++;
-      if (n >= n0) add('nightLandings', legId(t.leg), `${legLine(t.leg)} ${shortDate(dateOf(t.sta))} — on-block ${hm(m / 60)}, night landing no. ${n}`, `planned on-block ${C.nightLandings.from}–${C.nightLandings.to}; from no. ${n0} in the month`, 1, null, { day: dateOf(t.sta) });
-    }
+      if (n >= n0) add('nightLandings', legId(t.leg), `${legLine(t.leg)} ${shortDate(dateOf(t.sta))} — on-block ${hm(m / 60)}, night landing no. ${n}`, `planned landing ending the duty ${C.nightLandings.from}–${C.nightLandings.to}; from no. ${n0} in the month`, 1, null, { day: dateOf(t.sta) });    }
   }
 
   // §35 contractual rest given up at the company's request.
@@ -470,13 +479,18 @@ function extraPay({ R, card, year, month, from, to, times, fdps, dutyList, peak,
   dayWindow('memorialDay', D.memorialDay, 'Memorial Day');
   dayWindow('independenceDay', D.independenceDay, 'Independence Day');
   dayWindow('schoolStart', [`${year}-${C.schoolStart?.date || '09-01'}`], 'School year opening');
-  // §43 late landing in Israel: per hour past the scheduled on-block.
+  // §43 late landing in Israel: the FDP longer than planned by more than
+  // graceMin; stepH pay hours for every stepMin (or part) past the grace.
   if (C.lateLanding) {
-    const c = C.lateLanding;
-    for (const f of actFdps) for (const t of f.legs) {
-      if (!t.flown || !isHome(t.leg.arr)) continue;
-      const late = (t.end - t.sta) / H;
-      if (late * 60 > (num(c.minMin) ?? 0)) add('lateLanding', legId(t.leg), `${legLine(t.leg)} ${shortDate(dateOf(t.end))} — ${hm(late)} late`, `on-block ${hm(at(t.end) / 60)}, scheduled ${hm(at(t.sta) / 60)} (Israel time); ${c.h} h per hour late`, late, null, { day: dateOf(t.end) });
+    const c = C.lateLanding, grace = num(c.graceMin) ?? 0, step = num(c.stepMin) ?? 0;
+    for (const f of actFdps) {
+      const last = f.legs.at(-1);
+      if (!last.flown || !isHome(last.leg.arr)) continue;
+      const late = (f.end - f.plannedEnd) / MIN;
+      if (late <= grace) continue;
+      const steps = step ? Math.ceil((late - grace) / step) : (late - grace) / 60;
+      add('lateLanding', legId(last.leg), `${legLine(last.leg)} ${shortDate(dateOf(f.end))} — ${hm(late / 60)} later than planned`,
+        `on-block ${hm(at(f.end) / 60)}, planned ${hm(at(f.plannedEnd) / 60)} (Israel time); ${c.h} h for each ${step ? step + ' min or part' : 'hour'} past the first ${grace} min`, steps, null, { day: dateOf(f.end) });
     }
   }
   // Moscow.
@@ -517,19 +531,63 @@ function extraPay({ R, card, year, month, from, to, times, fdps, dutyList, peak,
   const counted = out.filter(x => x.counted);
   const compH = counted.reduce((s, x) => s + x.h, 0);
 
-  // Credit hours (not the compensation hours): block — actual when flown —
-  // and the fictitious credit of vacation days (rules.credit.vacationDayH).
+  // Credit hours (not the compensation hours), rules.credit:
+  //  - each leg its scheduled ("fixed") block, deadhead included; a flight
+  //    duty at least minFdpH, each round trip in it at least minRoundH;
+  //  - each day of a duty by its code (first matching prefix in
+  //    credit.days) or kind (credit.kinds): standby, sim, training, sick,
+  //    miluim, vacation (+ vacation balance per day, tapering past 20 days);
+  //  - a standby day flown on: the higher of the two.
   const cr = R.credit || {};
-  // Deadhead legs (marked DH in the duty plan) aren't flight time.
-  const dhKey = (l, ms) => `${String(l.flight).replace(/^0+/, '')}|${l.dep}|${l.arr}|${dateOf(ms)}`;
-  const dhSet = new Set((plan && plan.legs || []).filter(l => l.leg && l.leg.dh).map(l => dhKey(l.leg, l.std)));
-  const mine = times.filter(t => inMonth(t.start));
-  const dhLegs = mine.filter(t => dhSet.has(dhKey(t.leg, t.std)));
-  const blockH = mine.filter(t => !dhLegs.includes(t)).reduce((s, t) => s + (t.end - t.start) / H, 0);
-  const vacDays = new Set();
-  for (const d of dutyList) if (d.kind === 'vacation' && d.allDay) for (let t = d.start; t < d.end; t += DAY) { const k = dayKeyUtc(t); if (k >= dateOf(from) && k < dateOf(to)) vacDays.add(k); }
-  const fictH = vacDays.size * (num(cr.vacationDayH) ?? 0);
-  const creditH = blockH + fictH;
+  const sched = !cr.from || cr.from === 'scheduled';
+  const legH = (t) => ((sched ? t.sta - t.std : t.end - t.start) / H);
+  const homeArr = (t) => isHome(t.leg.arr);
+  const fdpCredit = {};                       // day key → credit of its flights
+  let flightH = 0;
+  for (const f of fdps) {
+    if (!inMonth(f.report)) continue;
+    let rounds = [[]];
+    for (const t of f.legs) { rounds.at(-1).push(t); if (homeArr(t) && t !== f.legs.at(-1)) rounds.push([]); }
+    rounds = rounds.filter(r => r.length);
+    const minR = rounds.length > 1 ? (num(cr.minRoundH) ?? 0) : 0;
+    let h = rounds.reduce((s, r) => s + Math.max(r.reduce((a, t) => a + legH(t), 0), minR), 0);
+    h = Math.max(h, num(cr.minFdpH) ?? 0);
+    flightH += h;
+    const k = dateOf(f.report);
+    fdpCredit[k] = (fdpCredit[k] || 0) + h;
+  }
+  const dayRule = (d) => {
+    const code = String(d.code || '').toUpperCase();
+    const hit = (cr.days || []).find(x => (x.prefixes || []).some(p => code.startsWith(p)));
+    if (hit) return hit;
+    const kh = cr.kinds && cr.kinds[d.kind];
+    return kh != null ? { h: kh } : null;
+  };
+  const dutyDay = {};                         // day key → { h, rule, sby }
+  for (const d of dutyList) {
+    const rule = dayRule(d); if (!rule) continue;
+    const keys = [];
+    if (d.allDay) for (let t = d.start; t < d.end; t += DAY) keys.push(dayKeyUtc(t));
+    else keys.push(dateOf(d.start));
+    for (const k of keys) {
+      if (k < dateOf(from) || k >= dateOf(to)) continue;
+      const cur = dutyDay[k];
+      if (!cur || (num(rule.h) ?? 0) > cur.h) dutyDay[k] = { h: num(rule.h) ?? 0, rule, sby: d.kind === 'standby' };
+    }
+  }
+  let dayH = 0, vacDays = 0, sbyLift = 0;
+  for (const [k, v] of Object.entries(dutyDay)) {
+    if (v.rule.balance) vacDays++;
+    if (v.sby && fdpCredit[k] != null) { const lift = Math.max(0, v.h - fdpCredit[k]); sbyLift += lift; continue; }
+    if (fdpCredit[k] != null && !v.sby) continue;      // a flight that day: its own credit
+    dayH += v.h;
+  }
+  const tb = cr.vacationBalance || {};
+  const vb = vacDays ? (tb.taper && tb.taper[Math.min(vacDays, 30)] != null && vacDays > (num(tb.fullDays) ?? 20) ? tb.taper[Math.min(vacDays, 30)] : num(tb.perDay) ?? 0) * vacDays : 0;
+  const fictH = dayH + sbyLift + vb;
+  const blockH = flightH;
+  const dhLegs = [];
+  const creditH = flightH + fictH;
   const ot = R.overtime || {};
   const otFrom = num(ot.fromH), otX = num(ot.factor) ?? 1;
   const overH = otFrom != null ? Math.max(0, creditH - otFrom) : 0;
@@ -541,7 +599,7 @@ function extraPay({ R, card, year, month, from, to, times, fdps, dutyList, peak,
     items: out, hourly, byDay,
     hours: compH,
     amount: hourly == null ? null : compH * compX * hourly,
-    credit: { blockH, fictH, vacDays: vacDays.size, creditH, dh: dhLegs.length, planCreditH: plan && num(plan.creditH) != null ? num(plan.creditH) : null },
+    credit: { blockH, fictH, vacDays, dayH, vacBalanceH: vb, sbyLift, creditH, dh: 0, planCreditH: plan && num(plan.creditH) != null ? num(plan.creditH) : null },
     overtime: { fromH: otFrom, factor: otX, overH, amount: money(overH, otX) },
     salary: base == null ? null : Math.round((base + (hourly ?? 0) * (compH * compX + overH * otX)) * 100) / 100,
     base,

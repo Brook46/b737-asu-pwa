@@ -629,9 +629,9 @@ test('pay check: night quickies running, night landings, late landing, Moscow, F
   assert.equal(by('simFridayEve').length, 1);
   assert.equal(x.hourly, 100);
   assert.equal(x.hours, 1 + 2 + 0.5 + 3 + 4);
-  assert.equal(x.open, 2);   // two weekends running, twice: asked, not counted
-  const y = run({ [by('twoWeekends')[0].key]: true }, [{ id: 'other', note: 'x', h: 2, at: 1 }]);
-  assert.equal(y.hours, x.hours + 5 + 2);
+  assert.equal(x.open, 0);   // no flight in a Shabbat window (Fri 20:00 – Sat 16:00): nothing asked
+  const y = run({}, [{ id: 'other', note: 'x', h: 2, at: 1 }]);
+  assert.equal(y.hours, x.hours + 2);
   assert.equal(y.amount, y.hours * 100);
 });
 // Pay check asked "was it in the schedule?" for every flight: the duty plan
@@ -660,8 +660,8 @@ test('pay check: the duty plan is the published month; final salary with overtim
   const x = pay.monthReport({ legs, duties: [], rules, card: { base: 100 }, year: 2026, month: 6, plan, now: Date.UTC(2026, 6, 1) }).extra;
   assert.deepEqual(x.items.filter(i => i.id === 'unplannedDay').map(i => i.day), ['2026-06-04']);
   assert.equal(x.open, 0);                       // nothing asked: the plan settles it
-  assert.equal(x.credit.dh, 1);                  // the deadhead leg isn't credit
-  const block = (5 * 60 + 45 + 2 * 60 + 50 + 2 * 60 + 40 + 60) / 60;
+  // Credit: every leg's scheduled block, the deadhead leg included.
+  const block = (4 * 60 + 15 + 5 * 60 + 45 + 2 * 60 + 50 + 2 * 60 + 40 + 60) / 60;
   assert.ok(Math.abs(x.credit.creditH - block) < 1e-9);
   assert.ok(Math.abs(x.overtime.overH - (block - 5)) < 1e-9);
   assert.ok(Math.abs(x.salary - (100 + 10 * (2 + (block - 5) * 1.5))) < 0.01);
@@ -676,4 +676,24 @@ test('logbook: detail panels are built on opening, not for every row', async () 
   assert.ok(list.length > 100);
   assert.doesNotMatch(list, /lbRouteMap\(|lbCrewHtml\(|lbTimelineHtml\(/);
   assert.match(src, /lbSearchTimer = setTimeout\(lbApplySearch/);
+});
+
+// Checked against "מה מגיע לי": credit by scheduled block, a duty at least
+// 5 h, day credits by code, late landing past a grace hour in started hours.
+test('pay check: credit by code and minimum duty; late landing grace', async () => {
+  const pay = await import(M + 'pay.js');
+  const rules = { app: 'flightcard-pay-rules', hourDivisor: 10, overtime: { fromH: 0, factor: 1 },
+    credit: { from: 'scheduled', minFdpH: 5, days: [{ prefixes: ['DUM'], h: 0 }, { prefixes: ['SBY_S'], h: 4.25 }, { prefixes: ['SIM'], h: 3.75 }, { prefixes: ['VAC'], h: 2.5, balance: true }],
+      vacationBalance: { perDay: 1.25, fullDays: 20 } },
+    comp: { lateLanding: { sec: 'L', h: 0.5, graceMin: 60, stepMin: 60 } } };
+  const L = (flight, dep, arr, dd, dt, at, ob, ib) => ({ flight, dep, arr, dep_date: dd, dep_time: dt, arr_date: dd, arr_time: at, dep_year: '2026', arr_year: '2026', dataCard: ob ? { off_block: ob, on_block: ib } : {} });
+  const legs = [L('315', 'TLV', 'LCA', '02.06', '06:00', '07:00', '06:00', '07:00'), L('316', 'LCA', 'TLV', '02.06', '08:00', '09:00', '08:00', '11:10')];
+  const day = (k, code, kind) => ({ kind, code, allDay: true, start: Date.UTC(2026, 5, k), end: Date.UTC(2026, 5, k + 1) });
+  const duties = [day(3, 'SBY_S', 'standby'), day(4, 'DUMMY', 'standby'), day(5, 'VAC_FLD', 'vacation'), day(6, 'VAC_FLD', 'vacation'),
+    { kind: 'sim', code: 'SIM', allDay: false, start: Date.UTC(2026, 5, 8, 6), end: Date.UTC(2026, 5, 8, 10) }];
+  const x = pay.monthReport({ legs, duties, rules, card: { base: 100 }, year: 2026, month: 6, now: Date.UTC(2026, 6, 1) }).extra;
+  // 2 h scheduled → 5 h; SBY_S 4.25; DUMMY 0; two vacation days 2 × (2.5 + 1.25); SIM 3.75.
+  assert.ok(Math.abs(x.credit.creditH - (5 + 4.25 + 7.5 + 3.75)) < 1e-9, String(x.credit.creditH));
+  // Landed 2:10 late: past the first hour, two started hours → 1 h.
+  assert.deepEqual(x.items.filter(i => i.id === 'lateLanding').map(i => i.h), [1]);
 });
