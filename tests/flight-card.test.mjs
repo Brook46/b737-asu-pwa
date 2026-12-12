@@ -634,3 +634,35 @@ test('pay check: night quickies running, night landings, late landing, Moscow, F
   assert.equal(y.hours, x.hours + 5 + 2);
   assert.equal(y.amount, y.hours * 100);
 });
+// Pay check asked "was it in the schedule?" for every flight: the duty plan
+// PDF is the published month (synthetic text here, never a real plan).
+test('pay check: the duty plan is the published month; final salary with overtime', async () => {
+  const dp = await import(M + 'duty-plan.js');
+  const pay = await import(M + 'pay.js');
+  const text = 'TLVELY/CREW/1 Individual duty plan for TEST, PILOT NetLine/Crew(ELY) printed by E1 21May26 15:20 Page 1 Period: 01Jun26 - 30Jun26 Local times '
+    + 'date H duty R dep arr AC info '
+    + 'Mon01 PICKUP TLV 0450 0500 DH/LY 337 TLV 0650 !1105 AMS LY 338 AMS !1215 1800 TLV B737 [FT 04:45] [TAB 11:10] '
+    + 'Tue02 DUMMY R TLV Wed03 X Thu04 Fri05 PICKUP TLV 0450 0500 LY 573 TLV 0630 0920 OTP B737 LY 574 OTP 1025 1305 TLV B737 [FT 05:30] '
+    + 'Sat06 VAC_FLD R TLV [TAB 11:00] '
+    + 'Flight time 10:15 Vacation 0:00 Sickness 0:00 Sum (net) 10:15 Fict. flight time 6:45 Sum 17:00 Off days 0';
+  const t = dp.planTotals(text);
+  assert.equal(t.creditH, 17); assert.equal(t.fictH, 6.75); assert.deepEqual(t.printed, [2026, 5, 21, 15, 20]);
+  const rules = { app: 'flightcard-pay-rules', hourDivisor: 10, overtime: { fromH: 5, factor: 1.5 }, credit: { vacationDayH: 6.75 },
+    creditDays: [[0, 9999, 3]], freeDay: { countCodes: ['DUMMY'], countKinds: ['vacation'] }, comp: { unplannedDay: { sec: 'X', h: 2 } } };
+  const plan = pay.planFromDutyPlan({ parsed: dp.parseDutyPlan(text), totals: t, rules, card: {} });
+  assert.equal(plan.year, 2026); assert.equal(plan.month, 6);
+  assert.ok(plan.free.includes('2026-06-02') && plan.free.includes('2026-06-04') && !plan.free.includes('2026-06-05'));
+  assert.equal(plan.legs.filter(l => l.leg.dh).length, 1);
+  // Flown: the plan, plus a flight on the 4th (free in the plan).
+  const L = (flight, dep, arr, dd, dt, at) => ({ flight, dep, arr, dep_date: dd, dep_time: dt, arr_date: dd, arr_time: at, dep_year: '2026', arr_year: '2026', dataCard: { off_block: dt, on_block: at } });
+  const legs = [L('337', 'TLV', 'AMS', '01.06', '03:50', '08:05'), L('338', 'AMS', 'TLV', '01.06', '09:15', '15:00'),
+    L('573', 'TLV', 'OTP', '05.06', '03:30', '06:20'), L('574', 'OTP', 'TLV', '05.06', '07:25', '10:05'), L('315', 'TLV', 'LCA', '04.06', '06:00', '07:00')];
+  const x = pay.monthReport({ legs, duties: [], rules, card: { base: 100 }, year: 2026, month: 6, plan, now: Date.UTC(2026, 6, 1) }).extra;
+  assert.deepEqual(x.items.filter(i => i.id === 'unplannedDay').map(i => i.day), ['2026-06-04']);
+  assert.equal(x.open, 0);                       // nothing asked: the plan settles it
+  assert.equal(x.credit.dh, 1);                  // the deadhead leg isn't credit
+  const block = (5 * 60 + 45 + 2 * 60 + 50 + 2 * 60 + 40 + 60) / 60;
+  assert.ok(Math.abs(x.credit.creditH - block) < 1e-9);
+  assert.ok(Math.abs(x.overtime.overH - (block - 5)) < 1e-9);
+  assert.ok(Math.abs(x.salary - (100 + 10 * (2 + (block - 5) * 1.5))) < 0.01);
+});
