@@ -216,9 +216,9 @@ float fieldTail(vec3 p, out float trav) {
 
 float fieldNac(vec3 p, out float trav) {
   float wx = max(uWind.x, 0.0);
-  vec3 q = p - vec3(0.35 + wx * 0.4, 1.9, uWind.z * 0.3) * uTime;
-  vec3 pd = p + turb(q * 1.5) * vec3(0.14, 0.2, 0.14) * (0.6 + 0.8 * clamp(p.y, 0.0, 1.5));
-  float n = fbm(q * vec3(2.6, 2.0, 2.6));
+  vec3 q = p - vec3(0.35 + wx * 0.4, 2.8, uWind.z * 0.3) * uTime;
+  vec3 pd = p + turb(q * 1.5) * vec3(0.16, 0.12, 0.16) * (0.6 + 0.8 * clamp(p.y, 0.0, 1.5));
+  float n = fbm(q * vec3(3.4, 1.05, 3.4));   // stretched upward: licking tongues rather than puffs
   float x = pd.x, r = length(pd.yz), up = pd.y / max(r, 1e-3);
   float F = -3.0; trav = 1.0;
   // 1) inside the core compartment (fire zone x 1.6-2.6, venting aft to the gap at 3.05)
@@ -277,12 +277,18 @@ void main() {
     vec3 p = ro + rd * t; t += dt;
     float trav; float F = FIELD(p, trav);
     if (F < -0.4) { t += dt * clamp(-F - 0.4, 0.0, 1.5); continue; }   // empty-space skip
-    float em = smoothstep(-0.02, 0.22, F);
+    float em = smoothstep(0.0, 0.13, F);
     float temp = clamp(F * 1.2 + 0.08 + 0.22 * (1.0 - smoothstep(0.0, 0.35, trav)), 0.0, 1.0) * (1.0 - 0.55 * min(trav, 1.0)) * em;
     float soot = (1.0 - em) * smoothstep(-0.4, 0.0, F) * smoothstep(0.25, 0.85, trav) + em * smoothstep(0.6, 1.1, trav) * 0.5;
-    float K = 820.0 + 1350.0 * temp;
+    float K = 900.0 + 1750.0 * temp;   // dull red at the edges up to yellow-white in the hottest tongues
     vec3 bb = texture(uBB, vec2(clamp((K - 800.0) / 2400.0, 0.0, 1.0), 0.5)).rgb;
-    vec3 E = bb * uGain * pow(temp, 2.5);
+    // saturated flame ramp (deep red -> orange -> yellow), blended with the blackbody only in the hottest cores, so tone mapping
+    // does not wash the whole flame to beige
+    // (AgX tone mapping pulls bright colours toward white, so the ramp is pushed well past orange to land on orange)
+    vec3 ramp = mix(vec3(1.0, 0.04, 0.0), vec3(1.0, 0.2, 0.005), smoothstep(0.05, 0.45, temp));
+    ramp = mix(ramp, vec3(1.0, 0.42, 0.04), smoothstep(0.45, 0.85, temp));
+    ramp = mix(ramp, bb, smoothstep(0.85, 1.0, temp) * 0.5);
+    vec3 E = ramp * uGain * pow(temp, 2.6);
     float sig = (em * uAbsF + soot * uAbsS);
     float a = exp(-sig * dtw);
     col += T * E * (sig > 1e-3 ? (1.0 - a) / sig : dtw);
@@ -616,7 +622,7 @@ export function createFire({ parent, kind = 'nacelle' }) {
   const anchor = anchorOn(parent);
   const tail = kind === 'tailpipe';
   const vol = new Volume(anchor, FIRE_FS, {
-    uI: { value: 0 }, uI0: { value: 0 }, uSurge: { value: 0.5 }, uGain: { value: tail ? 21 : 24 }, uAbsF: { value: 3.6 }, uAbsS: { value: 8.0 },
+    uI: { value: 0 }, uI0: { value: 0 }, uSurge: { value: 0.5 }, uGain: { value: tail ? 28 : 40 }, uAbsF: { value: 3.2 }, uAbsS: { value: tail ? 7.0 : 4.5 },
     uMinStep: { value: 0.03 }, uWind: { value: new THREE.Vector3() },
   }, { STEPS: hi() ? 48 : 24, FIELD: tail ? 'fieldTail' : 'fieldNac' });
   const haze = new Volume(anchor, HAZE_FS, {
@@ -730,16 +736,16 @@ export function createAgentDischarge({ parent }) {
   let age = 1e9, bottle = 1; const wind = new THREE.Vector3();
   const agent = {
     anchor,
-    get active() { return age < 6; },
+    get active() { return age < 9; },
     discharge(n = 1) { bottle = n === 2 ? 2 : 1; age = 0; },
     setWind(w) { wind.set(w[0] || 0, w[1] || 0, w[2] || 0); },
     update(dt, t) {
       tick(t);
       if (age < 1e8) age += dt;
-      vol.active = age < 6;
+      vol.active = age < 9;
       if (!vol.active) return;
       const u = vol.u;
-      const env = smooth(0, 0.12, age) * Math.exp(-age / 1.9) * (1 - smooth(5, 6, age));
+      const env = smooth(0, 0.12, age) * (0.35 + 0.65 * Math.exp(-age / 1.6)) * Math.exp(-age / 4.5) * (1 - smooth(7, 9, age)); // a hard burst, then a cloud that hangs and thins
       u.uAge.value = age; u.uEnv.value = env; u.uTime.value = t; u.uWind.value.copy(wind);
       u.uNozA.value = bottle === 1 ? 0.85 : 1.15; u.uNozB.value = bottle === 1 ? -0.85 : -1.15;
       u.uLightL.value.copy(lightDirLocal(anchor));

@@ -33,4 +33,4 @@ document.getElementById('fb-3d')?.addEventListener('click', () => {
   location.hash = 'live-3d'; location.reload();
 });
 if (why) showFallback(why);
-else import('./engine.js?v=1').catch((e) => { console.error(e); showFallback('engine failed to start'); });
+else import('./engine.js?v=3').catch((e) => { console.error(e); showFallback('engine failed to start'); });

@@ -3,10 +3,10 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
-import { buildStandIn } from './standin.js?v=1';
-import { createLook, SECTIONS, LAYER_PICK } from './look.js?v=1';
-import { initFeatures } from './features.js?v=1';
-import { createAudio } from './audio.js?v=1';
+import { buildStandIn } from './standin.js?v=2';
+import { createLook, SECTIONS, LAYER_PICK } from './look.js?v=2';
+import { initFeatures } from './features.js?v=2';
+import { createAudio } from './audio.js?v=2';
 
 const $ = (id) => document.getElementById(id);
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -67,7 +67,7 @@ scene.add(key, rim, fill);
 
 // effects module: optional, written by another builder against FX_API.md
 let FXm = null;
-try { FXm = await import('./fx.js?v=1'); if (!FXm?.createExhaust) throw new Error('fx.js has no createExhaust'); }
+try { FXm = await import('./fx.js?v=2'); if (!FXm?.createExhaust) throw new Error('fx.js has no createExhaust'); }
 catch (e) { FXm = null; console.info('fx.js not available, using built-in effects:', e?.message || e); }
 
 // ---------- state ----------
@@ -234,6 +234,7 @@ const PRESETS = {
   side: sidePose,
   rear: () => axisPose(new THREE.Vector3(1, 0.1, 0.03), 1.25, 1.5, 3.2),
   top: () => axisPose(new THREE.Vector3(0.0, 1, 0.025), 3.0, 1.3, 1.6),
+  fire: () => { const p = axisPose(new THREE.Vector3(0.62, 0.32, 1), 1.7, 1.5, 2.9); p.target.y += 0.25; p.pos.y += 0.25; return p; }, // aft quarter: the core cowl vents and the column over the nozzle
 };
 function camPreset(name) { const p = PRESETS[name](); flyTo(p.pos, p.target, 1.3); }
 
@@ -343,6 +344,35 @@ function setLever(L) {
 }
 const leverPos = () => features.rev.target > 0 ? -features.revLevel() / 3 : thr.L;
 let shutStart = null, spark = 0;
+// EGT model. On the start it is driven by N2 once the fuel lights (no light, no rise), then lags it by about a second and a half,
+// so the EGT needle visibly trails the N2 needle up to idle. Above idle it follows the power with the same lag.
+// On shutdown the fuel is cut: the gas temperature falls fast for a few seconds, then the hot metal cools slowly.
+const EGT_IDLE = 430, egtM = { v: 25, snap: true };
+const egtFromN2 = (n2) => 25 + (EGT_IDLE - 25) * Math.pow(clamp((n2 - 0.22) / (0.60 - 0.22)), 0.7);
+function egtTarget() {
+  if (S.engine === 'start') {
+    const t = S.tl;
+    if (t < T_LIGHT) return 25 + (t > T_FUEL ? 4 * (t - T_FUEL) : 0);   // fuel on, not yet lit: barely moves
+    if (t < 21) return egtFromN2(cur.N2);
+    // nacelle fire with the engine still running: the fire heats the core and EGT climbs past the 1038 redline as the fire grows.
+    // (A tailpipe fire is a wet start, not this: its EGT stays as the start model has it.)
+    const F = features.F, boost = F && F.state === 'warn' ? 720 * smooth(clamp(F.fi)) : 0;
+    return cur.egt + boost;                                             // idle and above: the power keyframes
+  }
+  if (S.engine === 'shutdown') return 25 + Math.max(0, shutStart.egt - 25) * 0.42 * Math.exp(-S.sd / 11);
+  return cur.egt;
+}
+function stepEGT(dt) {
+  if (S.engine === 'off') { egtM.v += (25 - egtM.v) * (1 - Math.exp(-dt / 8)); cur.egt = egtM.v; return; } // a stopped engine keeps cooling to ambient
+  if (S.engine !== 'start' && S.engine !== 'shutdown') { egtM.v = cur.egt; return; }
+  const tgt = egtTarget();
+  if (egtM.snap || S.scrubbing) { egtM.v = tgt; egtM.snap = false; }
+  else {
+    const tau = tgt > egtM.v ? (S.engine === 'start' && S.tl < 21 ? 1.5 : 2.2) : (S.engine === 'shutdown' ? 1.4 : 2.0);
+    egtM.v += (tgt - egtM.v) * (1 - Math.exp(-dt / tau));
+  }
+  cur.egt = egtM.v;
+}
 function stepEngine(dt) {
   if (S.engine === 'start') {
     if (!S.scrubbing) S.tl = Math.min(S.tl + dt, T_END);
@@ -359,29 +389,30 @@ function stepEngine(dt) {
   } else if (S.engine === 'shutdown') {
     S.sd += dt; const s = S.sd, z = shutStart;
     cur.fuel = 0; cur.N1 = z.N1 * Math.exp(-s / 6); cur.N2 = z.N2 * Math.exp(-s / 5); cur.glow = z.glow * Math.exp(-s / 2.5);
-    cur.egt = 25 + (z.egt - 25) * Math.exp(-s / 7); cur.plume = z.plume * Math.exp(-s / 1.6); spark = 0;
-    S.phase = cur.N2 > 0.02 ? 'Shutdown: spooling down' : 'Engine off';
-    if (cur.N1 < 0.003 && cur.N2 < 0.003 && cur.glow < 0.01) { S.engine = 'off'; Object.assign(cur, { N1: 0, N2: 0, glow: 0, plume: 0, egt: 25, fuel: 0 }); S.phase = 'Engine off'; }
+    cur.plume = z.plume * Math.exp(-s / 1.6); spark = 0;
+    S.phase = cur.N2 > 0.02 ? 'Shutdown: fuel off, spooling down' : 'Engine off';
+    if (cur.N1 < 0.003 && cur.N2 < 0.003 && cur.glow < 0.01 && egtM.v < 60) { S.engine = 'off'; Object.assign(cur, { N1: 0, N2: 0, glow: 0, plume: 0, fuel: 0 }); S.phase = 'Engine off'; }
   } else if (S.engine === 'wet') spark = 0;
   features.hook();
+  stepEGT(dt);
 }
 function resetAll() { // back to a cold, stopped engine at once, without waiting for the spool-down
   features.reset();
   Object.assign(S, { engine: 'off', tl: 0, sd: 0, N1: 0, N2: 0, phase: 'Engine off' });
-  thr.L = 0; thr.pw = 0.2; spark = 0; shutStart = null;
+  thr.L = 0; thr.pw = 0.2; spark = 0; shutStart = null; egtM.v = 25; egtM.snap = false;
   Object.assign(cur, { N1: 0, N2: 0, fuel: 0, glow: 0, egt: 25, plume: 0 });
   Object.assign(eis, { ot: 20, oq: 18, vib: 0, svSeen: false, svClosedAt: 0 });
 }
 function canStart() { return S.engine === 'off' && !S.exploded && S.exK < 0.01 && !features.busy(); }
-function shutdown() { if (S.engine === 'start') { shutStart = { ...cur }; S.sd = 0; S.engine = 'shutdown'; thr.L = 0; thr.pw = 0.2; } }
+function shutdown() { if (S.engine === 'start') { shutStart = { ...cur, egt: egtM.v }; S.sd = 0; S.engine = 'shutdown'; thr.L = 0; thr.pw = 0.2; } }
 function startEngine() {
   if (S.engine === 'start') { shutdown(); return; }
   if (!canStart()) return;
-  S.engine = 'start'; S.tl = 0;
+  S.engine = 'start'; S.tl = 0; egtM.snap = false; // a warm engine starts from where its EGT is
 }
 function seek(t) {
   if (S.engine !== 'start') { if (!canStart()) return; S.engine = 'start'; }
-  S.tl = clamp(t, 0, T_END); for (const k in KF) cur[k] = sample(KF[k], S.tl); S.N1 = cur.N1; S.N2 = cur.N2;
+  S.tl = clamp(t, 0, T_END); for (const k in KF) cur[k] = sample(KF[k], S.tl); S.N1 = cur.N1; S.N2 = cur.N2; egtM.snap = true;
 }
 
 // ---------- features, audio ----------
@@ -391,7 +422,7 @@ const audio = createAudio();
 if (FXm) { try { FXm.init({ renderer, scene, camera, quality: weak ? 'low' : 'high' }); } catch (e) { console.error('fx.js init failed; built-in effects', e); FXm = null; } }
 const ctx = { get FXready() { return !!FXm; }, THREE, scene, camera, renderer, S, cur, clipPlane, redMat, $, audio, look, rng, ease, engineRoot, secs: S.secs, findNode, dashU, FX: FXm,
   sampleKF: sampleAll,
-  addCap, uiRects, shutdown, layoutDirty: () => computeSafe(), onFxFail: () => { if (look.haze) look.haze.enabled = false; FXm = null; } };
+  addCap, uiRects, shutdown, camFire: () => camPreset('fire'), layoutDirty: () => computeSafe(), onFxFail: () => { if (look.haze) look.haze.enabled = false; FXm = null; } };
 const features = initFeatures(ctx);
 
 // fx.js: init + heat haze in the post chain

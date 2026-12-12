@@ -184,6 +184,67 @@ export function initFeatures(c) {
   const manifold = extra(new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.06, 0.08), new THREE.MeshStandardMaterial({ color: 0x2f8cff, emissive: 0x2f8cff, emissiveIntensity: 0.5, clippingPlanes: clip })));
   manifold.position.copy(loc(fcase, P(1.02, 1.05, 0))); manifold.visible = false; fcase.add(manifold); sysById.hyd.extras.push(manifold);
   acts.forEach((a) => sysById.hyd.extras.push(a.g));
+  // ================= FUEL FLOW (start lever IDLE onward) =================
+  // Drawn path, from parts.json: HMU on the fan case gearbox (185 deg) -> down the lower bifurcation (182) -> aft at r 0.50 over the
+  // core to x 1.88 -> the manifold ring round the combustor case -> 18 nozzle stems (10 + 20k deg) into the dome -> spray.
+  // Fills front to back when the start lever goes to IDLE; dash speed follows fuel flow; drains away on CUTOFF. Seen in X-ray and in the cut.
+  const fuelU = { uT: { value: 0 } };
+  function fuelMat(color, r) {
+    return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, clipping: true, clippingPlanes: clip,
+      uniforms: { uT: fuelU.uT, uC: { value: new THREE.Color(color) }, uLen: { value: 1 }, uFill: { value: 0 }, uFade: { value: 0 } },
+      vertexShader: `#include <common>
+        #include <clipping_planes_pars_vertex>
+        varying vec2 vUv; varying vec3 vN; varying vec3 vV;
+        void main(){ vUv = uv; vec4 mvPosition = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = -mvPosition.xyz;
+          gl_Position = projectionMatrix * mvPosition;
+          #include <clipping_planes_vertex>
+        }`,
+      fragmentShader: `#include <clipping_planes_pars_fragment>
+        uniform float uT, uLen, uFill, uFade; uniform vec3 uC; varying vec2 vUv; varying vec3 vN; varying vec3 vV;
+        void main(){
+          #include <clipping_planes_fragment>
+          float front = smoothstep(uFill + 0.02, uFill - 0.02, vUv.x);
+          if (front < 0.01) discard;
+          float d = smoothstep(0.35, 0.5, fract(vUv.x * uLen * ${r < 0.01 ? '18.0' : '7.0'} - uT));
+          float rim = abs(dot(normalize(vN), normalize(vV)));
+          vec3 col = uC * (0.55 + 0.9 * d) * (0.6 + 0.6 * rim) + vec3(1.0, 0.95, 0.8) * pow(rim, 6.0) * 0.35;
+          gl_FragColor = vec4(col, (0.8 + 0.2 * d) * uFade * front);
+        }` });
+  }
+  const fuelSegs = [];
+  const fuelRoot = extra(new THREE.Group()); fuelRoot.visible = false; eng.add(fuelRoot);
+  function fuelTube(pts, r, t0, t1, closed = false, col = 0xffb21e) {
+    const curve = new THREE.CatmullRomCurve3(pts.map((p) => loc(eng, p)), closed, 'centripetal');
+    const m = fuelMat(col, r); m.uniforms.uLen.value = curve.getLength();
+    const mesh = extra(new THREE.Mesh(new THREE.TubeGeometry(curve, Math.max(24, pts.length * 12), r, 8, closed), m));
+    mesh.renderOrder = 6; fuelRoot.add(mesh); fuelSegs.push({ m, t0, t1 }); return mesh;
+  }
+  fuelTube([P(0.93, 1.0, 186), P(1.02, 0.86, 184), P(1.12, 0.66, 182), P(1.2, 0.53, 182), P(1.5, 0.50, 182), P(1.80, 0.50, 182), P(1.88, 0.47, 181), P(1.88, 0.42, 180)], 0.014, 0, 0.45);
+  fuelTube(Array.from({ length: 36 }, (_, i) => P(1.87, 0.415, 180 + i * 10)), 0.011, 0.42, 0.75, true);
+  const NOZ = Array.from({ length: 18 }, (_, k) => 10 + 20 * k);
+  NOZ.forEach((a) => fuelTube([P(1.86, 0.41, a), P(1.86, 0.36, a), P(1.865, 0.31, a), P(1.91, 0.295, a)], 0.0065, 0.72, 0.9));
+  // spray cones at the nozzle tips, pointing aft into the dome (additive: they read as an atomised mist)
+  const sprayGeo = new THREE.ConeGeometry(0.03, 0.09, 12, 1, true); sprayGeo.translate(0, -0.045, 0); sprayGeo.rotateZ(Math.PI / 2); // tip at origin, opening +x
+  const sprayMat = new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, clippingPlanes: clip });
+  const sprays = NOZ.map((a) => { const m = extra(new THREE.Mesh(sprayGeo, sprayMat)); m.position.copy(loc(eng, P(1.915, 0.295, a))); m.renderOrder = 7; fuelRoot.add(m); return m; });
+  const fuelS = { fill: 0, fade: 0, was: false };
+  function stepFuel(dt) {
+    const flow = S.exK > 0.01 ? 0 : cur.fuel;
+    const on = flow > 0.003;
+    if (on && !fuelS.was) fuelS.fill = Math.min(fuelS.fill, 0);
+    fuelS.was = on;
+    fuelS.fill = on ? Math.min(1.2, fuelS.fill + dt / 1.4) : fuelS.fill;     // the lines prime in about 1.4 s
+    fuelS.fade += ((on ? 1 : 0) - fuelS.fade) * (1 - Math.exp(-dt * (on ? 6 : 1.2)));
+    if (!on && fuelS.fade < 0.02) fuelS.fill = 0;
+    fuelRoot.visible = fuelS.fade > 0.01;
+    if (!fuelRoot.visible) return;
+    fuelU.uT.value += dt * (0.6 + 6 * Math.sqrt(flow));
+    for (const g of fuelSegs) { g.m.uniforms.uFill.value = clamp((fuelS.fill - g.t0) / (g.t1 - g.t0)) * 1.04; g.m.uniforms.uFade.value = fuelS.fade; }
+    const sp = clamp((fuelS.fill - 0.9) / 0.1) * fuelS.fade * (on ? 1 : 0);
+    sprayMat.opacity = sp * (0.35 + 0.35 * Math.sqrt(flow)) * (0.85 + 0.15 * Math.sin(S.time * 40));
+    sprays.forEach((m) => { m.scale.setScalar(0.7 + 0.6 * Math.sqrt(flow)); });
+  }
+
   // labels
   const labels = [];
   const hex = (n) => '#' + n.toString(16).padStart(6, '0');
@@ -355,41 +416,59 @@ export function initFeatures(c) {
   $('proc-close').onclick = () => { if (idleF() && (TP.state === 'off' || TP.state === 'done')) { if (F.state === 'done') F.state = 'off'; if (TP.state === 'done') TP.state = 'off'; closeProc(); } };
 
   // ================= NACELLE FIRE =================
-  const F = { state: 'off', t: 0, tgt: 0, fi: 0, smoke: 0, tone: 'soot', needB2: false, tB: 0, outT: 0 };
+  // It starts small (a leak lighting off on the hot core cases) and grows over several seconds. Pulling the switch cuts fuel, so it drops
+  // a little; each bottle floods the compartment and the flames gutter and collapse. Either bottle can be fired once, in any order.
+  // If the switch was pulled late (more than 8 s of burning) one bottle knocks it down but it re-flashes, and the second puts it out.
+  const F = { state: 'off', t: 0, tgt: 0, fi: 0, smoke: 0, tone: 'soot', needB2: false, tB: 0, outT: 0, used: [false, false, false], gutter: 0 };
   const N_STEPS = ['Fire warning: bell, master warning, fire switch lit', 'Thrust lever idle, start lever CUTOFF',
-    'Engine fire switch PULL: fuel and hydraulic shutoff valves close, bleed and generator trip', 'Rotate the switch: bottle 1 discharges into the nacelle',
-    'Warning still on after 30 s: rotate the other way, bottle 2', 'Fire out: warning clears, smoke clears'];
+    'Engine fire switch PULL: fuel and hydraulic shutoff valves close, bleed and generator trip', 'Rotate the switch: one bottle discharges into the nacelle',
+    'Warning still on after 30 s: rotate the other way, the other bottle', 'Fire out: warning clears, smoke clears'];
   const idleF = () => F.state === 'off' || F.state === 'done', idleT = () => (TP.state === 'off' || TP.state === 'done') && S.engine !== 'wet';
+  const bottlesUsed = () => (F.used[1] ? 1 : 0) + (F.used[2] ? 1 : 0);
+  const canBottle = (n) => !F.used[n] && ['pulled', 'knock', 'kill', 'reflash', 'out'].includes(F.state);
   function canNacelleFire() { return S.engine === 'start' && S.tl >= 21 && idleF() && idleT() && rev.k < 0.01 && S.exK < 0.01; }
   function startNacelleFire() {
     if (!canNacelleFire()) return;
-    Object.assign(F, { state: 'warn', t: 0, tgt: 1, smoke: 1, tone: 'soot', needB2: false, tB: 0, outT: 0 });
+    Object.assign(F, { state: 'warn', t: 0, tgt: 0.15, fi: 0, smoke: 1, tone: 'soot', needB2: false, tB: 0, outT: 0, used: [false, false, false], gutter: 0 });
     openProc('nacelle', 'Engine fire (nacelle)', N_STEPS, [
-      ['pa-pull', 'Cutoff + pull fire switch', 'warn', pull], ['pa-b1', 'Discharge bottle 1', '', bottle1], ['pa-b2', 'Discharge bottle 2', '', bottle2]],
-      'Condensed from the 737 engine fire checklist, with times shortened. The engine bottles flood the nacelle compartment around the core.');
-    setStep(0); audio.bell = true;
+      ['pa-pull', 'Cutoff + pull fire switch', 'warn', pull], ['pa-b1', 'Discharge bottle 1', '', () => bottle(1)], ['pa-b2', 'Discharge bottle 2', '', () => bottle(2)]],
+      'Condensed from the 737 engine fire checklist, with times shortened. The engine bottles flood the nacelle compartment around the core. Either bottle can go first; each fires once.');
+    setStep(0); audio.bell = true; c.camFire?.();
   }
-  function pull() { if (F.state !== 'warn') return; F.needB2 = F.t > 8; F.state = 'pulled'; F.tgt = 0.85; audio.bell = false; c.shutdown(); setStep(3); }
-  function bottle1() { if (F.state !== 'pulled') return; F.state = 'b1'; F.tB = 0; fxGuard(() => fx.agent.discharge(1)); audio.discharge(); F.tone = 'white'; setStep(F.needB2 ? 4 : 5, F.needB2 ? [] : [4]); }
-  function bottle2() { if (F.state !== 'reflash') return; F.state = 'b2'; F.tB = 0; fxGuard(() => fx.agent.discharge(2)); audio.discharge(); F.tone = 'white'; setStep(5); }
+  function pull() { if (F.state !== 'warn') return; F.needB2 = F.t > 8; F.state = 'pulled'; F.tB = 0; audio.bell = false; c.shutdown(); setStep(3); }
+  function bottle(n) {
+    if (!canBottle(n)) return;
+    F.used[n] = true; F.tB = 0; F.gutter = 1; F.tone = 'white';
+    fxGuard(() => fx.agent.discharge(n)); audio.discharge();
+    if (F.state === 'out') { setStep(5); return; }                      // fired into an already-out fire: just more agent
+    const last = !F.needB2 || bottlesUsed() >= 2;
+    F.state = last ? 'kill' : 'knock';
+    setStep(last ? 5 : 4, last && bottlesUsed() === 1 ? [4] : []);
+  }
+  const bottle1 = () => bottle(1), bottle2 = () => bottle(2);
   function stepNacelle(dt) {
     if (F.state === 'off') return;
     F.t += dt; F.tB += dt;
-    if (F.state === 'b1') {
-      if (F.tB > 0.8) F.tgt = F.needB2 ? 0.12 : 0;
-      if (F.needB2 && F.tB > 4.0) { F.state = 'reflash'; F.tgt = 0.55; F.tone = 'soot'; F.tB = 0; pNote.textContent = 'Bottle 1 knocked the fire down but it re-flashed (it burned longer before the switch was pulled). Use bottle 2.'; }
-      else if (!F.needB2 && F.fi < 0.02 && F.tB > 2) { F.state = 'out'; F.outT = 0; }
+    if (F.state === 'warn') F.tgt = Math.min(1, 0.15 + 0.85 * smooth(F.t / 7));          // grows from a lick to a full fire
+    if (F.state === 'pulled') F.tgt = Math.max(0.7, 1 - 0.3 * smooth(F.tB / 3));         // fuel off: it settles back a little
+    if (F.state === 'knock') {
+      F.tgt = F.tB < 0.4 ? F.fi : 0.1;
+      if (F.tB > 4.5) { F.state = 'reflash'; F.tgt = 0.6; F.tone = 'soot'; F.tB = 0; pNote.textContent = 'The bottle knocked the fire down but it re-flashed (it burned longer before the switch was pulled). Fire the other bottle.'; }
     }
-    if (F.state === 'b2') { if (F.tB > 0.8) F.tgt = 0; if (F.fi < 0.02 && F.tB > 2) { F.state = 'out'; F.outT = 0; } }
+    if (F.state === 'reflash') F.tgt = Math.min(0.75, 0.6 + 0.15 * smooth(F.tB / 4));
+    if (F.state === 'kill') { F.tgt = F.tB < 0.4 ? F.fi : 0; if (F.fi < 0.015 && F.tB > 2) { F.state = 'out'; F.outT = 0; } }
     if (F.state === 'out') {
-      F.outT += dt; F.smoke = Math.max(0, 1 - F.outT / 6); F.tone = F.outT < 2 ? 'white' : 'grey';
-      if (F.outT > 6) { F.state = 'done'; setStep(6); proc.classList.add('done'); pNote.textContent = F.needB2 ? 'Fire out after the second bottle.' : 'Fire out with one bottle.'; }
+      F.outT += dt; F.smoke = Math.max(0, 1 - F.outT / 7); F.tone = F.outT < 2.5 ? 'white' : 'grey';
+      if (F.outT > 7) { F.state = 'done'; setStep(6); proc.classList.add('done'); pNote.textContent = bottlesUsed() === 2 ? (F.needB2 ? 'Fire out after the second bottle.' : 'Fire out; both bottles used.') : 'Fire out with one bottle.'; }
     }
-    if (F.tone === 'white' && (F.state === 'b1' || F.state === 'b2') && F.tB > 3) F.tone = 'grey';
-    const k = F.tgt > F.fi ? 0.9 : 1.6;
+    if (F.tone === 'white' && (F.state === 'knock' || F.state === 'kill') && F.tB > 3.5) F.tone = 'grey';
+    // agent hitting the flames: they gutter (fast irregular dips) while collapsing
+    F.gutter = Math.max(0, F.gutter - dt / 2.2);
+    const k = F.tgt > F.fi ? (F.state === 'warn' ? 0.6 : 1.4) : (F.state === 'kill' || F.state === 'knock' ? 2.4 : 1.2);
     F.fi += (F.tgt - F.fi) * (1 - Math.exp(-dt * k));
     if (F.fi < 0.002 && F.tgt === 0) F.fi = 0;
   }
+  const fireShown = () => F.fi * (F.gutter > 0 ? 1 - F.gutter * (0.35 + 0.35 * Math.sin(S.time * 31) * Math.sin(S.time * 13.7)) : 1);
 
   // ================= TAILPIPE FIRE (wet start) =================
   const TP = { state: 'off', t: 0, tgt: 0, fi: 0, starter: false, motor: false, fuel: false, pool: 0, tCut: 0, tOut: 0, n2: 0, egt: 25, smoke: 0 };
@@ -462,6 +541,7 @@ export function initFeatures(c) {
     });
     SYS.forEach((s) => { const vis = !sys.on || s.on; s.objs.forEach((o) => { o.visible = vis; }); s.extras.forEach((o) => { o.visible = on && s.on; }); });
     tubes.forEach((m) => { m.material.uniforms.uFade.value = sk; });
+    stepFuel(dt);
 
     // ---- nacelle fire ----
     stepNacelle(dt);
@@ -470,7 +550,7 @@ export function initFeatures(c) {
     fxGuard(() => {
       fx.exhaust.setState({ n1: S.N1, n2: S.N2, egt: cur.egt, reverse: ke });
       fx.exhaust.update(dt, t);
-      fx.nFire.setIntensity(F.fi); fx.nFire.setWind(windN); fx.nFire.update(dt, t);
+      fx.nFire.setIntensity(fireShown()); fx.nFire.setWind(windN); fx.nFire.update(dt, t);
       fx.nSmoke.setRate(F.state === 'off' ? 0 : clamp(F.smoke * (0.25 + 0.75 * Math.max(F.fi, F.state === 'out' ? 0.4 : 0)))); fx.nSmoke.setTone(F.tone); fx.nSmoke.setWind(windN); fx.nSmoke.update(dt, t);
       fx.agent.update(dt, t);
       fx.tFire.setIntensity(TP.fi); fx.tFire.setWind(windT); fx.tFire.update(dt, t);
@@ -519,11 +599,11 @@ export function initFeatures(c) {
       l.d.style.opacity = bad ? 0 : 1; l.d.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`;
     });
     // procedure actions
-    if (scen?.kind === 'nacelle') { dis('pa-pull', F.state !== 'warn'); dis('pa-b1', F.state !== 'pulled'); dis('pa-b2', !(F.state === 'reflash' && F.tB > 2.5)); }
+    if (scen?.kind === 'nacelle') { dis('pa-pull', F.state !== 'warn'); dis('pa-b1', !canBottle(1)); dis('pa-b2', !canBottle(2)); }
     if (scen?.kind === 'tailpipe') { dis('pa-cut', TP.state !== 'torch'); dis('pa-motor', !(TP.state === 'cutoff' || TP.state === 'coast')); }
     $('pa-pull')?.classList.toggle('pulse', F.state === 'warn' && F.t > 2);
-    $('pa-b1')?.classList.toggle('pulse', F.state === 'pulled');
-    $('pa-b2')?.classList.toggle('pulse', F.state === 'reflash' && F.tB > 2.5);
+    $('pa-b1')?.classList.toggle('pulse', canBottle(1) && (F.state === 'pulled' || F.state === 'reflash'));
+    $('pa-b2')?.classList.toggle('pulse', canBottle(2) && F.state === 'reflash');
     $('pa-cut')?.classList.toggle('pulse', TP.state === 'torch');
     $('pa-motor')?.classList.toggle('pulse', TP.state === 'cutoff' || TP.state === 'coast');
     // master warning
@@ -545,7 +625,7 @@ export function initFeatures(c) {
     setSystems(on) { sys.on = on; look.setSystems(on); },
     startNacelleFire, pull, bottle1, bottle2, startTailpipe, tpCutoff, tpMotor, closeProc,
     nextAction() { // keyboard X: the next step of whichever procedure is running
-      if (F.state === 'warn') pull(); else if (F.state === 'pulled') bottle1(); else if (F.state === 'reflash' && F.tB > 2.5) bottle2();
+      if (F.state === 'warn') pull(); else if (F.state === 'pulled' || F.state === 'reflash') bottle(canBottle(1) ? 1 : 2);
       else if (TP.state === 'torch') tpCutoff(); else if (TP.state === 'cutoff' || TP.state === 'coast') tpMotor();
     },
     busy: () => !idleF() || !idleT(),
