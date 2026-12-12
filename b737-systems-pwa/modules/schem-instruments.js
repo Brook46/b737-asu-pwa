@@ -1,9 +1,9 @@
 // schem-instruments.js — air data → ADIRUs → DEUs → six DUs, with the
 // DISPLAYS source panel and both display select panels.
 
-import { createSchematic, createPanel } from './schem-kit.js?v=69';
-import { createOverhead } from './overhead.js?v=69';
-import { DUS } from './sys-instruments.js?v=69';
+import { createSchematic, createPanel } from './schem-kit.js?v=71';
+import { createOverhead } from './overhead.js?v=71';
+import { DUS } from './sys-instruments.js?v=71';
 
 const C = '#8338ec', AIRC = '#4dabf7', SB = '#ced4da';
 

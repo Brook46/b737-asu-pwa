@@ -3,10 +3,10 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
-import { buildStandIn } from './standin.js?v=3';
-import { createLook, SECTIONS, LAYER_PICK } from './look.js?v=3';
-import { initFeatures } from './features.js?v=3';
-import { createAudio } from './audio.js?v=3';
+import { buildStandIn } from './standin.js?v=5';
+import { createLook, SECTIONS, LAYER_PICK } from './look.js?v=5';
+import { initFeatures } from './features.js?v=5';
+import { createAudio } from './audio.js?v=5';
 
 const $ = (id) => document.getElementById(id);
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -67,13 +67,14 @@ scene.add(key, rim, fill);
 
 // effects module: optional, written by another builder against FX_API.md
 let FXm = null;
-try { FXm = await import('./fx.js?v=3'); if (!FXm?.createExhaust) throw new Error('fx.js has no createExhaust'); }
+try { FXm = await import('./fx.js?v=5'); if (!FXm?.createExhaust) throw new Error('fx.js has no createExhaust'); }
 catch (e) { FXm = null; console.info('fx.js not available, using built-in effects:', e?.message || e); }
 
 // ---------- state ----------
 const S = { model: null, secs: {}, box: new THREE.Box3(), center: new THREE.Vector3(), exploded: false, cut: false, exK: 0, tweens: [], engine: 'off',
   tl: 0, sd: 0, N1: 0, N2: 0, time: 0, phase: 'Engine off', webSrc: 'stand-in', manifest: null, view: 'realistic', manual: false, scrubbing: false, info: null };
-const cur = { N1: 0, N2: 0, fuel: 0, glow: 0, egt: 25, plume: 0 };
+const EGT0 = 0; // EGT shown with the engine cold and stopped (as the owner's display reads)
+const cur = { N1: 0, N2: 0, fuel: 0, glow: 0, egt: EGT0, plume: 0 };
 const clipPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 1e4); // far away = no clipping
 const redMat = new THREE.MeshBasicMaterial({ color: 0xb0412b, side: THREE.BackSide, clippingPlanes: [clipPlane] });
 const caps = [];
@@ -316,12 +317,12 @@ function setCut(on, quiet) {
 const KF = {
   N2: [[0, 0], [1, 0], [7, .21], [9, .25], [11, .265], [15, .40], [21, .60], [26, .60], [33, .97], [35, 1]],
   N1: [[0, 0], [8, 0], [9, .015], [11, .03], [14, .07], [21, .20], [26, .20], [33, .97], [35, 1]],
-  fuel: [[0, 0], [9, 0], [9.4, .07], [11, .09], [14, .12], [21, .16], [26, .16], [35, 1]],
+  fuel: [[0, 0], [9.4, 0], [9.8, .07], [11, .09], [14, .12], [21, .16], [26, .16], [35, 1]],
   glow: [[0, 0], [10.8, 0], [11.3, .35], [13, .55], [16, .6], [26, .66], [35, 1]],
-  egt: [[0, 25], [9, 25], [11, 32], [12, 230], [13.5, 520], [15, 490], [21, 430], [26, 430], [33, 830], [35, 860]],
+  egt: [[0, 0], [9, 0], [11, 8], [12, 230], [13.5, 520], [15, 490], [21, 430], [26, 430], [33, 830], [35, 860]],
   plume: [[0, 0], [11, 0], [12.5, .08], [21, .2], [26, .2], [34, 1], [35, 1]],
 };
-const T_FUEL = 9, T_LIGHT = 11;
+const T_FUEL = 9.4, T_LIGHT = 11.4; // start lever IDLE the moment N2 reads 25% (the needle lags the spool a little); light-off about 2 s later
 const T_END = 26; // the automatic start ends at stable idle; from there the thrust lever sets the power
 function sample(a, t) {
   if (t <= a[0][0]) return a[0][1];
@@ -347,23 +348,23 @@ let shutStart = null, spark = 0;
 // EGT model. On the start it is driven by N2 once the fuel lights (no light, no rise), then lags it by about a second and a half,
 // so the EGT needle visibly trails the N2 needle up to idle. Above idle it follows the power with the same lag.
 // On shutdown the fuel is cut: the gas temperature falls fast for a few seconds, then the hot metal cools slowly.
-const EGT_IDLE = 430, egtM = { v: 25, snap: true };
-const egtFromN2 = (n2) => 25 + (EGT_IDLE - 25) * Math.pow(clamp((n2 - 0.22) / (0.60 - 0.22)), 0.7);
+const EGT_IDLE = 430, egtM = { v: EGT0, snap: true };
+const egtFromN2 = (n2) => EGT0 + (EGT_IDLE - EGT0) * Math.pow(clamp((n2 - 0.22) / (0.60 - 0.22)), 0.7);
 function egtTarget() {
   if (S.engine === 'start') {
     const t = S.tl;
-    if (t < T_LIGHT) return 25 + (t > T_FUEL ? 4 * (t - T_FUEL) : 0);   // fuel on, not yet lit: barely moves
+    if (t < T_LIGHT) return EGT0 + (t > T_FUEL ? 4 * (t - T_FUEL) : 0);   // fuel on, not yet lit: barely moves
     if (t < 21) return egtFromN2(cur.N2);
     // nacelle fire with the engine still running: the fire heats the core and EGT climbs past the 1038 redline as the fire grows.
     // (A tailpipe fire is a wet start, not this: its EGT stays as the start model has it.)
     const F = features.F, boost = F && F.state === 'warn' ? 720 * smooth(clamp(F.fi)) : 0;
     return cur.egt + boost;                                             // idle and above: the power keyframes
   }
-  if (S.engine === 'shutdown') return 25 + Math.max(0, shutStart.egt - 25) * 0.42 * Math.exp(-S.sd / 11);
+  if (S.engine === 'shutdown') return EGT0 + Math.max(0, shutStart.egt - EGT0) * 0.42 * Math.exp(-S.sd / 11);
   return cur.egt;
 }
 function stepEGT(dt) {
-  if (S.engine === 'off') { egtM.v += (25 - egtM.v) * (1 - Math.exp(-dt / 8)); cur.egt = egtM.v; return; } // a stopped engine keeps cooling to ambient
+  if (S.engine === 'off') { egtM.v += (EGT0 - egtM.v) * (1 - Math.exp(-dt / 8)); cur.egt = egtM.v; return; } // a stopped engine keeps cooling to ambient
   if (S.engine !== 'start' && S.engine !== 'shutdown') { egtM.v = cur.egt; return; }
   const tgt = egtTarget();
   if (egtM.snap || S.scrubbing) { egtM.v = tgt; egtM.snap = false; }
@@ -399,8 +400,8 @@ function stepEngine(dt) {
 function resetAll() { // back to a cold, stopped engine at once, without waiting for the spool-down
   features.reset();
   Object.assign(S, { engine: 'off', tl: 0, sd: 0, N1: 0, N2: 0, phase: 'Engine off' });
-  thr.L = 0; thr.pw = 0.2; spark = 0; shutStart = null; egtM.v = 25; egtM.snap = false;
-  Object.assign(cur, { N1: 0, N2: 0, fuel: 0, glow: 0, egt: 25, plume: 0 });
+  thr.L = 0; thr.pw = 0.2; spark = 0; shutStart = null; egtM.v = EGT0; egtM.snap = false;
+  Object.assign(cur, { N1: 0, N2: 0, fuel: 0, glow: 0, egt: EGT0, plume: 0 });
   Object.assign(eis, { ot: 20, oq: 18, vib: 0, svSeen: false, svClosedAt: 0 });
 }
 function canStart() { return (S.engine === 'off' || S.engine === 'shutdown') && !S.exploded && S.exK < 0.01 && !features.busy(); }
@@ -426,7 +427,7 @@ const audio = createAudio();
 if (FXm) { try { FXm.init({ renderer, scene, camera, quality: weak ? 'low' : 'high' }); } catch (e) { console.error('fx.js init failed; built-in effects', e); FXm = null; } }
 const ctx = { get FXready() { return !!FXm; }, THREE, scene, camera, renderer, S, cur, clipPlane, redMat, $, audio, look, rng, ease, engineRoot, secs: S.secs, findNode, dashU, FX: FXm,
   sampleKF: sampleAll,
-  addCap, uiRects, shutdown, camFire: () => camPreset('fire'), layoutDirty: () => computeSafe(), onFxFail: () => { if (look.haze) look.haze.enabled = false; FXm = null; } };
+  addCap, uiRects, shutdown, startEngine: () => startEngine(), camFire: () => camPreset('fire'), layoutDirty: () => computeSafe(), onFxFail: () => { if (look.haze) look.haze.enabled = false; FXm = null; } };
 const features = initFeatures(ctx);
 
 // fx.js: init + heat haze in the post chain
@@ -711,7 +712,7 @@ function syncUI() {
     const ea = $('e-rev'); ea.textContent = rk > 0.01 ? 'REV' : ''; ea.setAttribute('fill', rk > 0.95 ? EC.gn : EC.am);
     $('e-mode').textContent = rk > 0.01 ? ['', 'REV IDLE', 'REV PART', 'REV MAX'][revLv] || 'REV' : leverOK() ? (thr.pw > 0.95 ? 'TO/GA' : thr.pw > 0.21 || thr.L > 0.01 ? 'MAN' : 'IDLE') : S.engine === 'start' ? 'START' : '--';
     const msg = [];
-    const svOpen = (S.engine === 'start' && S.tl > 0.3 && S.tl < 30 && S.N2 < 0.56) || (S.engine === 'fault' && features.SF.starter) || (S.engine === 'wet' && features.TP.starter);
+    const svOpen = (S.engine === 'start' && S.tl > 0.3 && S.tl < 30 && S.N2 < 0.56) || (S.engine === 'start' && features.SV.open) || (S.engine === 'fault' && features.SF.starter) || (S.engine === 'wet' && features.TP.starter);
     if (svOpen) eis.svSeen = true; else if (eis.svSeen && S.engine === 'start' && !eis.svClosedAt) eis.svClosedAt = S.time;
     if (S.engine !== 'start') { eis.svSeen = false; eis.svClosedAt = 0; }
     $('sv').className = 'sv ' + (svOpen ? 'open' : 'shut'); $('sv-t').textContent = svOpen ? 'OPEN' : 'CLOSED';

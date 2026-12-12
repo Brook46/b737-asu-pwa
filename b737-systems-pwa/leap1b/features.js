@@ -321,7 +321,7 @@ export function initFeatures(c) {
       m.visible = false; m.frustumCulled = false; m.renderOrder = 5; m.position.set(x, 0, 0); eng.add(m); return m;
     };
     const plumes = [mkPlume(3.70, 0.36, 0.62, 4.2, 2.2, 1), mkPlume(2.78, 0.79, 0.66, 3.0, 0.7, 0)];
-    let vis = false, st = { n1: 0, n2: 0, egt: 25, reverse: 0 };
+    let vis = false, st = { n1: 0, n2: 0, egt: 0, reverse: 0 };
     const exhaust = {
       setState(s) { st = s; }, setVisualise(v) { vis = v; },
       update(dt, t) { const p = clamp(st.n1 * 0.9 + st.n2 * 0.15); plumes.forEach((m, i) => { const pp = i === 1 ? p * (1 - st.reverse) : p; m.visible = vis && pp > 0.01; m.material.uniforms.uP.value = pp; m.material.uniforms.uT.value = t; m.scale.set(0.25 + 0.75 * pp, 0.6 + 0.4 * pp, 0.6 + 0.4 * pp); }); },
@@ -423,7 +423,7 @@ export function initFeatures(c) {
   const N_STEPS = ['Fire warning: bell, master warning, fire switch lit', 'Thrust lever idle, start lever CUTOFF',
     'Engine fire switch PULL: fuel and hydraulic shutoff valves close, bleed and generator trip', 'Rotate the switch: one bottle discharges into the nacelle',
     'Warning still on after 30 s: rotate the other way, the other bottle', 'Fire out: warning clears, smoke clears'];
-  const idleF = () => F.state === 'off' || F.state === 'done', idleT = () => (TP.state === 'off' || TP.state === 'done') && S.engine !== 'wet' && S.engine !== 'fault' && (SF.state === 'off' || SF.state === 'done');
+  const idleF = () => F.state === 'off' || F.state === 'done', idleT = () => (TP.state === 'off' || TP.state === 'done') && S.engine !== 'wet' && S.engine !== 'fault' && (SF.state === 'off' || SF.state === 'done') && (SV.state === 'off' || SV.state === 'done');
   const bottlesUsed = () => (F.used[1] ? 1 : 0) + (F.used[2] ? 1 : 0);
   const canBottle = (n) => !F.used[n] && ['pulled', 'knock', 'kill', 'reflash', 'out'].includes(F.state);
   function canNacelleFire() { return S.engine === 'start' && S.tl >= 21 && idleF() && idleT() && rev.k < 0.01 && S.exK < 0.01; }
@@ -471,14 +471,14 @@ export function initFeatures(c) {
   const fireShown = () => F.fi * (F.gutter > 0 ? 1 - F.gutter * (0.35 + 0.35 * Math.sin(S.time * 31) * Math.sin(S.time * 13.7)) : 1);
 
   // ================= TAILPIPE FIRE (wet start) =================
-  const TP = { state: 'off', t: 0, tgt: 0, fi: 0, starter: false, motor: false, fuel: false, pool: 0, tCut: 0, tOut: 0, n2: 0, egt: 25, smoke: 0 };
+  const TP = { state: 'off', t: 0, tgt: 0, fi: 0, starter: false, motor: false, fuel: false, pool: 0, tCut: 0, tOut: 0, n2: 0, egt: 0, smoke: 0 };
   const T_STEPS = ['Starter engaged: N2 rising', 'Start lever to IDLE: fuel on, but no light-off (igniter fault). Fuel pools in the turbine',
     'Late light-off: the pooled fuel torches from the tailpipe', 'Start lever CUTOFF: fuel and ignition off', 'Keep motoring with the starter: the airflow blows the fire out',
     'Fire out: motor a little longer to purge, then starter off'];
   function canTailpipe() { return S.engine === 'off' && S.N2 < 0.01 && idleF() && idleT() && S.exK < 0.01; }
   function startTailpipe() {
     if (!canTailpipe()) return;
-    Object.assign(TP, { state: 'crank', t: 0, tgt: 0, fi: 0, starter: true, motor: false, fuel: false, pool: 0, tCut: 0, tOut: 0, n2: 0, egt: 25, smoke: 0 });
+    Object.assign(TP, { state: 'crank', t: 0, tgt: 0, fi: 0, starter: true, motor: false, fuel: false, pool: 0, tCut: 0, tOut: 0, n2: 0, egt: 0, smoke: 0 });
     S.engine = 'wet';
     openProc('tailpipe', 'Tailpipe fire (wet start)', T_STEPS, [['pa-cut', 'Start lever: CUTOFF', 'warn', tpCutoff], ['pa-motor', 'Keep motoring (starter)', '', tpMotor]],
       'Do not discharge a fire bottle: the engine bottles flood the nacelle around the core, not the gas path, so they cannot reach a tailpipe fire.');
@@ -491,7 +491,7 @@ export function initFeatures(c) {
   // start lever CUTOFF (fuel and ignition off), keep the starter motoring to cool or purge the engine, then starter off.
   // EGT start limit shown here: 750 C (the start-limit value used for the LEAP-1B; check the FCOM limitations page for your fleet).
   const START_LIM = 750;
-  const SF = { kind: null, state: 'off', t: 0, n2: 0, egt: 25, fuel: false, lit: false, starter: false, tCut: 0, warned: false, peak: 25, mist: 0 };
+  const SF = { kind: null, state: 'off', t: 0, n2: 0, egt: 0, fuel: false, lit: false, starter: false, tCut: 0, warned: false, peak: 0, mist: 0 };
   const SF_TXT = {
     hot: { title: 'Hot start', steps: ['Starter engaged: N2 rising', 'Start lever IDLE at 25% N2: fuel and ignition on', 'Light-off, but EGT climbs far too fast toward the start limit',
       'Start lever CUTOFF before the limit: fuel off, EGT falls', 'Keep motoring with the starter to cool the turbine', 'Starter off: the engine spools down'],
@@ -506,7 +506,7 @@ export function initFeatures(c) {
   function canFault() { return S.engine === 'off' && S.N2 < 0.01 && idleF() && idleT() && SF.state === 'off' && S.exK < 0.01; }
   function startFault(kind) {
     if (!canFault()) return;
-    Object.assign(SF, { kind, state: 'crank', t: 0, n2: 0, egt: cur.egt || 25, fuel: false, lit: false, starter: true, tCut: 0, warned: false, over: false, peak: cur.egt || 25, mist: 0 });
+    Object.assign(SF, { kind, state: 'crank', t: 0, n2: 0, egt: cur.egt ?? 0, fuel: false, lit: false, starter: true, tCut: 0, warned: false, over: false, peak: cur.egt ?? 0, mist: 0 });
     S.engine = 'fault';
     const T = SF_TXT[kind];
     openProc('fault', T.title, T.steps, [['pa-scut', 'Start lever: CUTOFF', 'warn', sfCutoff], ['pa-soff', 'Starter: OFF', '', sfStarterOff]], T.note);
@@ -517,18 +517,18 @@ export function initFeatures(c) {
     pNote.textContent = SF.peak > START_LIM ? `Aborted, but EGT peaked at ${Math.round(SF.peak)} C, over the ${START_LIM} C start limit: write it up; the engine needs an inspection.` : `Aborted in time: EGT peaked at ${Math.round(SF.peak)} C. Write up the failed start.`; }
   function stepSF(dt) {
     SF.t += dt; SF.tCut += dt; const t = SF.t, k = SF.kind;
-    if (SF.state === 'crank' && t > 9) { SF.state = k === 'wet' ? 'wet' : 'fuel'; SF.fuel = true; setStep(1); }
-    if (SF.state === 'fuel' && t > 11) { SF.state = 'lit'; SF.lit = true; setStep(2); audio.whump?.(); }
-    if (SF.state === 'lit' && k === 'hung' && t > 17.5) { SF.state = 'hang'; setStep(3); }
-    if (SF.state === 'wet' && t > 15) setStep(2);
+    if (SF.state === 'crank' && S.N2 >= 0.25) { SF.state = k === 'wet' ? 'wet' : 'fuel'; SF.fuel = true; SF.tFuel = t; setStep(1); }   // start lever IDLE at 25% N2
+    if (SF.state === 'fuel' && t > SF.tFuel + 2) { SF.state = 'lit'; SF.lit = true; setStep(2); audio.whump?.(); }
+    if (SF.state === 'lit' && k === 'hung' && t > SF.tFuel + 8.5) { SF.state = 'hang'; setStep(3); }
+    if (SF.state === 'wet' && t > SF.tFuel + 6) setStep(2);
     if (SF.state === 'motor' && SF.tCut > 4) setStep(5);
-    if (!SF.warned && ((k === 'hot' && SF.egt > 600) || (k === 'hung' && SF.state === 'hang' && t > 20) || (k === 'wet' && t > 16))) {
+    if (!SF.warned && ((k === 'hot' && SF.egt > 600) || (k === 'hung' && SF.state === 'hang' && t > SF.tFuel + 11) || (k === 'wet' && t > SF.tFuel + 7))) {
       SF.warned = true; pNote.textContent = k === 'hot' ? 'EGT is racing up: start lever to CUTOFF now.' : k === 'hung' ? 'N2 is hung below starter cutout: abort the start.' : 'Fuel on for several seconds and no EGT rise: abort the start.'; }
     if (SF.egt > START_LIM && SF.state === 'lit' && k === 'hot' && !SF.over) { SF.over = true; pNote.textContent = `EGT is past the ${START_LIM} C start limit: CUTOFF now.`; }
     // N2: starter to 25%, then (lit) acceleration; hot starts accelerate sluggishly, hung starts stall at 43%; motoring holds ~22%
     let n2t = 0;
     if (SF.starter) {
-      if (SF.state === 'crank' || SF.state === 'fuel' || SF.state === 'wet') n2t = Math.min(0.27, 0.27 * smooth(t / 9.5));
+      if (SF.state === 'crank' || SF.state === 'fuel' || SF.state === 'wet') n2t = 0.29 * smooth(t / 10);
       else if (SF.state === 'lit') n2t = k === 'hot' ? 0.36 : 0.45;
       else if (SF.state === 'hang') n2t = 0.43;
       else if (SF.state === 'motor') n2t = 0.22;
@@ -536,12 +536,12 @@ export function initFeatures(c) {
     const rate = SF.state === 'lit' ? (k === 'hot' ? 0.12 : 0.22) : SF.starter ? 0.5 : 0.4;
     SF.n2 += (n2t - SF.n2) * (1 - Math.exp(-dt * rate));
     // EGT: lit -> follows N2 (hung) or runs away (hot); hung creeps once N2 stalls; no fire -> cools toward the motoring airflow
-    let et = 25, tau = 4;
+    let et = 0, tau = 4;
     if (SF.lit) {
       if (k === 'hot') { et = 980; tau = 4.2; }
-      else { et = 25 + 405 * Math.pow(clamp((SF.n2 - 0.22) / 0.38), 0.7) + (SF.state === 'hang' ? Math.min(400, (t - 17.5) * 22) : 0); tau = 1.5; }
+      else { et = 405 * Math.pow(clamp((SF.n2 - 0.22) / 0.38), 0.7) + (SF.state === 'hang' ? Math.min(400, (t - SF.tFuel - 8.5) * 22) : 0); tau = 1.5; }
     } else if (SF.state === 'motor' || SF.state === 'done') { et = Math.min(SF.egt, 60); tau = 2.4; }  // motoring air only cools
-    else if (SF.fuel) { et = 32; tau = 3; }
+    else if (SF.fuel) { et = 6; tau = 3; }   // raw fuel, no fire: EGT barely moves
     SF.egt += (et - SF.egt) * (1 - Math.exp(-dt / tau));
     SF.peak = Math.max(SF.peak, SF.egt);
     SF.mist = k === 'wet' ? clamp(SF.mist + dt * ((SF.state === 'wet' ? 0.12 : SF.state === 'motor' ? -0.08 : -0.2))) : 0;
@@ -552,30 +552,61 @@ export function initFeatures(c) {
     if (SF.state === 'done' && SF.n2 < 0.01) { SF.state = 'off'; S.engine = 'off'; Object.assign(cur, { N1: 0, N2: 0, fuel: 0, glow: 0, plume: 0 }); S.phase = 'Engine off'; }
   }
 
+  // ================= START VALVE STUCK OPEN =================
+  // A normal start, but at starter cutout (56% N2) the start valve does not close: START VALVE OPEN stays lit and bleed air keeps
+  // driving the starter on a running engine (it can overspeed and fail). Crew: start switch OFF; if the alert stays, take the air
+  // away from the valve (APU bleed off or ground air off, isolation valve closed, the other engine's bleed off). Condensed, own words.
+  const SV = { state: 'off', t: 0, open: false };
+  const SV_STEPS = ['Normal start: starter spinning N2, start lever IDLE at 25%', 'Starter cutout at 56% N2: the start valve does not close. START VALVE OPEN stays lit',
+    'Engine start switch OFF: the valve should close. It does not', 'Remove the air: APU bleed (or ground air) OFF, isolation valve CLOSE, other engine bleed OFF',
+    'No air to the starter: it stops driving. Engine at idle; write it up'];
+  function startValveStuck() {
+    if (!canFault()) return;
+    c.startEngine();                                   // start first: an armed scenario counts as busy, which blocks Start
+    if (S.engine !== 'start') return;
+    Object.assign(SV, { state: 'armed', t: 0, open: false });
+    openProc('valve', 'Start valve fails to close', SV_STEPS, [['pa-sw', 'Start switch: OFF', 'warn', svSwitchOff], ['pa-air', 'Air source: OFF', '', svAirOff]],
+      'Times shortened. The valve is stuck open, so the switch cannot close it; only removing its air supply stops the starter.');
+    setStep(0);
+  }
+  function svSwitchOff() { if (SV.state !== 'stuck') return; SV.state = 'switch'; SV.t = 0; setStep(3); pNote.textContent = 'START VALVE OPEN is still lit: the valve is stuck. Take its air away.'; }
+  function svAirOff() { if (SV.state !== 'switch') return; SV.state = 'done'; setStep(5); proc.classList.add('done');
+    pNote.textContent = 'Air removed: the starter is no longer driven. The valve is still open, so START VALVE OPEN may stay lit. No dispatch until it is fixed.'; }
+  function stepSV(dt) {
+    if (SV.state === 'off') return;
+    SV.t += dt;
+    if (S.engine !== 'start') { SV.state = 'off'; SV.open = false; return; }     // shut down (or reset): the scenario ends with the engine
+    if (SV.state === 'armed' && S.N2 >= 0.555) { SV.state = 'stuck'; SV.t = 0; setStep(1); audio.bell = false; }
+    if (SV.state === 'stuck' && SV.t > 8) pNote.textContent = 'The starter is being driven on a running engine: it can overspeed. Start switch OFF.';
+    SV.open = SV.state === 'stuck' || SV.state === 'switch' || SV.state === 'done';
+  }
+
   function preEngine(dt) { // runs before the main engine step; owns cur.* in the wet-start and start-fault scenarios
+    stepSV(dt);
     if (S.engine === 'fault') { stepSF(dt); return; }
     if (S.engine !== 'wet') return;
     TP.t += dt; TP.tCut += dt;
     const t = TP.t;
-    if (TP.state === 'crank' && t > 7) { TP.state = 'wet'; TP.fuel = true; setStep(1); }
-    if (TP.state === 'wet') { TP.pool = Math.min(1, TP.pool + dt * 0.18); if (t > 12.5) { TP.state = 'torch'; TP.tgt = 1; audio.whump(); setStep(2); TP.tCut = 0; } }
+    if (TP.state === 'crank' && S.N2 >= 0.25) {   // start lever IDLE at 25% N2
+       TP.state = 'wet'; TP.fuel = true; TP.tFuel = t; setStep(1); }
+    if (TP.state === 'wet') { TP.pool = Math.min(1, TP.pool + dt * 0.18); if (t > TP.tFuel + 5.5) { TP.state = 'torch'; TP.tgt = 1; audio.whump(); setStep(2); TP.tCut = 0; } }
     if (TP.state === 'torch') { TP.tgt = 0.82 + 0.18 * Math.sin(t * 2.3) * Math.sin(t * 0.7 + 1); if (TP.tCut > 6) pNote.textContent = 'Act now: start lever to CUTOFF.'; }
     if (TP.state === 'cutoff') { TP.tgt = 0.72 * TP.pool + 0.08; if (TP.tCut > 3) { TP.state = 'coast'; TP.starter = false; pNote.textContent = 'The starter dropped out and the fire keeps burning the pooled fuel. Keep motoring.'; } }
     if (TP.state === 'coast') { TP.pool = Math.max(0, TP.pool - dt * 0.02); TP.tgt = 0.65 * TP.pool + 0.1; }
     if (TP.state === 'motor') { TP.pool = Math.max(0, TP.pool - dt * 0.12); TP.tgt = 0; if (TP.fi < 0.03 && TP.tCut > 2) { TP.state = 'purge'; TP.tOut = 0; setStep(5); } }
     if (TP.state === 'purge') { TP.tOut += dt; if (TP.tOut > 6) { TP.state = 'done'; TP.starter = false; setStep(6); proc.classList.add('done'); pNote.textContent = 'Fire out without a bottle: fuel off, airflow on. Starter off; the engine spools down.'; } }
     // spool: starter holds N2 near the motoring speed; otherwise it winds down
-    const n2t = TP.starter ? 0.2 * smooth(t / 7) + (TP.motor ? 0.02 : 0) : 0;
+    const n2t = TP.starter ? (TP.state === 'crank' ? 0.29 * smooth(t / 10) : 0.22 + (TP.motor ? 0.02 : 0)) : 0;
     TP.n2 += (n2t - TP.n2) * (1 - Math.exp(-dt * (TP.starter ? 0.6 : 0.25)));
     const burning = TP.fi;
-    TP.egt += ((25 + 640 * burning + (TP.fuel ? 15 : 0)) - TP.egt) * (1 - Math.exp(-dt * (burning > TP.egt / 700 ? 1.2 : 0.35)));
+    TP.egt += ((640 * burning + (TP.fuel ? 15 : 0)) - TP.egt) * (1 - Math.exp(-dt * (burning > TP.egt / 700 ? 1.2 : 0.35)));
     const k = TP.tgt > TP.fi ? 2.2 : (TP.state === 'motor' ? 0.9 : 0.5);
     TP.fi += (TP.tgt - TP.fi) * (1 - Math.exp(-dt * k)); if (TP.fi < 0.002 && TP.tgt === 0) TP.fi = 0;
     TP.smoke = Math.max(TP.fi, TP.state === 'purge' ? Math.max(0, 0.6 - TP.tOut * 0.1) : 0, TP.state === 'wet' ? 0.15 * TP.pool : 0);
     cur.N2 = TP.n2; cur.N1 = TP.n2 * 0.18; cur.fuel = TP.fuel ? 0.1 : 0; cur.egt = TP.egt; cur.glow = burning * 0.25; cur.plume = 0;
     S.phase = { crank: 'Starter: HP spool cranking', wet: 'Fuel on: no light-off', torch: 'TAILPIPE FIRE: torching', cutoff: 'Fuel cutoff', coast: 'Fuel cutoff: starter dropped out',
       motor: 'Motoring: blowing the fire out', purge: 'Motoring: purge', done: 'Starter off' }[TP.state];
-    if (TP.state === 'done' && TP.n2 < 0.004) { S.engine = 'off'; Object.assign(cur, { N1: 0, N2: 0, fuel: 0, glow: 0, egt: 25 }); S.phase = 'Engine off'; }
+    if (TP.state === 'done' && TP.n2 < 0.004) { S.engine = 'off'; Object.assign(cur, { N1: 0, N2: 0, fuel: 0, glow: 0, egt: 0 }); S.phase = 'Engine off'; }
   }
 
   // ================= per-step =================
@@ -653,7 +684,8 @@ export function initFeatures(c) {
     rs.querySelectorAll('button').forEach((b) => b.classList.toggle('on', rev.target > 0 && +b.dataset.lv === rev.level));
     dis('b-nfire', !canNacelleFire());
     dis('b-tfire', !canTailpipe());
-    for (const k of ['hot', 'hung', 'wet']) { dis('b-' + k, !canFault()); const b = $('b-' + k); if (b) b.title = canFault() ? SF_TXT[k].title + ' scenario' : 'Needs the engine stopped and assembled'; }
+    for (const k of ['hot', 'hung', 'wet']) { dis('sc-' + k, !canFault()); const b = $('sc-' + k); if (b) b.title = canFault() ? SF_TXT[k].title + ' scenario' : 'Needs the engine stopped and assembled'; }
+    dis('sc-valve', !canFault()); if ($('sc-valve')) $('sc-valve').title = canFault() ? 'Normal start, but the start valve fails to close at starter cutout' : 'Needs the engine stopped and assembled';
     $('b-nfire').title = canNacelleFire() ? 'Start a nacelle fire' : 'Needs the engine running at idle or above, reverser stowed, engine assembled';
     $('b-tfire').title = canTailpipe() ? 'Wet start with a tailpipe fire' : 'Needs the engine stopped and assembled';
     $('b-systems').classList.toggle('on', sys.on);
@@ -668,6 +700,8 @@ export function initFeatures(c) {
     });
     // procedure actions
     if (scen?.kind === 'nacelle') { dis('pa-pull', F.state !== 'warn'); dis('pa-b1', !canBottle(1)); dis('pa-b2', !canBottle(2)); }
+    if (scen?.kind === 'valve') { dis('pa-sw', SV.state !== 'stuck'); dis('pa-air', SV.state !== 'switch'); }
+    $('pa-sw')?.classList.toggle('pulse', SV.state === 'stuck'); $('pa-air')?.classList.toggle('pulse', SV.state === 'switch');
     if (scen?.kind === 'fault') { dis('pa-scut', !['lit', 'hang', 'wet'].includes(SF.state)); dis('pa-soff', !(SF.state === 'motor' && SF.tCut >= 4)); }
     $('pa-scut')?.classList.toggle('pulse', SF.warned && ['lit', 'hang', 'wet'].includes(SF.state));
     $('pa-soff')?.classList.toggle('pulse', SF.state === 'motor' && SF.tCut >= 4);
@@ -689,23 +723,26 @@ export function initFeatures(c) {
   $('revseg').querySelectorAll('button').forEach((b) => { b.onclick = () => setRev(+b.dataset.lv); });
   $('b-nfire').onclick = startNacelleFire;
   $('b-tfire').onclick = startTailpipe;
-  for (const k of ['hot', 'hung', 'wet']) { const b = $('b-' + k); if (b) b.onclick = () => startFault(k); }
+  for (const k of ['hot', 'hung', 'wet']) { const b = $('sc-' + k); if (b) b.onclick = () => startFault(k); }
+  if ($('sc-valve')) $('sc-valve').onclick = startValveStuck;
   return {
     step, sync, hook, preEngine, rev, sys, F, TP, hot, missing, setHotGas, setRev,
     revK: () => ease(rev.k), revLevel: () => rev.level, revPower: () => rev.pw,
     cycleRev() { setRev(rev.target > 0 ? (rev.level >= 3 ? 0 : rev.level + 1) : 1); },
     setSystems(on) { sys.on = on; look.setSystems(on); },
-    startNacelleFire, pull, bottle1, bottle2, startTailpipe, tpCutoff, tpMotor, closeProc, startFault, sfCutoff, sfStarterOff, SF,
+    startNacelleFire, pull, bottle1, bottle2, startTailpipe, tpCutoff, tpMotor, closeProc, startFault, sfCutoff, sfStarterOff, SF, SV, startValveStuck, svSwitchOff, svAirOff,
     nextAction() { // keyboard X: the next step of whichever procedure is running
       if (F.state === 'warn') pull(); else if (F.state === 'pulled' || F.state === 'reflash') bottle(canBottle(1) ? 1 : 2);
       else if (TP.state === 'torch') tpCutoff(); else if (TP.state === 'cutoff' || TP.state === 'coast') tpMotor();
       else if (['lit', 'hang', 'wet'].includes(SF.state)) sfCutoff(); else if (SF.state === 'motor') sfStarterOff();
+      else if (SV.state === 'stuck') svSwitchOff(); else if (SV.state === 'switch') svAirOff();
     },
     busy: () => !idleF() || !idleT(),
     reset() { // instant: scenarios cleared, reverser stowed, procedure closed (smoke left in the air thins out by itself)
       Object.assign(F, { state: 'off', t: 0, tgt: 0, fi: 0, smoke: 0, tone: 'soot', needB2: false, tB: 0, outT: 0 });
-      Object.assign(TP, { state: 'off', t: 0, tgt: 0, fi: 0, starter: false, motor: false, fuel: false, pool: 0, tCut: 0, tOut: 0, n2: 0, egt: 25, smoke: 0 });
-      Object.assign(SF, { kind: null, state: 'off', t: 0, n2: 0, egt: 25, fuel: false, lit: false, starter: false, tCut: 0, warned: false, over: false, peak: 25, mist: 0 });
+      Object.assign(TP, { state: 'off', t: 0, tgt: 0, fi: 0, starter: false, motor: false, fuel: false, pool: 0, tCut: 0, tOut: 0, n2: 0, egt: 0, smoke: 0 });
+      Object.assign(SF, { kind: null, state: 'off', t: 0, n2: 0, egt: 0, fuel: false, lit: false, starter: false, tCut: 0, warned: false, over: false, peak: 0, mist: 0 });
+      Object.assign(SV, { state: 'off', t: 0, open: false });
       Object.assign(rev, { k: 0, target: 0, ks: 0, level: 1, pw: 0.2 });
       audio.bell = false; proc.classList.remove('done'); closeProc(); alertEl.hidden = true;
     },
