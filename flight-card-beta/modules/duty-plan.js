@@ -11,7 +11,7 @@
 // The event shape is documented in kinds.js, which is also the single source
 // of truth for the category taxonomy (kind / subtype / roster codes).
 
-import { KINDS, SUBTYPES, classifyCode } from './duty-kinds.js?v=386';
+import { KINDS, SUBTYPES, classifyCode } from './duty-kinds.js?v=387';
 
 const MONTHS = { Jan:0, Feb:1, Mar:2, Apr:3, May:4, Jun:5, Jul:6, Aug:7, Sep:8, Oct:9, Nov:10, Dec:11 };
 const PICKUP_RE = /PICKUP\s+([A-Z]{3})\s+(\d{4})\s+(\d{4})/;

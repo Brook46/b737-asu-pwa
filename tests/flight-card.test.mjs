@@ -666,3 +666,14 @@ test('pay check: the duty plan is the published month; final salary with overtim
   assert.ok(Math.abs(x.overtime.overH - (block - 5)) < 1e-9);
   assert.ok(Math.abs(x.salary - (100 + 10 * (2 + (block - 5) * 1.5))) < 0.01);
 });
+// Logbook search froze the iPad: every row carried its hidden detail panel
+// (a world map each). The panels are built on opening; the search waits for
+// a pause in typing.
+test('logbook: detail panels are built on opening, not for every row', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../flight-card-pwa/app.js', import.meta.url), 'utf8');
+  const list = src.slice(src.indexOf('function renderLogbookList('), src.indexOf('function lbFillDetail('));
+  assert.ok(list.length > 100);
+  assert.doesNotMatch(list, /lbRouteMap\(|lbCrewHtml\(|lbTimelineHtml\(/);
+  assert.match(src, /lbSearchTimer = setTimeout\(lbApplySearch/);
+});
