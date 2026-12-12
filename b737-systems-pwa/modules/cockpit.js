@@ -7,12 +7,12 @@
 // work exactly like the 2D ones. Screens are canvases redrawn from the live
 // system states a few times a second.
 
-import * as THREE from '../vendor/three.module.min.js?v=68';
-import { createOverhead } from './overhead.js?v=68';
-import * as CAB from './cockpit-cab.js?v=68';
-import { buildStand } from './cockpit-stand.js?v=68';
-import * as D from './cockpit-displays.js?v=68';
-import { drawCDUScreen } from './cdu.js?v=68';
+import * as THREE from '../vendor/three.module.min.js?v=69';
+import { createOverhead } from './overhead.js?v=69';
+import * as CAB from './cockpit-cab.js?v=69';
+import { buildStand } from './cockpit-stand.js?v=69';
+import * as D from './cockpit-displays.js?v=69';
+import { drawCDUScreen } from './cdu.js?v=69';
 
 const U = 0.2 / 300;                 // overhead panel units → metres
 const EYE = new THREE.Vector3(0.12, 1.34, -0.52);

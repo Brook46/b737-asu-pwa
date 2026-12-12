@@ -1,7 +1,7 @@
 // schem-hydraulics.js — operable A / B / standby schematic + hydraulic panel.
 
-import { createSchematic, createPanel } from './schem-kit.js?v=68';
-import { createOverhead } from './overhead.js?v=68';
+import { createSchematic, createPanel } from './schem-kit.js?v=69';
+import { createOverhead } from './overhead.js?v=69';
 
 const A = '#2f7cf6', B = '#12a874', S = '#f2711c';
 

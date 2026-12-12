@@ -1,7 +1,7 @@
-import { SUPPLEMENTARY } from './supplementary.js?v=68';
-import { wizardHtml, wizardAct, wizardClick, wizardKey, wizardInput, coldHtml } from './supp-advisor.js?v=68';
-import { procsHtml, procClick, openProc } from './supp-procs.js?v=68';
-import { CUES, cueHtml } from './cues.js?v=68';
+import { SUPPLEMENTARY } from './supplementary.js?v=69';
+import { wizardHtml, wizardAct, wizardClick, wizardKey, wizardInput, coldHtml } from './supp-advisor.js?v=69';
+import { procsHtml, procClick, openProc } from './supp-procs.js?v=69';
+import { CUES, cueHtml } from './cues.js?v=69';
 
 // quickref.js — Quick Reference: QRH memory items, non-normal maneuvers
 // (done from memory), the limitations a pilot must know by heart (#) and the

@@ -3,10 +3,10 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
-import { buildStandIn } from './standin.js?v=2';
-import { createLook, SECTIONS, LAYER_PICK } from './look.js?v=2';
-import { initFeatures } from './features.js?v=2';
-import { createAudio } from './audio.js?v=2';
+import { buildStandIn } from './standin.js?v=3';
+import { createLook, SECTIONS, LAYER_PICK } from './look.js?v=3';
+import { initFeatures } from './features.js?v=3';
+import { createAudio } from './audio.js?v=3';
 
 const $ = (id) => document.getElementById(id);
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -67,7 +67,7 @@ scene.add(key, rim, fill);
 
 // effects module: optional, written by another builder against FX_API.md
 let FXm = null;
-try { FXm = await import('./fx.js?v=2'); if (!FXm?.createExhaust) throw new Error('fx.js has no createExhaust'); }
+try { FXm = await import('./fx.js?v=3'); if (!FXm?.createExhaust) throw new Error('fx.js has no createExhaust'); }
 catch (e) { FXm = null; console.info('fx.js not available, using built-in effects:', e?.message || e); }
 
 // ---------- state ----------
@@ -391,8 +391,8 @@ function stepEngine(dt) {
     cur.fuel = 0; cur.N1 = z.N1 * Math.exp(-s / 6); cur.N2 = z.N2 * Math.exp(-s / 5); cur.glow = z.glow * Math.exp(-s / 2.5);
     cur.plume = z.plume * Math.exp(-s / 1.6); spark = 0;
     S.phase = cur.N2 > 0.02 ? 'Shutdown: fuel off, spooling down' : 'Engine off';
-    if (cur.N1 < 0.003 && cur.N2 < 0.003 && cur.glow < 0.01 && egtM.v < 60) { S.engine = 'off'; Object.assign(cur, { N1: 0, N2: 0, glow: 0, plume: 0, fuel: 0 }); S.phase = 'Engine off'; }
-  } else if (S.engine === 'wet') spark = 0;
+    if (cur.N1 < 0.003 && cur.N2 < 0.003 && cur.glow < 0.01) { S.engine = 'off'; Object.assign(cur, { N1: 0, N2: 0, glow: 0, plume: 0, fuel: 0 }); S.phase = 'Engine off'; }
+  } else if (S.engine === 'wet' || S.engine === 'fault') spark = 0;
   features.hook();
   stepEGT(dt);
 }
@@ -403,12 +403,16 @@ function resetAll() { // back to a cold, stopped engine at once, without waiting
   Object.assign(cur, { N1: 0, N2: 0, fuel: 0, glow: 0, egt: 25, plume: 0 });
   Object.assign(eis, { ot: 20, oq: 18, vib: 0, svSeen: false, svClosedAt: 0 });
 }
-function canStart() { return S.engine === 'off' && !S.exploded && S.exK < 0.01 && !features.busy(); }
+function canStart() { return (S.engine === 'off' || S.engine === 'shutdown') && !S.exploded && S.exK < 0.01 && !features.busy(); }
+// N2 -> the start-timeline time with that N2 (the N2 keyframes rise monotonically up to idle at t 21)
+function tlForN2(n2) { const a = KF.N2; for (let i = 1; i < a.length; i++) { const [t0, v0] = a[i - 1], [t1, v1] = a[i]; if (t0 >= 21) break; if (n2 <= v1 && v1 > v0) return Math.max(t0 + (t1 - t0) * (n2 - v0) / (v1 - v0), 1); } return 1; }
 function shutdown() { if (S.engine === 'start') { shutStart = { ...cur, egt: egtM.v }; S.sd = 0; S.engine = 'shutdown'; thr.L = 0; thr.pw = 0.2; } }
 function startEngine() {
   if (S.engine === 'start') { shutdown(); return; }
   if (!canStart()) return;
-  S.engine = 'start'; S.tl = 0; egtM.snap = false; // a warm engine starts from where its EGT is
+  // from a spool-down the starter re-engages at the current N2 (below 25% the normal sequence; above, fuel and ignition come back on)
+  S.tl = S.engine === 'shutdown' ? Math.min(tlForN2(cur.N2), 20) : 0;
+  S.engine = 'start'; egtM.snap = false; // a warm engine starts from where its EGT is
 }
 function seek(t) {
   if (S.engine !== 'start') { if (!canStart()) return; S.engine = 'start'; }
@@ -694,7 +698,8 @@ function syncUI() {
     const ff = cur.fuel * 4500, n1 = S.N1 * 100, n2 = S.N2 * 100, egt = cur.egt;
     const n1cmd = !leverOK() ? null : features.rev.target > 0 ? [0, 22, 55, 84][features.revLevel()] : (0.2 + 0.8 * thr.L) * 100;
     dN1(n1, n1 > 104 ? 'r' : '', n1cmd);
-    dEGT(egt, egt > 1038 ? 'r' : egt > 1013 ? 'w' : '');
+    const startPh = S.engine === 'fault' || S.engine === 'wet' || (S.engine === 'start' && S.tl < 21); // on the ground start the 750 C start limit applies
+    dEGT(egt, startPh ? (egt > 750 ? 'r' : '') : egt > 1038 ? 'r' : egt > 1013 ? 'w' : '');
     dFF(ff / 1000); dN2(n2, n2 > 105 ? 'r' : '');
     // secondary: oil pressure follows N2, oil temperature warms with time running, quantity drops as oil fills the sumps
     const op = S.N2 < 0.02 ? 0 : 6 + 45 * clamp(S.N2 / 0.6) + 40 * clamp((S.N2 - 0.6) / 0.4);
@@ -706,7 +711,7 @@ function syncUI() {
     const ea = $('e-rev'); ea.textContent = rk > 0.01 ? 'REV' : ''; ea.setAttribute('fill', rk > 0.95 ? EC.gn : EC.am);
     $('e-mode').textContent = rk > 0.01 ? ['', 'REV IDLE', 'REV PART', 'REV MAX'][revLv] || 'REV' : leverOK() ? (thr.pw > 0.95 ? 'TO/GA' : thr.pw > 0.21 || thr.L > 0.01 ? 'MAN' : 'IDLE') : S.engine === 'start' ? 'START' : '--';
     const msg = [];
-    const svOpen = S.engine === 'start' && S.tl > 0.3 && S.tl < 30 && S.N2 < 0.56;
+    const svOpen = (S.engine === 'start' && S.tl > 0.3 && S.tl < 30 && S.N2 < 0.56) || (S.engine === 'fault' && features.SF.starter) || (S.engine === 'wet' && features.TP.starter);
     if (svOpen) eis.svSeen = true; else if (eis.svSeen && S.engine === 'start' && !eis.svClosedAt) eis.svClosedAt = S.time;
     if (S.engine !== 'start') { eis.svSeen = false; eis.svClosedAt = 0; }
     $('sv').className = 'sv ' + (svOpen ? 'open' : 'shut'); $('sv-t').textContent = svOpen ? 'OPEN' : 'CLOSED';
