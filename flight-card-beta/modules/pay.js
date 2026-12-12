@@ -9,7 +9,7 @@
 //
 // Pure functions, no DOM: app.js paints the sheet from monthReport().
 
-import { legTimes, groupFdps } from './ftl.js?v=388';
+import { legTimes, groupFdps } from './ftl.js?v=389';
 
 const H = 3600000, MIN = 60000, DAY = 86400000;
 const HOME = new Set(['TLV', 'LLBG']);
@@ -60,7 +60,7 @@ export function rateOf(key, rules, card) {
 
 // ---------- the month ----------
 // legs: every stored leg; duties: storage.getDuties(); month 1–12 (Israel).
-export function monthReport({ legs, duties, rules, card, year, month, now = Date.now(), plan = null, answers = {}, manual = [] }) {
+export function monthReport({ legs, duties, rules, card, year, month, now = Date.now(), plan = null, answers = {}, manual = [], exec = null }) {
   const R = rules || {}, items = [], warnings = [];
   const from = ilMidnight(year, month, 1);
   const to = month === 12 ? ilMidnight(year + 1, 1, 1) : ilMidnight(year, month + 1, 1);
@@ -231,7 +231,7 @@ export function monthReport({ legs, duties, rules, card, year, month, now = Date
     amount: money('lostFreeDay', due - free), why: `${hm(hours)} h this month → ${due} personal credit days` });
 
   // 6. The agreement's payments, in pay hours (rules.comp).
-  const extra = R.comp ? extraPay({ R, card, year, month, from, to, times, fdps, dutyList, peak, plan, answers, manual, now, hours, freeDayOf, restItems: items.filter(i => i.kind === 'rest') }) : null;
+  const extra = R.comp ? extraPay({ R, card, year, month, from, to, times, fdps, dutyList, peak, plan, answers, manual, now, hours, freeDayOf, restItems: items.filter(i => i.kind === 'rest'), exec }) : null;
 
   const known = items.filter(x => x.amount != null);
   return {
@@ -313,7 +313,7 @@ const hhmm = (t) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(t || '')); ret
 const wday = (key) => new Date(key + 'T12:00:00Z').getUTCDay();             // 0 Sun … 5 Fri, 6 Sat
 const dateOf = (ms) => il(ms).key;
 const shortDate = (key) => `${key.slice(8, 10)}.${key.slice(5, 7)}`;
-function extraPay({ R, card, year, month, from, to, times, fdps, dutyList, peak, plan, answers, manual, now, freeDayOf, restItems = [] }) {
+function extraPay({ R, card, year, month, from, to, times, fdps, dutyList, peak, plan, answers, manual, now, freeDayOf, restItems = [], exec = null }) {
   const C = R.comp || {}, D = R.dates || {}, out = [];
   const inMonth = (ms) => ms >= from && ms < to;
   const home = new Set((C.home || ['TLV', 'LLBG']).map(x => String(x).toUpperCase()));
@@ -592,6 +592,71 @@ function extraPay({ R, card, year, month, from, to, times, fdps, dutyList, peak,
   const otFrom = num(ot.fromH), otX = num(ot.factor) ?? 1;
   const overH = otFrom != null ? Math.max(0, creditH - otFrom) : 0;
   const money = (h, x) => hourly == null ? null : Math.round(h * x * hourly * 100) / 100;
+
+  // Away from base: from leaving home to landing home, clipped to the month.
+  const awayOf = (list) => {
+    let stay = 0, flt = 0, open = null;
+    for (const t of list) {
+      if (t.start >= from && t.start < to) flt += (t.end - t.start) / H;
+      if (open == null && isHome(t.leg.dep) && !isHome(t.leg.arr)) open = t.start;
+      if (open != null && isHome(t.leg.arr)) { stay += Math.max(0, Math.min(t.end, to) - Math.max(open, from)) / H; open = null; }
+    }
+    return { stay, flt };
+  };
+  // Per diem (rules.perDiem): stay hours × the stay rate for the position +
+  // flight hours × the flight rate + hotel waivers − a cent per stay hour,
+  // in USD. From the pay details PDF (ABR / PDFT / NHTL) when there is one.
+  let perDiem = null;
+  const PD = R.perDiem;
+  if (PD && Array.isArray(PD.rates)) {
+    const first = ym(year, month) + '-01';
+    const byFrom = (l) => [...(l || [])].sort((a, b) => String(b.from).localeCompare(String(a.from))).find(r => String(r.from) <= first);
+    const rate = byFrom(PD.rates), hotel = byFrom(PD.hotelWaiver) || {};
+    if (rate) {
+      const pos = (card && card.position) || PD.position || 'CP';
+      const stayRate = num(rate.stay && (rate.stay[pos] ?? rate.stay.CP)), fltRate = num(rate.flight);
+      const own = awayOf(times);
+      const tot = exec && exec.totals || {};
+      const fromPdf = tot.ABR != null || tot.PDFT != null;
+      const stay = tot.ABR != null ? tot.ABR / 60 : own.stay, flt = tot.PDFT != null ? tot.PDFT / 60 : own.flt;
+      const hotelDays = exec ? exec.hotelDays || 0 : 0;
+      const r2 = (v) => Math.round(v * 100) / 100;
+      const usd = r2(r2(stay * stayRate) + r2(flt * fltRate) + hotelDays * (num(hotel.usdPerDay) ?? 0) - r2(stay * (num(PD.centPerStayHour) ?? 0.01)));
+      if (stay || flt) perDiem = { usd, stayH: stay, fltH: flt, stayRate, fltRate, hotelDays, pos, rateFrom: rate.from, fromPdf, ownStayH: own.stay, ownFltH: own.flt };
+    }
+  }
+  // Planning limit (737): time away from base against flight time — over
+  // lowFlightH flight hours at most maxRatio : 1, below it at most lowMaxStayH.
+  let stayRatio = null;
+  const SR = R.stayRatio;
+  if (SR) {
+    const src = plan && Array.isArray(plan.legs) && plan.legs.length ? plan.legs.map(l => ({ leg: l.leg, start: l.std, end: l.sta })) : times.map(t => ({ leg: t.leg, start: t.std, end: t.sta }));
+    const a = awayOf(src.sort((x, y) => x.start - y.start));
+    if (a.flt > 0) {
+      const low = a.flt < (num(SR.lowFlightH) ?? 70);
+      const limit = low ? (num(SR.lowMaxStayH) ?? 210) : a.flt * (num(SR.maxRatio) ?? 3);
+      stayRatio = { flightH: a.flt, stayH: a.stay, ratio: a.stay / a.flt, limit, low, over: a.stay > limit, fromPlan: src !== times && !!(plan && plan.legs && plan.legs.length), sec: SR.sec || '' };
+    }
+  }
+  // What the company counted (pay details PDF) against this check.
+  let company = null;
+  if (exec && exec.year === year && exec.month === month) {
+    const t = exec.totals || {}, h = (m) => m == null ? null : m / 60;
+    const dayVal = (d, col) => d.values[col] && d.values[col].min || 0;
+    const days = Object.values(exec.days || {});
+    const ourDays = {};
+    for (const it of out) if (it.counted && it.day) ourDays[it.day] = (ourDays[it.day] || 0) + it.h;
+    const diffs = [];
+    for (const [day, hh] of Object.entries(ourDays)) {
+      const d = exec.days[day]; const paid = d ? (dayVal(d, 'COM') + dayVal(d, 'S/C')) / 60 : 0;
+      if (paid + 1e-6 < hh) diffs.push({ day, ours: hh, theirs: paid, what: `${hm(hh)} due here, the company has ${hm(paid)}` });
+    }
+    for (const d of days) {
+      const paid = (dayVal(d, 'COM') + dayVal(d, 'S/C')) / 60;
+      if (paid > 0 && !ourDays[d.date]) diffs.push({ day: d.date, ours: 0, theirs: paid, what: `the company paid ${hm(paid)} (${d.details || 'COM/S·C'}) — not in this check` });
+    }
+    company = { creditH: h(t.Credit), flightH: h(t.FLT), comH: h(t.COM), scH: h(t['S/C']), closed: exec.closed, status: exec.status, diffs: diffs.sort((a, b) => a.day.localeCompare(b.day)) };
+  }
   // Day by day: what each day adds (compensation; the overtime is the month's).
   const byDay = {};
   for (const it of out) (byDay[it.day || ym(year, month)] = byDay[it.day || ym(year, month)] || []).push(it);
@@ -604,6 +669,7 @@ function extraPay({ R, card, year, month, from, to, times, fdps, dutyList, peak,
     salary: base == null ? null : Math.round((base + (hourly ?? 0) * (compH * compX + overH * otX)) * 100) / 100,
     base,
     open: out.filter(x => x.ask && answers[x.key] === undefined).length,
+    perDiem, stayRatio, company,
     planAt: plan && plan.at || null, planSource: plan && plan.source || null,
     manualKinds: Object.entries(C).filter(([, c]) => c && c.manual).map(([id, c]) => ({ id, title: c.title || id, sec: c.sec || '', h: num(c.h) })),
   };

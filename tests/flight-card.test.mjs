@@ -697,3 +697,40 @@ test('pay check: credit by code and minimum duty; late landing grace', async () 
   // Landed 2:10 late: past the first hour, two started hours → 1 h.
   assert.deepEqual(x.items.filter(i => i.id === 'lateLanding').map(i => i.h), [1]);
 });
+
+// Crew portal pay details (synthetic layout): columns by position, totals,
+// legs; then per diem, the stay ratio and the company comparison.
+test('pay details PDF: days, legs, totals; per diem and company vs check', async () => {
+  const cpd = await import(M + 'crew-pay-details.js');
+  const pay = await import(M + 'pay.js');
+  const I = (s, x, y) => ({ s, x, y, w: 10 });
+  const row = (y, cells) => cells.map(([s, x]) => I(s, x, y));
+  const items = [
+    I('Rainmaker – CrewPayDetails', 10, 10), I('Period: 202606', 10, 20), I('Status: Closed', 200, 20),
+    ...row(40, [['Day', 10], ['Src', 40], ['Details', 80], ['Credit', 160], ['FLT', 200], ['COM', 240], ['S/C', 280], ['ABR', 320], ['PDFT', 360], ['NHTL', 400]]),
+    ...row(50, [['2', 10], ['P', 40], ['TLV-LCA', 80], ['5:00', 160], ['2:00', 200], ['2:30', 240]]),
+    ...row(55, [['Details', 80], ['Flt', 110], ['ORG', 140], ['DST', 170], ['STD', 200], ['STA', 230], ['ATD', 260], ['ATA', 290]]),
+    ...row(60, [['LEG', 80], ['315', 110], ['TLV', 140], ['LCA', 170], ['06:00', 200], ['07:00', 230], ['06:00', 260], ['07:00', 290]]),
+    ...row(70, [['3', 10], ['P', 40], ['SBY_S', 80], ['4:15', 160]]),
+    ...row(90, [['9:15', 160], ['2:00', 200], ['2:30', 240], ['0:00', 280], ['30:00', 320], ['2:00', 360]]),
+  ];
+  const x = cpd.parsePayDetails([{ items }]);
+  assert.equal(x.year, 2026); assert.equal(x.month, 6); assert.ok(x.closed);
+  assert.equal(x.days['2026-06-02'].legs[0].dep, 'TLV');
+  assert.equal(x.totals.Credit, 9 * 60 + 15);
+  const rules = { app: 'flightcard-pay-rules', hourDivisor: 10, overtime: { fromH: 0, factor: 1 },
+    comp: { twoRoundTrips: { sec: 'x', h: 2.5 } },
+    perDiem: { rates: [{ from: '2026-04-01', stay: { CP: 10 }, flight: 20 }], centPerStayHour: 0.01 },
+    stayRatio: { maxRatio: 3, lowFlightH: 70, lowMaxStayH: 210 } };
+  const L = (flight, dep, arr, dd, dt, ad, at) => ({ flight, dep, arr, dep_date: dd, dep_time: dt, arr_date: ad, arr_time: at, dep_year: '2026', arr_year: '2026' });
+  const legs = [L('1', 'TLV', 'AMS', '10.06', '06:00', '10.06', '10:00'), L('2', 'AMS', 'TLV', '11.06', '06:00', '11.06', '10:00')];
+  const own = pay.monthReport({ legs, duties: [], rules, card: { base: 100 }, year: 2026, month: 6, now: Date.UTC(2026, 6, 1) }).extra;
+  // Away 28 h (06:00 to 10:00 next day), 8 h flying: 280 + 160 − 0.28.
+  assert.ok(Math.abs(own.perDiem.usd - 439.72) < 1e-9, String(own.perDiem.usd));
+  assert.ok(!own.stayRatio.over);                    // under 70 h flying: up to 210 h away
+  const withPdf = pay.monthReport({ legs, duties: [], rules, card: { base: 100 }, year: 2026, month: 6, now: Date.UTC(2026, 6, 1), exec: x }).extra;
+  assert.ok(withPdf.perDiem.fromPdf);
+  assert.ok(Math.abs(withPdf.perDiem.usd - (300 + 40 - 0.3)) < 1e-9, String(withPdf.perDiem.usd));
+  assert.equal(withPdf.company.creditH, 9.25);
+  assert.ok(withPdf.company.diffs.some(d => d.day === '2026-06-02' && d.theirs === 2.5));
+});
