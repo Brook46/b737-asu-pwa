@@ -1,0 +1,2249 @@
+{
+ "what": "Web GLBs cut from a Blender model by build_web_glb.py and finish.py.",
+ "compression": {
+  "method": "meshopt (EXT_meshopt_compression with KHR_mesh_quantization)",
+  "three": "import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'; gltfLoader.setMeshoptDecoder(MeshoptDecoder)",
+  "textures": "WebP inside the GLB (EXT_texture_webp). Base colour is sRGB. The second texture is roughness in green and metallic in blue."
+ },
+ "space": "glTF, Y up, metres. Blender (x, y, z) becomes glTF (x, z, -y).",
+ "vertex_colours": "COLOR_0 is baked ambient occlusion only (grey, lifted so nothing is black). three's GLTFLoader multiplies it into the base colour; apply it once, not twice.",
+ "partcolor": "Custom attribute _PARTCOLOR (vec3, linear RGB): one colour per part of the source model. In three it is geometry.attributes._partcolor.",
+ "order": "sections_in_order (and each section node's extras.order) is the page order. The exporter writes the root's children alphabetically: never rely on child order.",
+ "nodes": "Move, hide and recolour the SECTION nodes by name. The mesh under each one may carry a small transform of its own after compression: leave it alone.",
+ "root": "LEAP1B_WEB",
+ "sections_in_order": [
+  "inlet",
+  "fan",
+  "fan_case",
+  "booster",
+  "hpc",
+  "combustor_hpt",
+  "lpt",
+  "exhaust",
+  "nacelle",
+  "pylon",
+  "externals"
+ ],
+ "files": {
+  "heavy.glb": {
+   "bytes": 23846496,
+   "triangles": 468117,
+   "draw_calls": 24,
+   "materials": [
+    {
+     "name": "booster",
+     "emissive": [
+      0,
+      0,
+      0
+     ],
+     "metallic": 1,
+     "roughness": 1
+    },
+    {
+     "name": "booster_lp_rotor",
+     "emissive": [
+      0,
+      0,
+      0
+     ],
+     "metallic": 1,
+     "roughness": 1
+    },
+    {
+     "name": "combustor_hpt",
+     "emissive": [
+      0,
+      0,
+      0
+     ],
+     "metallic": 1,
+     "roughness": 1
+    },
+    {
+     "name": "combustor_liner",
+     "emissive": [
+      0,
+      0,
+      0
+     ],
+     "metallic": 1,
+     "roughness": 1
+    },
+    {
+     "name": "hpt_hp_rotor",
+     "emissive": [
+      0,
+      0,
+      0
+     ],
+     "metallic": 1,
+     "roughness": 1
+    },
+    {
+     "name": "exhaust",
+     "emissive": [
+      0,
+      0,
+      0
+     ],
+     "metallic": 1,
+     "roughness": 1
+    },
+    {
+     "name": "externals",
+     "emissive": [
+      0,
+      0,
+      0
+     ],
+     "metallic": 1,
+     "roughness": 1
+    },
+    {
+     "name": "sys_bleed",
+     "emissive": [
+      0,
+      0,
+      0
+     ],
+     "metallic": 1,
+     "roughness": 1
+    },
+    {
+     "name": "sys_electrical",
+     "emissive": [
+      0,
+      0,
+      0
+     ],
+     "metallic": 1,
+     "roughness": 1
+    },
+    {
+     "name": "sys_fuel",
+     "emissive": [
+      0,
+      0,
+      0
+     ],
+     "metallic": 1,
+     "roughness": 1
+    },
+    {
+     "name": "sys_hydraulic_pump",
+     "emissive": [
+      0,
+      0,
+      0
+     ],
+     "metallic": 1,
+     "roughness": 1
+    },
+    {
+     "name": "sys_oil",
+     "emissive": [
+      0,
+      0,
+      0
+     ],
+     "metallic": 1,
+     "roughness": 1
+    },
+    {
+     "name": "fan",
+     "emissive": [
+      0,
+      0,
+      0
+     ],
+     "metallic": 1,
+     "roughness": 1
+    },
+    {
+     "name": "fan_case",
+     "emissive": [
+      0,
+      0,
+      0
+     ],
+     "metallic": 1,
+     "roughness": 1
+    },
+    {
+     "name": "hpc",
+     "emissive": [
+      0,
+      0,
+      0
+     ],
+     "metallic": 1,
+     "roughness": 1
+    },
+    {
+     "name": "hpc_hp_rotor",
+     "emissive": [
+      0,
+      0,
+      0
+     ],
+     "metallic": 1,
+     "roughness": 1
+    },
+    {
+     "name": "inlet",
+     "emissive": [
+      0,
+      0,
+      0
+     ],
+     "metallic": 1,
+     "roughness": 1
+    },
+    {
+     "name": "lpt",
+     "emissive": [
+      0,
+      0,
+      0
+     ],
+     "metallic": 1,
+     "roughness": 1
+    },
+    {
+     "name": "lpt_lp_rotor",
+     "emissive": [
+      0,
+      0,
+      0
+     ],
+     "metallic": 1,
+     "roughness": 1
+    },
+    {
+     "name": "nacelle",
+     "emissive": [
+      0,
+      0,
+      0
+     ],
+     "metallic": 1,
+     "roughness": 1
+    },
+    {
+     "name": "tr_blocker_doors",
+     "emissive": [
+      0,
+      0,
+      0
+     ],
+     "metallic": 1,
+     "roughness": 1
+    },
+    {
+     "name": "tr_cascades",
+     "emissive": [
+      0,
+      0,
+      0
+     ],
+     "metallic": 1,
+     "roughness": 1
+    },
+    {
+     "name": "tr_sleeve",
+     "emissive": [
+      0,
+      0,
+      0
+     ],
+     "metallic": 1,
+     "roughness": 1
+    },
+    {
+     "name": "pylon",
+     "emissive": [
+      0,
+      0,
+      0
+     ],
+     "metallic": 1,
+     "roughness": 1
+    }
+   ],
+   "textures": [
+    {
+     "name": "booster_basecolor",
+     "mime": "image/webp",
+     "size": [
+      2048,
+      2048
+     ],
+     "bytes": 557848
+    },
+    {
+     "name": "booster_orm",
+     "mime": "image/webp",
+     "size": [
+      2048,
+      2048
+     ],
+     "bytes": 557068
+    },
+    {
+     "name": "booster_lp_rotor_basecolor",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 220702
+    },
+    {
+     "name": "booster_lp_rotor_orm",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 257798
+    },
+    {
+     "name": "combustor_hpt_basecolor",
+     "mime": "image/webp",
+     "size": [
+      2048,
+      2048
+     ],
+     "bytes": 572002
+    },
+    {
+     "name": "combustor_hpt_orm",
+     "mime": "image/webp",
+     "size": [
+      2048,
+      2048
+     ],
+     "bytes": 639974
+    },
+    {
+     "name": "combustor_liner_basecolor",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 42716
+    },
+    {
+     "name": "combustor_liner_orm",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 49026
+    },
+    {
+     "name": "hpt_hp_rotor_basecolor",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 179418
+    },
+    {
+     "name": "hpt_hp_rotor_orm",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 182408
+    },
+    {
+     "name": "exhaust_basecolor",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 131154
+    },
+    {
+     "name": "exhaust_orm",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 165498
+    },
+    {
+     "name": "externals_basecolor",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 202132
+    },
+    {
+     "name": "externals_orm",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 149592
+    },
+    {
+     "name": "sys_bleed_basecolor",
+     "mime": "image/webp",
+     "size": [
+      512,
+      512
+     ],
+     "bytes": 60740
+    },
+    {
+     "name": "sys_bleed_orm",
+     "mime": "image/webp",
+     "size": [
+      512,
+      512
+     ],
+     "bytes": 48994
+    },
+    {
+     "name": "sys_electrical_basecolor",
+     "mime": "image/webp",
+     "size": [
+      512,
+      512
+     ],
+     "bytes": 79656
+    },
+    {
+     "name": "sys_electrical_orm",
+     "mime": "image/webp",
+     "size": [
+      512,
+      512
+     ],
+     "bytes": 90804
+    },
+    {
+     "name": "sys_fuel_basecolor",
+     "mime": "image/webp",
+     "size": [
+      512,
+      512
+     ],
+     "bytes": 44324
+    },
+    {
+     "name": "sys_fuel_orm",
+     "mime": "image/webp",
+     "size": [
+      512,
+      512
+     ],
+     "bytes": 34720
+    },
+    {
+     "name": "sys_hydraulic_pump_basecolor",
+     "mime": "image/webp",
+     "size": [
+      512,
+      512
+     ],
+     "bytes": 36416
+    },
+    {
+     "name": "sys_hydraulic_pump_orm",
+     "mime": "image/webp",
+     "size": [
+      512,
+      512
+     ],
+     "bytes": 23048
+    },
+    {
+     "name": "sys_oil_basecolor",
+     "mime": "image/webp",
+     "size": [
+      512,
+      512
+     ],
+     "bytes": 50110
+    },
+    {
+     "name": "sys_oil_orm",
+     "mime": "image/webp",
+     "size": [
+      512,
+      512
+     ],
+     "bytes": 35934
+    },
+    {
+     "name": "fan_basecolor",
+     "mime": "image/webp",
+     "size": [
+      2048,
+      2048
+     ],
+     "bytes": 316674
+    },
+    {
+     "name": "fan_orm",
+     "mime": "image/webp",
+     "size": [
+      2048,
+      2048
+     ],
+     "bytes": 531238
+    },
+    {
+     "name": "fan_case_basecolor",
+     "mime": "image/webp",
+     "size": [
+      2048,
+      2048
+     ],
+     "bytes": 429766
+    },
+    {
+     "name": "fan_case_orm",
+     "mime": "image/webp",
+     "size": [
+      2048,
+      2048
+     ],
+     "bytes": 631496
+    },
+    {
+     "name": "hpc_basecolor",
+     "mime": "image/webp",
+     "size": [
+      2048,
+      2048
+     ],
+     "bytes": 818288
+    },
+    {
+     "name": "hpc_orm",
+     "mime": "image/webp",
+     "size": [
+      2048,
+      2048
+     ],
+     "bytes": 996674
+    },
+    {
+     "name": "hpc_hp_rotor_basecolor",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 213248
+    },
+    {
+     "name": "hpc_hp_rotor_orm",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 259200
+    },
+    {
+     "name": "inlet_basecolor",
+     "mime": "image/webp",
+     "size": [
+      2048,
+      2048
+     ],
+     "bytes": 198984
+    },
+    {
+     "name": "inlet_orm",
+     "mime": "image/webp",
+     "size": [
+      2048,
+      2048
+     ],
+     "bytes": 223396
+    },
+    {
+     "name": "lpt_basecolor",
+     "mime": "image/webp",
+     "size": [
+      2048,
+      2048
+     ],
+     "bytes": 541158
+    },
+    {
+     "name": "lpt_orm",
+     "mime": "image/webp",
+     "size": [
+      2048,
+      2048
+     ],
+     "bytes": 601972
+    },
+    {
+     "name": "lpt_lp_rotor_basecolor",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 196420
+    },
+    {
+     "name": "lpt_lp_rotor_orm",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 227270
+    },
+    {
+     "name": "nacelle_basecolor",
+     "mime": "image/webp",
+     "size": [
+      2048,
+      2048
+     ],
+     "bytes": 359178
+    },
+    {
+     "name": "nacelle_orm",
+     "mime": "image/webp",
+     "size": [
+      2048,
+      2048
+     ],
+     "bytes": 353672
+    },
+    {
+     "name": "tr_blocker_doors_basecolor",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 100458
+    },
+    {
+     "name": "tr_blocker_doors_orm",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 58930
+    },
+    {
+     "name": "tr_cascades_basecolor",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 20858
+    },
+    {
+     "name": "tr_cascades_orm",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 24024
+    },
+    {
+     "name": "tr_sleeve_basecolor",
+     "mime": "image/webp",
+     "size": [
+      2048,
+      2048
+     ],
+     "bytes": 117092
+    },
+    {
+     "name": "tr_sleeve_orm",
+     "mime": "image/webp",
+     "size": [
+      2048,
+      2048
+     ],
+     "bytes": 143720
+    },
+    {
+     "name": "pylon_basecolor",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 181626
+    },
+    {
+     "name": "pylon_orm",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 189876
+    }
+   ],
+   "texture_bytes": 12147300,
+   "attributes": [
+    "_PARTCOLOR",
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0",
+    "COLOR_0"
+   ],
+   "extensions": [
+    "EXT_meshopt_compression",
+    "EXT_texture_webp",
+    "KHR_mesh_quantization"
+   ],
+   "animations": [],
+   "skins": 0,
+   "bbox_min": [
+    -1.2,
+    -1.1237,
+    -1.1221
+   ],
+   "bbox_max": [
+    4.3501,
+    1.6013,
+    1.1222
+   ],
+   "root_children": [
+    "booster",
+    "combustor_hpt",
+    "exhaust",
+    "externals",
+    "fan",
+    "fan_case",
+    "hpc",
+    "inlet",
+    "lpt",
+    "nacelle",
+    "pylon"
+   ],
+   "sections": {
+    "inlet": {
+     "triangles": 39997,
+     "draw_calls": 1,
+     "materials": [
+      "inlet"
+     ],
+     "extras": {
+      "order": 0,
+      "parts": 28
+     },
+     "partcolor_primitives": 1,
+     "partcolor_distinct": 21,
+     "bbox_min": [
+      -1.2,
+      -1.12,
+      -1.12
+     ],
+     "bbox_max": [
+      0,
+      1.12,
+      1.12
+     ],
+     "centre": [
+      -0.6,
+      0,
+      0
+     ],
+     "source_triangles": 326708,
+     "source_objects": 28,
+     "hidden_faces_culled": 61774,
+     "decimated": true
+    },
+    "fan": {
+     "triangles": 60269,
+     "draw_calls": 1,
+     "materials": [
+      "fan"
+     ],
+     "extras": {
+      "order": 1,
+      "parts": 90
+     },
+     "partcolor_primitives": 1,
+     "partcolor_distinct": 80,
+     "bbox_min": [
+      -0.4,
+      -0.88,
+      -0.88
+     ],
+     "bbox_max": [
+      0.6,
+      0.88,
+      0.88
+     ],
+     "centre": [
+      0.1,
+      0,
+      0
+     ],
+     "source_triangles": 235012,
+     "source_objects": 90,
+     "hidden_faces_culled": 77170,
+     "decimated": true
+    },
+    "fan_case": {
+     "triangles": 59884,
+     "draw_calls": 1,
+     "materials": [
+      "fan_case"
+     ],
+     "extras": {
+      "order": 2,
+      "parts": 99
+     },
+     "partcolor_primitives": 1,
+     "partcolor_distinct": 96,
+     "bbox_min": [
+      0,
+      -0.9649,
+      -0.9649
+     ],
+     "bbox_max": [
+      1.13,
+      1.035,
+      0.9649
+     ],
+     "centre": [
+      0.565,
+      0.0351,
+      0
+     ],
+     "source_triangles": 231534,
+     "source_objects": 99,
+     "hidden_faces_culled": 46920,
+     "decimated": true
+    },
+    "booster": {
+     "triangles": 51456,
+     "draw_calls": 2,
+     "materials": [
+      "booster",
+      "booster_lp_rotor"
+     ],
+     "extras": {
+      "order": 3,
+      "parts": 593
+     },
+     "partcolor_primitives": 2,
+     "partcolor_distinct": 485,
+     "bbox_min": [
+      0.44,
+      -0.4997,
+      -0.5022
+     ],
+     "bbox_max": [
+      1.12,
+      0.4997,
+      0.5022
+     ],
+     "centre": [
+      0.78,
+      0,
+      0
+     ],
+     "source_triangles": 478844,
+     "source_objects": 593,
+     "hidden_faces_culled": 103786,
+     "decimated": true
+    },
+    "hpc": {
+     "triangles": 40364,
+     "draw_calls": 2,
+     "materials": [
+      "hpc",
+      "hpc_hp_rotor"
+     ],
+     "extras": {
+      "order": 4,
+      "parts": 1806
+     },
+     "partcolor_primitives": 2,
+     "partcolor_distinct": 500,
+     "bbox_min": [
+      1.1121,
+      -0.3384,
+      -0.3884
+     ],
+     "bbox_max": [
+      1.8,
+      0.3384,
+      0.3884
+     ],
+     "centre": [
+      1.4561,
+      0,
+      0
+     ],
+     "source_triangles": 690344,
+     "source_objects": 1806,
+     "hidden_faces_culled": 192990,
+     "decimated": true
+    },
+    "combustor_hpt": {
+     "triangles": 47965,
+     "draw_calls": 3,
+     "materials": [
+      "combustor_hpt",
+      "combustor_liner",
+      "hpt_hp_rotor"
+     ],
+     "extras": {
+      "order": 5,
+      "parts": 441
+     },
+     "partcolor_primitives": 3,
+     "partcolor_distinct": 380,
+     "bbox_min": [
+      1.8,
+      -0.4462,
+      -0.4442
+     ],
+     "bbox_max": [
+      2.4,
+      0.4462,
+      0.4442
+     ],
+     "centre": [
+      2.1,
+      0,
+      0
+     ],
+     "source_triangles": 397508,
+     "source_objects": 441,
+     "hidden_faces_culled": 108703,
+     "decimated": true
+    },
+    "lpt": {
+     "triangles": 29832,
+     "draw_calls": 2,
+     "materials": [
+      "lpt",
+      "lpt_lp_rotor"
+     ],
+     "extras": {
+      "order": 6,
+      "parts": 1384
+     },
+     "partcolor_primitives": 2,
+     "partcolor_distinct": 420,
+     "bbox_min": [
+      0.6,
+      -0.4941,
+      -0.4939
+     ],
+     "bbox_max": [
+      3.147,
+      0.5237,
+      0.4939
+     ],
+     "centre": [
+      1.8735,
+      0.0148,
+      0
+     ],
+     "source_triangles": 729068,
+     "source_objects": 1384,
+     "hidden_faces_culled": 202045,
+     "decimated": true
+    },
+    "exhaust": {
+     "triangles": 29992,
+     "draw_calls": 1,
+     "materials": [
+      "exhaust"
+     ],
+     "extras": {
+      "order": 7,
+      "parts": 10
+     },
+     "partcolor_primitives": 1,
+     "partcolor_distinct": 9,
+     "bbox_min": [
+      3.06,
+      -0.545,
+      -0.545
+     ],
+     "bbox_max": [
+      4.0954,
+      0.5391,
+      0.545
+     ],
+     "centre": [
+      3.5777,
+      -0.003,
+      0
+     ],
+     "source_triangles": 190662,
+     "source_objects": 10,
+     "hidden_faces_culled": 29185,
+     "decimated": true
+    },
+    "nacelle": {
+     "triangles": 59641,
+     "draw_calls": 4,
+     "materials": [
+      "nacelle",
+      "tr_blocker_doors",
+      "tr_cascades",
+      "tr_sleeve"
+     ],
+     "extras": {
+      "order": 8,
+      "parts": 98
+     },
+     "partcolor_primitives": 4,
+     "partcolor_distinct": 77,
+     "bbox_min": [
+      0.02,
+      -1.1237,
+      -1.1221
+     ],
+     "bbox_max": [
+      3.05,
+      1.1224,
+      1.1222
+     ],
+     "centre": [
+      1.535,
+      -0.0007,
+      0
+     ],
+     "source_triangles": 371298,
+     "source_objects": 98,
+     "hidden_faces_culled": 81333,
+     "decimated": true
+    },
+    "pylon": {
+     "triangles": 18813,
+     "draw_calls": 1,
+     "materials": [
+      "pylon"
+     ],
+     "extras": {
+      "order": 9,
+      "parts": 23
+     },
+     "partcolor_primitives": 1,
+     "partcolor_distinct": 23,
+     "bbox_min": [
+      0.4,
+      0.3513,
+      -0.168
+     ],
+     "bbox_max": [
+      4.3501,
+      1.6013,
+      0.168
+     ],
+     "centre": [
+      2.375,
+      0.9763,
+      0
+     ],
+     "source_triangles": 131840,
+     "source_objects": 23,
+     "hidden_faces_culled": 14606,
+     "decimated": true
+    },
+    "externals": {
+     "triangles": 29904,
+     "draw_calls": 6,
+     "materials": [
+      "externals",
+      "sys_bleed",
+      "sys_electrical",
+      "sys_fuel",
+      "sys_hydraulic_pump",
+      "sys_oil"
+     ],
+     "extras": {
+      "order": 10,
+      "parts": 47
+     },
+     "partcolor_primitives": 6,
+     "partcolor_distinct": 47,
+     "bbox_min": [
+      0.0515,
+      -1.0841,
+      -0.9381
+     ],
+     "bbox_max": [
+      2.3689,
+      0.4762,
+      0.913
+     ],
+     "centre": [
+      1.2102,
+      -0.304,
+      -0.0126
+     ],
+     "source_triangles": 158640,
+     "source_objects": 47,
+     "hidden_faces_culled": 27038,
+     "decimated": true
+    }
+   },
+   "warnings": [
+    "material '10_lip_white' mixes shaders: only the first Principled BSDF's colour, roughness and metallic are baked"
+   ],
+   "bytes_uncompressed": 71955712,
+   "source_triangles": 3941458,
+   "fresh_import": {
+    "triangles": 468117,
+    "draw_calls": 24,
+    "hierarchy": {
+     "LEAP1B_WEB": [
+      "booster",
+      "combustor_hpt",
+      "exhaust",
+      "externals",
+      "fan",
+      "fan_case",
+      "hpc",
+      "inlet",
+      "lpt",
+      "nacelle",
+      "pylon"
+     ]
+    }
+   }
+  },
+  "light.glb": {
+   "bytes": 11833552,
+   "triangles": 144379,
+   "draw_calls": 24,
+   "materials": [
+    {
+     "name": "booster",
+     "emissive": [
+      0,
+      0,
+      0
+     ],
+     "metallic": 1,
+     "roughness": 1
+    },
+    {
+     "name": "booster_lp_rotor",
+     "emissive": [
+      0,
+      0,
+      0
+     ],
+     "metallic": 1,
+     "roughness": 1
+    },
+    {
+     "name": "combustor_hpt",
+     "emissive": [
+      0,
+      0,
+      0
+     ],
+     "metallic": 1,
+     "roughness": 1
+    },
+    {
+     "name": "combustor_liner",
+     "emissive": [
+      0,
+      0,
+      0
+     ],
+     "metallic": 1,
+     "roughness": 1
+    },
+    {
+     "name": "hpt_hp_rotor",
+     "emissive": [
+      0,
+      0,
+      0
+     ],
+     "metallic": 1,
+     "roughness": 1
+    },
+    {
+     "name": "exhaust",
+     "emissive": [
+      0,
+      0,
+      0
+     ],
+     "metallic": 1,
+     "roughness": 1
+    },
+    {
+     "name": "externals",
+     "emissive": [
+      0,
+      0,
+      0
+     ],
+     "metallic": 1,
+     "roughness": 1
+    },
+    {
+     "name": "sys_bleed",
+     "emissive": [
+      0,
+      0,
+      0
+     ],
+     "metallic": 1,
+     "roughness": 1
+    },
+    {
+     "name": "sys_electrical",
+     "emissive": [
+      0,
+      0,
+      0
+     ],
+     "metallic": 1,
+     "roughness": 1
+    },
+    {
+     "name": "sys_fuel",
+     "emissive": [
+      0,
+      0,
+      0
+     ],
+     "metallic": 1,
+     "roughness": 1
+    },
+    {
+     "name": "sys_hydraulic_pump",
+     "emissive": [
+      0,
+      0,
+      0
+     ],
+     "metallic": 1,
+     "roughness": 1
+    },
+    {
+     "name": "sys_oil",
+     "emissive": [
+      0,
+      0,
+      0
+     ],
+     "metallic": 1,
+     "roughness": 1
+    },
+    {
+     "name": "fan",
+     "emissive": [
+      0,
+      0,
+      0
+     ],
+     "metallic": 1,
+     "roughness": 1
+    },
+    {
+     "name": "fan_case",
+     "emissive": [
+      0,
+      0,
+      0
+     ],
+     "metallic": 1,
+     "roughness": 1
+    },
+    {
+     "name": "hpc",
+     "emissive": [
+      0,
+      0,
+      0
+     ],
+     "metallic": 1,
+     "roughness": 1
+    },
+    {
+     "name": "hpc_hp_rotor",
+     "emissive": [
+      0,
+      0,
+      0
+     ],
+     "metallic": 1,
+     "roughness": 1
+    },
+    {
+     "name": "inlet",
+     "emissive": [
+      0,
+      0,
+      0
+     ],
+     "metallic": 1,
+     "roughness": 1
+    },
+    {
+     "name": "lpt",
+     "emissive": [
+      0,
+      0,
+      0
+     ],
+     "metallic": 1,
+     "roughness": 1
+    },
+    {
+     "name": "lpt_lp_rotor",
+     "emissive": [
+      0,
+      0,
+      0
+     ],
+     "metallic": 1,
+     "roughness": 1
+    },
+    {
+     "name": "nacelle",
+     "emissive": [
+      0,
+      0,
+      0
+     ],
+     "metallic": 1,
+     "roughness": 1
+    },
+    {
+     "name": "tr_blocker_doors",
+     "emissive": [
+      0,
+      0,
+      0
+     ],
+     "metallic": 1,
+     "roughness": 1
+    },
+    {
+     "name": "tr_cascades",
+     "emissive": [
+      0,
+      0,
+      0
+     ],
+     "metallic": 1,
+     "roughness": 1
+    },
+    {
+     "name": "tr_sleeve",
+     "emissive": [
+      0,
+      0,
+      0
+     ],
+     "metallic": 1,
+     "roughness": 1
+    },
+    {
+     "name": "pylon",
+     "emissive": [
+      0,
+      0,
+      0
+     ],
+     "metallic": 1,
+     "roughness": 1
+    }
+   ],
+   "textures": [
+    {
+     "name": "booster_basecolor",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 197884
+    },
+    {
+     "name": "booster_orm",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 213808
+    },
+    {
+     "name": "booster_lp_rotor_basecolor",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 200668
+    },
+    {
+     "name": "booster_lp_rotor_orm",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 226624
+    },
+    {
+     "name": "combustor_hpt_basecolor",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 261368
+    },
+    {
+     "name": "combustor_hpt_orm",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 302462
+    },
+    {
+     "name": "combustor_liner_basecolor",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 52410
+    },
+    {
+     "name": "combustor_liner_orm",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 59616
+    },
+    {
+     "name": "hpt_hp_rotor_basecolor",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 157086
+    },
+    {
+     "name": "hpt_hp_rotor_orm",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 149488
+    },
+    {
+     "name": "exhaust_basecolor",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 137100
+    },
+    {
+     "name": "exhaust_orm",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 158968
+    },
+    {
+     "name": "externals_basecolor",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 180960
+    },
+    {
+     "name": "externals_orm",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 120498
+    },
+    {
+     "name": "sys_bleed_basecolor",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 174128
+    },
+    {
+     "name": "sys_bleed_orm",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 168408
+    },
+    {
+     "name": "sys_electrical_basecolor",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 163638
+    },
+    {
+     "name": "sys_electrical_orm",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 147888
+    },
+    {
+     "name": "sys_fuel_basecolor",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 92832
+    },
+    {
+     "name": "sys_fuel_orm",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 85738
+    },
+    {
+     "name": "sys_hydraulic_pump_basecolor",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 92382
+    },
+    {
+     "name": "sys_hydraulic_pump_orm",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 54376
+    },
+    {
+     "name": "sys_oil_basecolor",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 110694
+    },
+    {
+     "name": "sys_oil_orm",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 89108
+    },
+    {
+     "name": "fan_basecolor",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 119326
+    },
+    {
+     "name": "fan_orm",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 222628
+    },
+    {
+     "name": "fan_case_basecolor",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 215140
+    },
+    {
+     "name": "fan_case_orm",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 310580
+    },
+    {
+     "name": "hpc_basecolor",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 237232
+    },
+    {
+     "name": "hpc_orm",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 316848
+    },
+    {
+     "name": "hpc_hp_rotor_basecolor",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 191456
+    },
+    {
+     "name": "hpc_hp_rotor_orm",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 214608
+    },
+    {
+     "name": "inlet_basecolor",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 68868
+    },
+    {
+     "name": "inlet_orm",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 89532
+    },
+    {
+     "name": "lpt_basecolor",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 221496
+    },
+    {
+     "name": "lpt_orm",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 254164
+    },
+    {
+     "name": "lpt_lp_rotor_basecolor",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 154732
+    },
+    {
+     "name": "lpt_lp_rotor_orm",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 176228
+    },
+    {
+     "name": "nacelle_basecolor",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 171358
+    },
+    {
+     "name": "nacelle_orm",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 181620
+    },
+    {
+     "name": "tr_blocker_doors_basecolor",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 106470
+    },
+    {
+     "name": "tr_blocker_doors_orm",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 58422
+    },
+    {
+     "name": "tr_cascades_basecolor",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 19018
+    },
+    {
+     "name": "tr_cascades_orm",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 25478
+    },
+    {
+     "name": "tr_sleeve_basecolor",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 46858
+    },
+    {
+     "name": "tr_sleeve_orm",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 53512
+    },
+    {
+     "name": "pylon_basecolor",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 211362
+    },
+    {
+     "name": "pylon_orm",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 218588
+    }
+   ],
+   "texture_bytes": 7483656,
+   "attributes": [
+    "_PARTCOLOR",
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0",
+    "COLOR_0"
+   ],
+   "extensions": [
+    "EXT_meshopt_compression",
+    "EXT_texture_webp",
+    "KHR_mesh_quantization"
+   ],
+   "animations": [],
+   "skins": 0,
+   "bbox_min": [
+    -1.2003,
+    -1.1236,
+    -1.1227
+   ],
+   "bbox_max": [
+    4.3714,
+    1.8449,
+    1.1227
+   ],
+   "root_children": [
+    "booster",
+    "combustor_hpt",
+    "exhaust",
+    "externals",
+    "fan",
+    "fan_case",
+    "hpc",
+    "inlet",
+    "lpt",
+    "nacelle",
+    "pylon"
+   ],
+   "sections": {
+    "inlet": {
+     "triangles": 11699,
+     "draw_calls": 1,
+     "materials": [
+      "inlet"
+     ],
+     "extras": {
+      "order": 0,
+      "parts": 28
+     },
+     "partcolor_primitives": 1,
+     "partcolor_distinct": 20,
+     "bbox_min": [
+      -1.2003,
+      -1.12,
+      -1.12
+     ],
+     "bbox_max": [
+      0.0001,
+      1.12,
+      1.12
+     ],
+     "centre": [
+      -0.6001,
+      0,
+      0
+     ],
+     "source_triangles": 326708,
+     "source_objects": 28,
+     "hidden_faces_culled": 18590,
+     "decimated": true
+    },
+    "fan": {
+     "triangles": 18114,
+     "draw_calls": 1,
+     "materials": [
+      "fan"
+     ],
+     "extras": {
+      "order": 1,
+      "parts": 90
+     },
+     "partcolor_primitives": 1,
+     "partcolor_distinct": 76,
+     "bbox_min": [
+      -0.3999,
+      -0.8795,
+      -0.8797
+     ],
+     "bbox_max": [
+      0.6,
+      0.8795,
+      0.8797
+     ],
+     "centre": [
+      0.1001,
+      0,
+      0
+     ],
+     "source_triangles": 235012,
+     "source_objects": 90,
+     "hidden_faces_culled": 22580,
+     "decimated": true
+    },
+    "fan_case": {
+     "triangles": 17342,
+     "draw_calls": 1,
+     "materials": [
+      "fan_case"
+     ],
+     "extras": {
+      "order": 2,
+      "parts": 99
+     },
+     "partcolor_primitives": 1,
+     "partcolor_distinct": 96,
+     "bbox_min": [
+      -0.0574,
+      -0.9628,
+      -0.965
+     ],
+     "bbox_max": [
+      1.1298,
+      1.0348,
+      0.965
+     ],
+     "centre": [
+      0.5362,
+      0.036,
+      0
+     ],
+     "source_triangles": 231534,
+     "source_objects": 99,
+     "hidden_faces_culled": 13159,
+     "decimated": true
+    },
+    "booster": {
+     "triangles": 14785,
+     "draw_calls": 2,
+     "materials": [
+      "booster",
+      "booster_lp_rotor"
+     ],
+     "extras": {
+      "order": 3,
+      "parts": 593
+     },
+     "partcolor_primitives": 2,
+     "partcolor_distinct": 464,
+     "bbox_min": [
+      0.44,
+      -0.4982,
+      -0.5033
+     ],
+     "bbox_max": [
+      1.1199,
+      0.4982,
+      0.5033
+     ],
+     "centre": [
+      0.78,
+      0,
+      0
+     ],
+     "source_triangles": 478844,
+     "source_objects": 593,
+     "hidden_faces_culled": 32968,
+     "decimated": true
+    },
+    "hpc": {
+     "triangles": 17522,
+     "draw_calls": 2,
+     "materials": [
+      "hpc",
+      "hpc_hp_rotor"
+     ],
+     "extras": {
+      "order": 4,
+      "parts": 1806
+     },
+     "partcolor_primitives": 2,
+     "partcolor_distinct": 477,
+     "bbox_min": [
+      1.1121,
+      -0.3387,
+      -0.3893
+     ],
+     "bbox_max": [
+      1.8001,
+      0.3387,
+      0.3893
+     ],
+     "centre": [
+      1.4561,
+      0,
+      0
+     ],
+     "source_triangles": 690344,
+     "source_objects": 1806,
+     "hidden_faces_culled": 100854,
+     "decimated": true
+    },
+    "combustor_hpt": {
+     "triangles": 15700,
+     "draw_calls": 3,
+     "materials": [
+      "combustor_hpt",
+      "combustor_liner",
+      "hpt_hp_rotor"
+     ],
+     "extras": {
+      "order": 5,
+      "parts": 441
+     },
+     "partcolor_primitives": 3,
+     "partcolor_distinct": 367,
+     "bbox_min": [
+      1.8,
+      -0.4467,
+      -0.4448
+     ],
+     "bbox_max": [
+      2.4,
+      0.4467,
+      0.4443
+     ],
+     "centre": [
+      2.1,
+      0,
+      -0.0003
+     ],
+     "source_triangles": 397508,
+     "source_objects": 441,
+     "hidden_faces_culled": 35477,
+     "decimated": true
+    },
+    "lpt": {
+     "triangles": 10474,
+     "draw_calls": 2,
+     "materials": [
+      "lpt",
+      "lpt_lp_rotor"
+     ],
+     "extras": {
+      "order": 6,
+      "parts": 1384
+     },
+     "partcolor_primitives": 2,
+     "partcolor_distinct": 411,
+     "bbox_min": [
+      0.6001,
+      -0.4941,
+      -0.4926
+     ],
+     "bbox_max": [
+      3.147,
+      0.5236,
+      0.494
+     ],
+     "centre": [
+      1.8736,
+      0.0148,
+      0.0007
+     ],
+     "source_triangles": 729068,
+     "source_objects": 1384,
+     "hidden_faces_culled": 84146,
+     "decimated": true
+    },
+    "exhaust": {
+     "triangles": 8363,
+     "draw_calls": 1,
+     "materials": [
+      "exhaust"
+     ],
+     "extras": {
+      "order": 7,
+      "parts": 10
+     },
+     "partcolor_primitives": 1,
+     "partcolor_distinct": 9,
+     "bbox_min": [
+      3.06,
+      -0.545,
+      -0.545
+     ],
+     "bbox_max": [
+      4.0954,
+      0.5391,
+      0.545
+     ],
+     "centre": [
+      3.5777,
+      -0.003,
+      0
+     ],
+     "source_triangles": 190662,
+     "source_objects": 10,
+     "hidden_faces_culled": 10409,
+     "decimated": true
+    },
+    "nacelle": {
+     "triangles": 16672,
+     "draw_calls": 4,
+     "materials": [
+      "nacelle",
+      "tr_blocker_doors",
+      "tr_cascades",
+      "tr_sleeve"
+     ],
+     "extras": {
+      "order": 8,
+      "parts": 98
+     },
+     "partcolor_primitives": 4,
+     "partcolor_distinct": 77,
+     "bbox_min": [
+      0.02,
+      -1.1236,
+      -1.1227
+     ],
+     "bbox_max": [
+      3.05,
+      1.1229,
+      1.1227
+     ],
+     "centre": [
+      1.535,
+      -0.0004,
+      0
+     ],
+     "source_triangles": 371298,
+     "source_objects": 98,
+     "hidden_faces_culled": 23614,
+     "decimated": true
+    },
+    "pylon": {
+     "triangles": 5257,
+     "draw_calls": 1,
+     "materials": [
+      "pylon"
+     ],
+     "extras": {
+      "order": 9,
+      "parts": 23
+     },
+     "partcolor_primitives": 1,
+     "partcolor_distinct": 23,
+     "bbox_min": [
+      0.4,
+      0.352,
+      -0.1681
+     ],
+     "bbox_max": [
+      4.3714,
+      1.8449,
+      0.1679
+     ],
+     "centre": [
+      2.3857,
+      1.0985,
+      -0.0001
+     ],
+     "source_triangles": 131840,
+     "source_objects": 23,
+     "hidden_faces_culled": 4980,
+     "decimated": true
+    },
+    "externals": {
+     "triangles": 8451,
+     "draw_calls": 6,
+     "materials": [
+      "externals",
+      "sys_bleed",
+      "sys_electrical",
+      "sys_fuel",
+      "sys_hydraulic_pump",
+      "sys_oil"
+     ],
+     "extras": {
+      "order": 10,
+      "parts": 47
+     },
+     "partcolor_primitives": 6,
+     "partcolor_distinct": 47,
+     "bbox_min": [
+      0.0496,
+      -1.0838,
+      -0.938
+     ],
+     "bbox_max": [
+      2.3689,
+      0.4761,
+      0.9127
+     ],
+     "centre": [
+      1.2092,
+      -0.3039,
+      -0.0127
+     ],
+     "source_triangles": 158640,
+     "source_objects": 47,
+     "hidden_faces_culled": 9714,
+     "decimated": true
+    }
+   },
+   "warnings": [
+    "material '10_lip_white' mixes shaders: only the first Principled BSDF's colour, roughness and metallic are baked"
+   ],
+   "bytes_uncompressed": 29988044,
+   "source_triangles": 3941458,
+   "fresh_import": {
+    "triangles": 144379,
+    "draw_calls": 24,
+    "hierarchy": {
+     "LEAP1B_WEB": [
+      "booster",
+      "combustor_hpt",
+      "exhaust",
+      "externals",
+      "fan",
+      "fan_case",
+      "hpc",
+      "inlet",
+      "lpt",
+      "nacelle",
+      "pylon"
+     ]
+    }
+   }
+  }
+ }
+}

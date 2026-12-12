@@ -6,7 +6,7 @@
 // (app.js env() reads them), so a started engine drives its hydraulic pump,
 // generator and bleed like the real one.
 
-import { ENG, engPoint, wingLE, wingChord, wingY, APU, YC } from './airframe.js?v=65';
+import { ENG, engPoint, wingLE, wingChord, wingY, APU, YC } from './airframe.js?v=66';
 
 const C = '#e63946', AIR = '#ff6a3d', FUELC = '#d6336c', IGN = '#f5a300', APUC = '#e8590c';
 const spar = (z, u, dy = 0) => [wingLE(z) - u * wingChord(z), wingY(z) + dy, z];
@@ -32,6 +32,10 @@ export default {
   view: { target: [-2, 2.2, 0], dist: 40, dir: [0.7, 0.55, 0.75] },
 
   overview: {
+    model3d: {
+      href: './leap1b/', label: 'LEAP-1B engine in 3D ↗',
+      note: 'The **LEAP-1B** is the 737 MAX engine, not the NG’s CFM56-7, but the layout is the same idea: fan, booster, HPC, combustor, HPT, LPT. Take it apart, cut it open, run a start, move the thrust lever into reverse. About 25 MB on a computer or iPad; a phone gets a short film instead.',
+    },
     lead: 'Two **CFM56-7** dual-rotor turbofans, each run by a dual-channel **EEC**, and an **APU** in the tail that gives bleed air and electrical power on the ground and in flight.',
     how: [
       'The **N1** rotor is the fan, low-pressure compressor and low-pressure turbine; the **N2** rotor is the high-pressure compressor and turbine. They are mechanically independent, and N2 drives the gearboxes (IDG, hydraulic pump, fuel and oil pumps).',

@@ -1,0 +1,257 @@
+{
+ "what": "Contract between the LEAP-1B model and its web page (lead, 2026-12-11). Model builder reads 'model'; page builder reads all plus web_out/manifest.json.",
+ "model": {
+  "file": "leap1b.glb",
+  "root": "LEAP1B_WEB",
+  "origin_object": "LEAP1B",
+  "sections": {
+   "inlet": {
+    "collection": "10_inlet",
+    "triangles": 40000,
+    "atlas_px": 2048
+   },
+   "fan": {
+    "collection": "20_fan_rotor",
+    "triangles": 60000,
+    "atlas_px": 2048
+   },
+   "fan_case": {
+    "collection": "25_fan_case",
+    "triangles": 60000,
+    "atlas_px": 2048
+   },
+   "booster": {
+    "collection": "30_booster",
+    "triangles": 60000,
+    "atlas_px": 2048
+   },
+   "hpc": {
+    "collection": "40_hpc",
+    "triangles": 90000,
+    "atlas_px": 2048
+   },
+   "combustor_hpt": {
+    "collection": "50_combustor_hpt",
+    "triangles": 60000,
+    "atlas_px": 2048
+   },
+   "lpt": {
+    "collection": "60_lpt_trf",
+    "triangles": 90000,
+    "atlas_px": 2048
+   },
+   "exhaust": {
+    "collection": "65_exhaust",
+    "triangles": 30000,
+    "atlas_px": 1024
+   },
+   "nacelle": {
+    "collection": "70_nacelle",
+    "triangles": 60000,
+    "atlas_px": 2048
+   },
+   "pylon": {
+    "collection": "75_pylon",
+    "triangles": 20000,
+    "atlas_px": 1024
+   },
+   "externals": {
+    "collection": "78_externals",
+    "triangles": 30000,
+    "atlas_px": 1024
+   }
+  },
+  "split_bake": {
+   "booster_lp_rotor": {
+    "section": "booster",
+    "objects": [
+     "30_rotor_",
+     "30_drum"
+    ],
+    "atlas_px": 1024
+   },
+   "hpc_hp_rotor": {
+    "section": "hpc",
+    "objects": [
+     "40_r0",
+     "40_r10",
+     "40_disk",
+     "40_drum",
+     "40_aft_drum",
+     "40_fwd_shaft",
+     "40_cdp_tooth"
+    ],
+    "atlas_px": 1024
+   },
+   "hpt_hp_rotor": {
+    "section": "combustor_hpt",
+    "objects": [
+     "50_hpt_blade",
+     "50_hpt_disk",
+     "50_disk",
+     "50_hp_shaft",
+     "50_interstage_seal"
+    ],
+    "atlas_px": 1024
+   },
+   "combustor_liner": {
+    "section": "combustor_hpt",
+    "objects": [
+     "50_liner",
+     "50_dome"
+    ],
+    "atlas_px": 1024
+   },
+   "lpt_lp_rotor": {
+    "section": "lpt",
+    "objects": [
+     "60_lp_",
+     "60_lpt_blade",
+     "60_lpt_disk",
+     "60_lpt_drum",
+     "60_lpt_drive"
+    ],
+    "atlas_px": 1024
+   },
+   "tr_sleeve": {
+    "section": "nacelle",
+    "objects": [
+     "70_tr_sleeve_"
+    ],
+    "atlas_px": 2048
+   },
+   "tr_blocker_doors": {
+    "section": "nacelle",
+    "objects": [
+     "70_blocker_door_",
+     "70_drag_link_"
+    ],
+    "atlas_px": 1024
+   },
+   "tr_cascades": {
+    "section": "nacelle",
+    "objects": [
+     "70_cascade_"
+    ],
+    "atlas_px": 1024
+   },
+   "sys_fuel": {
+    "section": "externals",
+    "objects": [
+     "78_fuel_supply",
+     "78_acc_fuelpump"
+    ],
+    "atlas_px": 512
+   },
+   "sys_electrical": {
+    "section": "externals",
+    "objects": [
+     "78_harness_",
+     "78_ecu_lead",
+     "78_sensor_lead"
+    ],
+    "atlas_px": 512
+   },
+   "sys_oil": {
+    "section": "externals",
+    "objects": [
+     "78_oil_line",
+     "78_oil_tank"
+    ],
+    "atlas_px": 512
+   },
+   "sys_bleed": {
+    "section": "externals",
+    "objects": [
+     "78_bleed_"
+    ],
+    "atlas_px": 512
+   },
+   "sys_hydraulic_pump": {
+    "section": "externals",
+    "objects": [
+     "78_acc_hydraulic_pump"
+    ],
+    "atlas_px": 512
+   }
+  },
+  "spools": {
+   "lp": [
+    "fan (whole section)",
+    "booster_lp_rotor",
+    "lpt_lp_rotor"
+   ],
+   "hp": [
+    "hpc_hp_rotor",
+    "hpt_hp_rotor"
+   ],
+   "axis": "engine X (Blender), +X aft"
+  },
+  "emissive": {},
+  "drop_objects": [],
+  "drop_materials": [],
+  "priority": {
+   "keep": [
+    "blade",
+    "vane",
+    "case",
+    "skin",
+    "liner",
+    "nozzle"
+   ],
+   "give": [
+    "bolt",
+    "nut",
+    "rivet",
+    "fastener",
+    "screw",
+    "plug"
+   ]
+  },
+  "loose_max": 0.0015,
+  "cull": "section",
+  "ao_distance": 0.05,
+  "normals": false
+ },
+ "page": {
+  "sections": [
+   {
+    "id": "hero",
+    "what": "Engine on a dark stage from the beauty camera; title and three actions: Explode, Side cut, Start engine."
+   },
+   {
+    "id": "teardown",
+    "what": "Sections pull apart along the engine axis, end to end in station order, then reassemble."
+   },
+   {
+    "id": "side_cut",
+    "what": "Camera swings to a pure side view; a clipping plane through the axis opens the near half so the flowpath reads, cut faces red #b0412b."
+   },
+   {
+    "id": "start",
+    "what": "Start sequence to full power: starter spins HP spool, igniters, light-off glow in the combustor, LP spool follows, idle, then takeoff power. N1/N2/EGT/fuel-flow gauges, exhaust heat plume. Best shown in the side cut."
+   }
+  ],
+  "section_colors": {
+   "inlet": "#9fb3c8",
+   "fan": "#59c7f2",
+   "fan_case": "#4a8fd9",
+   "booster": "#7ad37a",
+   "hpc": "#f6d64a",
+   "combustor_hpt": "#ff7a5c",
+   "lpt": "#e05fb0",
+   "exhaust": "#b58cf0",
+   "nacelle": "#d9dde2",
+   "pylon": "#8a949c",
+   "externals": "#f0a040"
+  },
+  "hero_camera": {
+   "what": "from parts/90_shot.py: az 155 deg, r 13.5, z 1.9, lens 50 mm, looking at the engine centre; builder reads exact values with scripts/camera_at_frame.py on out/leap1b.blend frame 1"
+  },
+  "budgets": {
+   "heavy": "--scale 1 file; the page only ever shows one engine",
+   "light": "--scale 0.3 for built-in graphics",
+   "phones": "no 3D: renders/final/turntable.mp4 plus the two final stills"
+  }
+ }
+}

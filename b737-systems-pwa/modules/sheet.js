@@ -77,6 +77,7 @@ export function createSheet(el, body, closeBtn, { onRelated, onClose, onStar, on
       <div class="kicker"><span class="swatch" style="background:${sys.color}"></span>[${String(sys.num).padStart(2, '0')}] System · ${esc(sys.fcom)}</div>
       <h2>${esc(sys.title)}</h2>
       <p class="lead">${md(o.lead)}</p>
+      ${o.model3d ? `<h3>3D model</h3><div class="chips"><a class="tag tag-btn" href="${esc(o.model3d.href)}">${esc(o.model3d.label)}</a></div><p class="note-src">${md(o.model3d.note || '')}</p>` : ''}
       ${parasHtml('The big picture', o.how)}
       ${limitsHtml(o.limits)}
       ${o.memory?.length ? `<h3>Memory items &amp; must-knows</h3><div class="memory">${o.memory.map((m) => `<p>${md(m)}</p>`).join('')}</div>` : ''}

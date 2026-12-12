@@ -681,3 +681,15 @@ Dev server: `.claude/launch.json` → "737 NG Inside" (port 8101).
   overhead figures) — it lives in the schematic view.
 - New systems need quiz questions in quizbank.js too, or their pages only
   count as learned by listening.
+
+## leap1b/ — LEAP-1B engine in 3D (published copy)
+
+Linked from the Engines system page (`overview.model3d` in `sys-engines.js`,
+rendered by `sheet.js`). **Source of truth is `~/Claude AS/Engine/leap1b`**
+(`web/` page, `web_out/` models, Blender pipeline in `tools/web/`). To update:
+copy `web/*.js|css|html` and `web/media/` here, copy `web_out/leap1b_{heavy,light}.glb`,
+`web_out/manifest.json`, `parts.json`, `web.json` into `leap1b/data/`, then
+rewrite `../web_out/`, `../web.json`, `../parts.json` to `data/…` in engine.js
+and bump the `?v=` on its local imports and GLB URLs (the stamp script does not
+reach this folder). Then stamp the app as usual so the service worker cache rolls.
+three.js comes from jsDelivr (import map), so the engine page needs internet.

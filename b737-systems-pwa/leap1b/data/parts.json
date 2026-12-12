@@ -1,0 +1,2074 @@
+{
+ "name": "CFM LEAP-1B turbofan as installed on the Boeing 737 MAX: bare engine, nacelle and pylon stub, built cutaway- and teardown-ready (each section its own collection)",
+ "source": "No concept gallery or flat views: this is a real engine, built from public numbers. Hard numbers: fan diameter 69.4 in (1.763 m), 18 fan blades (3D-woven carbon, Ti leading edge), architecture 1 fan + 3-stage booster, 10-stage HPC, TAPS II lean-burn annular combustor, 2-stage HPT, 5-stage LPT, engine length 3.147 m fan-case forward flange to turbine-rear-frame aft flange, max width 2.421 m, max height 2.256 m, dry weight 2,780 kg, N1 max 4,586 rpm, N2 max 20,171 rpm, BPR about 9:1, OPR about 40:1. Sources: Wikipedia 'CFM International LEAP' spec table (which cites EASA TCDS E.115), Wikipedia 'Boeing 737 MAX' Design/Engines section (stage layout, 18-blade fan, nacelle chevrons (the real 737 MAX has them; the owner chose a plain nozzle for this model)), Delta TechOps LEAP-1B page and planefyi.com (weight, fan size), FlightGlobal and ASDNews on the Spirit AeroSystems thrust reverser (composite inner wall, thermal protection). Everything else (flowpath radii, axial positions inside the engine, blade and vane counts other than the fan, nacelle lines, mount positions) is ESTIMATED from published cutaway drawings and photos and from typical CFM56/LEAP practice, and is marked est. Where any picture disagrees with this file, THIS FILE wins.",
+ "units": "metres",
+ "root": "LEAP1B",
+ "axis": "X",
+ "origin_height": 1.55,
+ "tolerance": 0.003,
+ "conventions": {
+  "root_space": "X is the engine centreline, +X points AFT (downstream). x = 0 is the fan-case forward flange (where the inlet bolts on). Z is up. The pylon is on top (angle 0, +Z), the accessory gearbox at the bottom; +Y is the side the cutaway opens toward.",
+  "angles": "Degrees round the X axis in kit.polar's sense: 0 = +Z (top, the pylon), 90 = +Y, 180 = -Z (bottom), 270 = -Y. kit.polar(x, r, deg).",
+  "radii": "All r values are distances from the X axis. 'r [a, b]' is inner and outer radius. Profiles are lists of [x, r].",
+  "symmetry": "Fan blades at 0 + 20k (18). Nacelle and thrust-reverser bifurcations at 0 (upper, carries the pylon) and 180 (lower). TR actuators at 45, 90, 135, 225, 270, 315. Fan-cowl hinges at 0, latches at 180. HPC VSV actuators at 90 and 270. Fuel nozzles at 10 + 20k (18), off the struts. TRF struts at 0 + 22.5k (16): strut at 0 carries the aft mount. Externals on the fan case: accessory gearbox centred at 180 spanning 150-215, oil tank 115-140, ECU (FADEC) 220-245. Core externals keep clear of the upper bifurcation band 0 +/- 12 and the lower bifurcation band 180 +/- 8.",
+  "cutaway": "Every casing, shell, cowl, duct wall and nacelle skin sets ob['cut'] = True. Rotors, blades, vanes, disks and shafts do NOT. Part 92_cutaway removes the wedge of angles 0..90 (upper +Y quadrant) from every ob['cut'] object over the whole length, so the camera on the +Y side sees in. Shells must therefore be closed, thick (manifold) bodies: lathe profiles with closed=True and real wall thickness, never single-sided skins.",
+  "teardown": "Every section builds into its own collection (ctx.col()). Each section also sets ob['section'] = its part key on every object so the web export can find it."
+ },
+ "bounds": {
+  "min": [
+   -1.22,
+   -1.13,
+   -1.13
+  ],
+  "max": [
+   4.36,
+   1.13,
+   1.64
+  ]
+ },
+ "stations": {
+  "spinner_tip": -0.4,
+  "inlet_highlight": -1.2,
+  "inlet_throat": -1.08,
+  "fan_case_fwd_flange": 0.0,
+  "fan_root_le": 0.1,
+  "fan_tip_le": 0.13,
+  "fan_tip_te": 0.405,
+  "splitter_lip": 0.62,
+  "ogv_le": 0.8,
+  "ogv_te": 0.95,
+  "fan_case_aft_flange": 1.0,
+  "fan_cowl_aft_edge": 1.05,
+  "hpc_inlet": 1.12,
+  "hpc_exit": 1.8,
+  "combustor_exit_hpt_ngv1": 2.14,
+  "hpt_exit": 2.4,
+  "lpt_exit": 3.0,
+  "trf_aft_flange": 3.147,
+  "fan_nozzle_exit": 2.8,
+  "core_nozzle_exit": 3.72,
+  "plug_tip": 4.1,
+  "pylon_aft_end": 4.35
+ },
+ "materials": {
+  "nacelle_white": {
+   "base": "#d8dadb",
+   "rough": 0.32,
+   "metallic": 0.0,
+   "wear": "#b9bbbc",
+   "wear_amount": 0.15,
+   "grime": 0.35,
+   "scale": 6.0
+  },
+  "composite_dark": {
+   "base": "#1d1e20",
+   "rough": 0.42,
+   "metallic": 0.0,
+   "wear": "#3d3f42",
+   "wear_amount": 0.2,
+   "grime": 0.4,
+   "scale": 40.0
+  },
+  "titanium": {
+   "base": "#8d8a85",
+   "rough": 0.28,
+   "wear": "#c8c4bd",
+   "wear_amount": 0.25,
+   "grime": 0.35
+  },
+  "aluminium": {
+   "base": "#a6a9ac",
+   "rough": 0.36,
+   "wear": "#d3d5d6",
+   "wear_amount": 0.25,
+   "grime": 0.45
+  },
+  "inconel": {
+   "base": "#6b6660",
+   "rough": 0.4,
+   "wear": "#aaa49c",
+   "wear_amount": 0.25,
+   "grime": 0.55,
+   "tint": "#6a4a2e",
+   "tint_amount": 0.35
+  },
+  "acoustic_liner": {
+   "base": "#4a4d50",
+   "rough": 0.55,
+   "metallic": 0.3,
+   "wear": "#6c6f72",
+   "wear_amount": 0.1,
+   "grime": 0.5,
+   "scale": 220.0
+  },
+  "primer_green": {
+   "base": "#6f7a4c",
+   "rough": 0.5,
+   "metallic": 0.0,
+   "wear": "#a3a98a",
+   "wear_amount": 0.3,
+   "grime": 0.6
+  },
+  "tbc_ceramic": {
+   "base": "#c9c2b3",
+   "rough": 0.6,
+   "metallic": 0.0,
+   "wear": "#8e8676",
+   "wear_amount": 0.3,
+   "grime": 0.5,
+   "tint": "#7a5a3a",
+   "tint_amount": 0.3
+  }
+ },
+ "parts": {
+  "10_inlet": {
+   "what": "The inlet cowl ahead of the fan: rounded lip, inner acoustic barrel, outer skin, anti-ice D-duct, bulkheads, attach ring to the fan case.",
+   "envelope": {
+    "min": [
+     -1.21,
+     -1.125,
+     -1.125
+    ],
+    "max": [
+     0.02,
+     1.125,
+     1.125
+    ],
+    "r_max": 1.125,
+    "r_min": 0.8
+   },
+   "material": "nacelle_white outer skin and lip (lip slightly polished, aluminium tone at the very highlight), acoustic_liner inner barrel, aluminium bulkheads, titanium attach ring",
+   "attaches_to": [
+    "25_fan_case"
+   ],
+   "items": [
+    {
+     "id": "inner_flowpath",
+     "profile": [
+      [
+       -1.2,
+       0.86
+      ],
+      [
+       -1.17,
+       0.832
+      ],
+      [
+       -1.08,
+       0.815
+      ],
+      [
+       -0.8,
+       0.83
+      ],
+      [
+       -0.4,
+       0.858
+      ],
+      [
+       0.0,
+       0.885
+      ]
+     ],
+     "note": "inner wetted surface: highlight r 0.860 at x -1.20, throat r 0.815 at x -1.08, diffusing to r 0.885 at x 0 where it meets the fan case rub strip exactly"
+    },
+    {
+     "id": "outer_skin",
+     "profile": [
+      [
+       -1.2,
+       0.86
+      ],
+      [
+       -1.19,
+       0.905
+      ],
+      [
+       -1.15,
+       0.95
+      ],
+      [
+       -1.1,
+       0.985
+      ],
+      [
+       -0.8,
+       1.065
+      ],
+      [
+       -0.4,
+       1.105
+      ],
+      [
+       0.0,
+       1.12
+      ]
+     ],
+     "note": "outer surface. Construction: the lip (x -1.20 to -1.05) is a closed thick shell 0.005; the inner barrel is a closed thick body 0.025 (acoustic sandwich) from x -1.05 to 0; the outer barrel skin 0.005 from x -1.05 to 0; bulkheads close the space between. Lip nose rounded radius about 0.05 at the highlight"
+    },
+    {
+     "id": "lip_skin_joint",
+     "x": -1.03,
+     "note": "a visible lap joint line on the outer skin where the lip skin meets the outer barrel, with a row of flush fasteners at 48 positions"
+    },
+    {
+     "id": "acoustic_panels",
+     "x": [
+      -0.98,
+      -0.03
+     ],
+     "r_face": "inner_flowpath",
+     "count": 6,
+     "angles": "0 + 60k",
+     "note": "perforated face sheet (procedural dots or a fine hex bump) split into 6 panels with 0.010 wide butt splices; splice strips slightly raised"
+    },
+    {
+     "id": "fwd_bulkhead",
+     "x": -1.05,
+     "r": [
+      0.822,
+      0.993
+     ],
+     "thickness": 0.006,
+     "note": "closes the D-duct behind the lip"
+    },
+    {
+     "id": "anti_ice_piccolo",
+     "x": -1.13,
+     "at_r": 0.905,
+     "r": 0.012,
+     "note": "a full ring tube inside the lip, with 2 brackets every 30 degrees; feed tube enters at angle 315 running aft to the aft bulkhead"
+    },
+    {
+     "id": "aft_bulkhead",
+     "x": -0.06,
+     "r": [
+      0.906,
+      1.113
+     ],
+     "thickness": 0.008
+    },
+    {
+     "id": "attach_ring",
+     "x": [
+      -0.04,
+      0.0
+     ],
+     "r": [
+      0.885,
+      0.965
+     ],
+     "note": "bolts to the fan case forward flange: 72 bolts at r 0.935, heads on the forward face at x -0.04 (0.012 tall max). The inner barrel ends at x -0.04; the attach ring's inner face forms the flow surface over x -0.04 to 0"
+    },
+    {
+     "id": "inlet_access_panel_and_vent",
+     "angle": 315,
+     "x": [
+      -0.7,
+      -0.45
+     ],
+     "note": "an anti-ice exhaust grille (6 louvres) flush on the outer skin, plus one oval access panel outline at angle 200"
+    }
+   ]
+  },
+  "20_fan_rotor": {
+   "what": "The fan: spinner, 18 wide-chord swept composite blades with titanium leading edges, annulus fillers, fan disk and the fan shaft cone down to the LP shaft.",
+   "envelope": {
+    "min": [
+     -0.41,
+     -0.882,
+     -0.882
+    ],
+    "max": [
+     0.62,
+     0.882,
+     0.882
+    ],
+    "r_max": 0.882
+   },
+   "material": "spinner composite_dark with a bright aluminium cap and a white painted spiral marking (one curl, LEAP-style, 0.03 wide); blades composite_dark with titanium leading-edge sheath; fillers composite_dark; disk and shaft titanium",
+   "attaches_to": [
+    "30_booster",
+    "60_lpt_trf"
+   ],
+   "items": [
+    {
+     "id": "spinner",
+     "profile": [
+      [
+       -0.4,
+       0.0
+      ],
+      [
+       -0.36,
+       0.06
+      ],
+      [
+       -0.25,
+       0.14
+      ],
+      [
+       -0.1,
+       0.215
+      ],
+      [
+       0.05,
+       0.262
+      ],
+      [
+       0.1,
+       0.27
+      ]
+     ],
+     "note": "slightly ogive cone with a pointed tip, closed solid; 12 flush bolts on a ring at x 0.06 r 0.2636; separate tip cap x -0.40 to -0.33 in aluminium; its aft face at x 0.10 sits on the fan disk's forward face (x 0.10)"
+    },
+    {
+     "id": "fan_blades",
+     "count": 18,
+     "angles": "0 + 20k",
+     "root": {
+      "x": [
+       0.1,
+       0.46
+      ],
+      "r": 0.275
+     },
+     "tip": {
+      "x": [
+       0.13,
+       0.405
+      ],
+      "r": 0.88
+     },
+     "stagger_deg": {
+      "root": 25,
+      "mid": 45,
+      "tip": 60
+     },
+     "thickness": {
+      "root": 0.04,
+      "tip": 0.006
+     },
+     "note": "stagger measured from the X axis; the blade is built from at least 9 radial sections, each a cambered aerofoil, lofted; leading edge swept forward then back (scimitar: LE at mid-span x 0.12, tip LE x 0.13), tip true chord 0.275/cos60 = 0.55. Titanium LE sheath covers the front 6% of chord on both faces. Tip clearance to fan case rub strip 0.004. Rotation: blades turn clockwise seen from the front (looking aft), so the suction (convex) face is toward +angle and the LE sits at a lower angle than the TE; keep all 18 identical in shape but give the shader per-object variation. The lowest loft section lies on the filler surface r = 0.272 + 0.1658 (x - 0.10); below it a shank and dovetail x [0.10, 0.42] go into the disk slots (dovetail bottom r 0.235)."
+    },
+    {
+     "id": "annulus_fillers",
+     "count": 18,
+     "angles": "10 + 20k",
+     "x": [
+      0.1,
+      0.48
+     ],
+     "r": "[0.262, surface]",
+     "note": "the flowpath surface between blade roots: surface r = 0.272 + 0.1658 (x - 0.10) (0.272 at x 0.10 to 0.335 at x 0.48), sitting on the disk rim r 0.262; each filler follows the 25 deg root stagger (a root spans 0.168 m tangentially against a 0.096 m pitch: the filler is the curved strip between two root sections)"
+    },
+    {
+     "id": "fan_disk",
+     "x": [
+      0.1,
+      0.42
+     ],
+     "r": [
+      0.1,
+      0.262
+     ],
+     "note": "with 18 dovetail slots at the rim, a forward and aft flange; the booster drum bolts to the aft flange (36 bolts at r 0.215)"
+    },
+    {
+     "id": "fan_shaft_cone",
+     "profile": [
+      [
+       0.36,
+       0.2
+      ],
+      [
+       0.4,
+       0.1
+      ],
+      [
+       0.44,
+       0.065
+      ],
+      [
+       0.6,
+       0.065
+      ]
+     ],
+     "note": "the cone from the disk bore down to the LP shaft; its aft end x 0.60 r 0.065 is where 60_lpt_trf's LP shaft is splined in (60 builds the shaft from x 0.60 aft)"
+    },
+    {
+     "id": "aft_flange_to_booster",
+     "x": [
+      0.42,
+      0.44
+     ],
+     "r": [
+      0.2,
+      0.262
+     ],
+     "note": "a solid ring the booster drum flange bolts to; 36 bolts at r 0.215 (30 builds the bolts)"
+    }
+   ]
+  },
+  "25_fan_case": {
+   "what": "Fan case (3D-woven composite with containment), rub strip, the fan outlet guide vanes, splitter and inner bypass wall, the fan hub frame with its struts and forward bearing housing, and the variable bleed valve doors.",
+   "envelope": {
+    "min": [
+     0.0,
+     -0.98,
+     -0.98
+    ],
+    "max": [
+     1.13,
+     0.98,
+     1.04
+    ],
+    "r_max": 1.04,
+    "r_min": 0.075
+   },
+   "material": "fan case composite_dark with aluminium flanges and titanium rub-strip ring; OGVs composite_dark with metal leading edges; splitter titanium; hub frame aluminium and steel_bare; VBV doors aluminium",
+   "attaches_to": [
+    "10_inlet",
+    "30_booster",
+    "40_hpc",
+    "70_nacelle",
+    "75_pylon",
+    "78_externals"
+   ],
+   "items": [
+    {
+     "id": "fan_case_shell",
+     "inner": [
+      [
+       0.0,
+       0.885
+      ],
+      [
+       1.0,
+       0.895
+      ]
+     ],
+     "outer": [
+      [
+       0.0,
+       0.93
+      ],
+      [
+       0.1,
+       0.95
+      ],
+      [
+       0.6,
+       0.95
+      ],
+      [
+       0.7,
+       0.93
+      ],
+      [
+       1.0,
+       0.93
+      ]
+     ],
+     "note": "closed thick lathe; the bulge 0.10-0.60 is the containment wrap; 8 shallow circumferential ribs on the outside at x 0.15 + 0.06k, 0.004 proud"
+    },
+    {
+     "id": "rub_strip",
+     "x": [
+      0.08,
+      0.56
+     ],
+     "r": "inner 0.884, outer = case inner line + 0.006 (an inlay)",
+     "note": "abradable lining over the blade tips, a slightly lighter grey; its surface is 0.004-0.005 outside the blade tips at r 0.880"
+    },
+    {
+     "id": "fwd_flange",
+     "x": [
+      0.0,
+      0.025
+     ],
+     "r": [
+      0.885,
+      0.965
+     ],
+     "note": "72 bolt holes at r 0.935 (the inlet attach_ring bolts here); 10_inlet builds the bolts"
+    },
+    {
+     "id": "aft_flange",
+     "x": [
+      0.975,
+      1.0
+     ],
+     "r": [
+      0.895,
+      0.965
+     ],
+     "note": "72 bolts at r 0.945, heads FORWARD (x 0.965-0.975); the TR V-groove ring sits just behind (70 builds that)"
+    },
+    {
+     "id": "fan_case_bosses",
+     "note": "mounting pads on the case outside for 78_externals: every pad on the bulge (x 0.10-0.60) is 0.005 proud: AGB pads at 165/195 x 0.30, oil tank pads at 127 x 0.30/0.55, ECU pads at 232 x 0.35/0.60; AGB aft pads at 165/195 x 0.70 are 0.025 proud (case r 0.930 there). Each 0.10 x 0.08, 4 bolts"
+    },
+    {
+     "id": "ogvs",
+     "count": 44,
+     "angles": "0 + 360/44 k (est. count)",
+     "x": [
+      0.8,
+      0.95
+     ],
+     "r": [
+      0.535,
+      0.893
+     ],
+     "note": "slightly cambered, lean 5 deg, thickness 0.010 at mid-chord; root platform on the inner bypass wall, tip platform bolted into the fan case; the vane at 180 is a radial-drive fairing 0.075 thick, lean 0, symmetric (no camber) (78's drive housing passes inside it, x 0.84-0.90); the vane at 0 is 0.02 thick (structural)"
+    },
+    {
+     "id": "splitter_and_inner_bypass_wall",
+     "profile_outer": [
+      [
+       0.62,
+       0.5
+      ],
+      [
+       0.66,
+       0.52
+      ],
+      [
+       0.8,
+       0.535
+      ],
+      [
+       1.05,
+       0.55
+      ],
+      [
+       1.12,
+       0.55
+      ]
+     ],
+     "profile_inner": [
+      [
+       0.62,
+       0.5
+      ],
+      [
+       0.66,
+       0.485
+      ]
+     ],
+     "note": "closed sharp-nosed lip at x 0.62 r 0.500 (rounded radius 0.004); outer wall is the bypass inner flowpath; inner wall becomes the booster casing which 30_booster builds aft of x 0.66 (25 builds only to x 0.66 on the inner side). The inner bypass wall ends at x 1.12 r 0.550 where 70_nacelle's core cowl (IFS) starts Inner bypass wall thickness 0.010 (x 0.66-1.12). Holes at angle 180 for the radial drive: inner bypass wall x [0.84, 0.91]; fan-case shell and OGV-180 tip platform x [0.84, 0.90]."
+    },
+    {
+     "id": "fan_hub_frame",
+     "x": [
+      0.98,
+      1.12
+     ],
+     "note": "hub ring r [0.12, 0.165] carrying the No.1/No.2 bearing housing r [0.075, 0.12]; 8 struts at 0 + 45k, x [1.01, 1.11] (aerofoil, chord 0.10, thickness 0.025; strut at 180 is 0.07 thick) crossing the core gooseneck from r 0.165 to r 0.48, then an outer ring r [0.48, 0.50] tied to the inner bypass wall by a web at x 1.08 r 0.50-0.55. The outer ring and web are cut at angle 180 +/- 4.5 deg over x [0.975, 1.09] for 78's radial drive housing. Strut 180 has flat sides 0.07 apart over x [1.025, 1.095] with round ends. An inlet gearbox housing on the hub ring at angle 180: x [1.03, 1.09], r [0.165, 0.195], 0.07 wide. Outer ring spans x 0.98-1.12. Two thrust-link clevises on the outer ring at x 1.12, r 0.495, angles 18 and 342 (for 75)"
+    },
+    {
+     "id": "vbv_doors",
+     "count": 8,
+     "angles": "22.5 + 45k",
+     "x": [
+      1.0,
+      1.06
+     ],
+     "note": "variable bleed valve doors in the gooseneck OUTER wall (r = tip line + 0.012: 0.421 at x 1.00 to 0.367 at x 1.06), shown closed, each 0.06 wide with a hinge and a small bellcrank; midway between hub-frame struts"
+    },
+    {
+     "id": "fwd_mount_lug",
+     "angle": 0,
+     "x": [
+      0.975,
+      1.015
+     ],
+     "half_width_y": 0.03,
+     "r": [
+      0.965,
+      1.035
+     ],
+     "note": "lug standing on the aft flange top at angle 0, hole r 0.012 at (x 0.995, r 1.000); 75's clevis plates straddle it"
+    }
+   ],
+   "envelope_note": "r beyond 0.98 only for the fwd_mount_lug at angle 0 (r to 1.035)"
+  },
+  "30_booster": {
+   "what": "The 3-stage low-pressure compressor (booster): rotor drum bolted to the fan disk, inlet guide vanes, 3 rotor and 3 stator rows, its casing inside the splitter, and the gooseneck duct down to the HPC inlet.",
+   "envelope": {
+    "min": [
+     0.42,
+     -0.5,
+     -0.5
+    ],
+    "max": [
+     1.12,
+     0.5,
+     0.5
+    ],
+    "r_max": 0.5,
+    "r_min": 0.165
+   },
+   "material": "titanium blades and drum, aluminium stator vanes and casing, steel_bare bolts",
+   "attaches_to": [
+    "20_fan_rotor",
+    "25_fan_case",
+    "40_hpc"
+   ],
+   "items": [
+    {
+     "id": "flowpath",
+     "hub": [
+      [
+       0.62,
+       0.34
+      ],
+      [
+       0.8,
+       0.325
+      ],
+      [
+       0.97,
+       0.31
+      ]
+     ],
+     "tip": [
+      [
+       0.66,
+       0.48
+      ],
+      [
+       0.8,
+       0.455
+      ],
+      [
+       0.97,
+       0.43
+      ]
+     ],
+     "note": "core annulus through the booster"
+    },
+    {
+     "id": "drum",
+     "note": "rotating drum: forward flange x [0.44, 0.452], r [0.200, 0.235], bolted to the fan disk flange with 36 bolts at r 0.215 (30 builds them); cone outer surface (0.44, 0.235) -> (0.49, 0.250) -> (0.66, 0.326), wall 0.008; then a drum under the hub line carrying the 3 rotor stages, ending at x 0.935"
+    },
+    {
+     "id": "hub_flowpath_ring",
+     "outer": [
+      [
+       0.48,
+       0.335
+      ],
+      [
+       0.62,
+       0.34
+      ],
+      [
+       0.66,
+       0.3383
+      ]
+     ],
+     "thickness": 0.012,
+     "note": "rotating seal ring closing the hub flowpath between the fan fillers (end r 0.335 at x 0.48) and the booster; carried by the drum cone at x 0.66"
+    },
+    {
+     "id": "igv",
+     "count": 60,
+     "x": [
+      0.665,
+      0.69
+     ],
+     "note": "est. count; fixed, between hub and tip"
+    },
+    {
+     "id": "rotor_1",
+     "count": 64,
+     "x": [
+      0.705,
+      0.745
+     ],
+     "note": "est."
+    },
+    {
+     "id": "stator_1",
+     "count": 96,
+     "x": [
+      0.765,
+      0.79
+     ],
+     "note": "est."
+    },
+    {
+     "id": "rotor_2",
+     "count": 72,
+     "x": [
+      0.81,
+      0.845
+     ],
+     "note": "est."
+    },
+    {
+     "id": "stator_2",
+     "count": 100,
+     "x": [
+      0.865,
+      0.885
+     ],
+     "note": "est."
+    },
+    {
+     "id": "rotor_3",
+     "count": 76,
+     "x": [
+      0.9,
+      0.93
+     ],
+     "note": "est."
+    },
+    {
+     "id": "stator_3",
+     "count": 104,
+     "x": [
+      0.945,
+      0.965
+     ],
+     "note": "est.; booster exit guide vane; inner shroud x [0.94, 0.97] r [hub - 0.012, hub] closes the hub wall to the gooseneck"
+    },
+    {
+     "id": "casing",
+     "x": [
+      0.66,
+      0.98
+     ],
+     "note": "conical, follows the tip line with 0.002 clearance; stator rows held in slots; 3 circumferential ribs outside at the stator stations; its forward face at x 0.66 butts against the splitter inner wall (25) Ribs 0.008 proud max, 0.010 wide.",
+     "inner": [
+      [
+       0.66,
+       0.482
+      ],
+      [
+       0.8,
+       0.457
+      ],
+      [
+       0.97,
+       0.432
+      ],
+      [
+       0.98,
+       0.4249
+      ]
+     ],
+     "outer": "inner + 0.018"
+    },
+    {
+     "id": "gooseneck_duct",
+     "hub": [
+      [
+       0.97,
+       0.31
+      ],
+      [
+       1.04,
+       0.26
+      ],
+      [
+       1.12,
+       0.18
+      ]
+     ],
+     "tip": [
+      [
+       0.97,
+       0.43
+      ],
+      [
+       1.04,
+       0.38
+      ],
+      [
+       1.12,
+       0.28
+      ]
+     ],
+     "note": "the S-duct down to the HPC inlet; outer wall thick shell; the 8 fan-hub-frame struts (25) cross this duct at x 0.98-1.12; 30 builds the duct walls (inner r from hub line minus 0.012, outer from tip plus 0.012), not the struts"
+    }
+   ]
+  },
+  "40_hpc": {
+   "what": "The 10-stage high-pressure compressor: rotor (spool of blisks/drums), inlet guide vane and 3 variable stator rows with their actuation rings and levers, 6 fixed stator rows plus the exit guide vane, the split casing with flanges and bleed ports.",
+   "envelope": {
+    "min": [
+     1.1,
+     -0.39,
+     -0.39
+    ],
+    "max": [
+     1.82,
+     0.39,
+     0.39
+    ],
+    "r_max": 0.39,
+    "r_min": 0.075
+   },
+   "material": "titanium front stages, inconel rear stages and drum, casing steel_dark/gunmetal with steel_bare flanges, VSV levers brass and steel_bare, actuator gunmetal",
+   "attaches_to": [
+    "30_booster",
+    "50_combustor_hpt",
+    "78_externals"
+   ],
+   "items": [
+    {
+     "id": "flowpath",
+     "hub": [
+      [
+       1.12,
+       0.18
+      ],
+      [
+       1.45,
+       0.2
+      ],
+      [
+       1.8,
+       0.212
+      ]
+     ],
+     "tip": [
+      [
+       1.12,
+       0.28
+      ],
+      [
+       1.45,
+       0.252
+      ],
+      [
+       1.8,
+       0.235
+      ]
+     ]
+    },
+    {
+     "id": "rotor_stages",
+     "count": 10,
+     "le_x": "1.150 + 0.064 (k - 1), k = 1..10",
+     "axial_chord": "0.040 at stage 1 down to 0.020 at stage 10, linear",
+     "blade_counts": [
+      38,
+      53,
+      60,
+      68,
+      75,
+      82,
+      82,
+      86,
+      90,
+      90
+     ],
+     "note": "blade counts est.; stage 1-5 titanium, 6-10 inconel; each stage a disk with rim at the hub line and bore down to r 0.11; disks joined by drum spacers so it reads as one spool"
+    },
+    {
+     "id": "igv",
+     "x": [
+      1.125,
+      1.142
+     ],
+     "count": 44,
+     "variable": true
+    },
+    {
+     "id": "stator_rows",
+     "count": 10,
+     "le_x": "rotor k trailing edge + 0.006",
+     "vane_counts": [
+      64,
+      76,
+      84,
+      90,
+      96,
+      104,
+      108,
+      112,
+      116,
+      120
+     ],
+     "variable_rows": [
+      1,
+      2,
+      3
+     ],
+     "note": "vane counts est.; row 10 is the exit guide vane, ends by x 1.795",
+     "axial_chord": "s_k = 0.052 - c_k (0.012 at S1 to 0.032 at S10), LE = rotor k TE + 0.006 (0.006 gap each side)"
+    },
+    {
+     "id": "casing",
+     "inner": "tip line + 0.002",
+     "outer": [
+      [
+       1.12,
+       0.3
+      ],
+      [
+       1.5,
+       0.285
+      ],
+      [
+       1.8,
+       0.275
+      ]
+     ],
+     "note": "closed thick shell; horizontal split line flanges at angles 90 and 270, 0.02 wide, 0.015 proud, with a bolt every 0.04; circumferential flanges at x 1.12 (r to 0.320), x 1.50 (r to 0.305) and x 1.80 (r to 0.300)"
+    },
+    {
+     "id": "vsv_unison_rings",
+     "count": 4,
+     "x": [
+      1.133,
+      1.205,
+      1.27,
+      1.328
+     ],
+     "r": [
+      0.322,
+      0.332
+     ],
+     "note": "one ring per variable row; each ring connects to every vane of its row by a lever (44, 64, 76, 84 levers) whose spindle passes through the casing; levers lie flat, 0.03 long Ring axial width 0.008. HPC forward flange is x [1.12, 1.128]."
+    },
+    {
+     "id": "vsv_actuators",
+     "count": 2,
+     "angles": [
+      90,
+      270
+     ],
+     "x": [
+      1.15,
+      1.4
+     ],
+     "note": "hydraulic actuator cylinder r 0.025, axis at r 0.362 (spans r 0.337-0.387, clear of rings 0.332 and split flange), lying axially, driving a crank shaft (bellcrank bar along X) linked to the 4 rings"
+    },
+    {
+     "id": "bleed_ports",
+     "note": "stage-4 bleed: 4 bosses at x 1.36, angles 45/135/225/315, r to 0.33; stage-7 bleed manifold: a ring pipe r 0.012 at x 1.56, at_r 0.315, on 4 standoffs to the casing, with 2 outlet stubs at 30 and 330 reaching r 0.35 (78's ducts start there) and 2 capped stubs at 150/210"
+    }
+   ]
+  },
+  "50_combustor_hpt": {
+   "what": "Diffuser/combustor case with the TAPS II annular combustor, 18 fuel nozzles and manifold, 2 igniters, then the 2-stage high-pressure turbine (nozzle guide vanes, blades, disks, HP shaft) inside its case with active-clearance-control manifolds.",
+   "envelope": {
+    "min": [
+     1.79,
+     -0.445,
+     -0.445
+    ],
+    "max": [
+     2.42,
+     0.445,
+     0.445
+    ],
+    "r_max": 0.445,
+    "r_min": 0.075
+   },
+   "material": "case steel_dark/gunmetal with heat_tinted aft end; liners inconel; fuel nozzles and manifold steel_bare and braid; NGVs tbc_ceramic; HPT blades inconel with tbc_ceramic platforms; disks inconel",
+   "attaches_to": [
+    "40_hpc",
+    "60_lpt_trf",
+    "78_externals"
+   ],
+   "items": [
+    {
+     "id": "diffuser_case",
+     "x": [
+      1.8,
+      2.14
+     ],
+     "outer": [
+      [
+       1.8,
+       0.3
+      ],
+      [
+       1.86,
+       0.39
+      ],
+      [
+       2.08,
+       0.4
+      ],
+      [
+       2.14,
+       0.385
+      ]
+     ],
+     "note": "closed thick shell, wall 0.010; forward flange x 1.80 r [0.275, 0.300] meets the HPC aft flange; 18 fuel nozzle bosses on the outside at x 1.85 (boss to r 0.385), angles 10 + 20k; 2 igniter bosses at x 1.96, angles 100 and 260 (between nozzles)"
+    },
+    {
+     "id": "combustor_liner",
+     "outer_liner": [
+      [
+       1.88,
+       0.345
+      ],
+      [
+       2.14,
+       0.335
+      ]
+     ],
+     "inner_liner": [
+      [
+       1.88,
+       0.255
+      ],
+      [
+       2.14,
+       0.268
+      ]
+     ],
+     "dome_x": 1.88,
+     "note": "annular, double-walled with rows of dilution holes (2 rows of 36 on each liner) and cooling louvre steps every 0.04; dome with 18 TAPS swirler cups at mid-radius 0.30, angles 10 + 20k; liner exits into the HPT stage-1 NGV at x 2.14"
+    },
+    {
+     "id": "prediffuser_inner_case",
+     "note": "from the HPC exit (x 1.795, hub 0.212, tip 0.235) a short pre-diffuser (two thin walls) flares to x 1.86 hub 0.24 tip 0.27, feeding the dome; an inner combustor case runs from x 1.80 r 0.20 to x 2.14 r 0.24 under the inner liner, closing the inner wall"
+    },
+    {
+     "id": "fuel_nozzles",
+     "count": 18,
+     "angles": "10 + 20k",
+     "note": "each: a flange on the boss at x 1.85, a stem r 0.010 going radially in to r 0.30, then turning aft into its swirler cup at x 1.88; outside, a pigtail tube up to the manifold"
+    },
+    {
+     "id": "fuel_manifold",
+     "x": 1.92,
+     "at_r": [
+      0.418,
+      0.436
+     ],
+     "r": 0.008,
+     "note": "two concentric ring tubes r 0.008 (pilot and main staging of TAPS II) at r 0.418 and 0.436, clipped to the case every 20 degrees; feed from angle 200"
+    },
+    {
+     "id": "igniters",
+     "count": 2,
+     "angles": [
+      100,
+      260
+     ],
+     "x": 1.96,
+     "note": "plugs r 0.012 through the case, with a braided lead running aft-outward to r 0.44"
+    },
+    {
+     "id": "hpt_ngv1",
+     "x": [
+      2.14,
+      2.19
+     ],
+     "count": 46,
+     "flow": {
+      "hub": 0.268,
+      "tip": 0.335
+     },
+     "note": "est. count, as 23 doublets with visible split lines; inner and outer bands"
+    },
+    {
+     "id": "hpt_blades_1",
+     "x": [
+      2.2,
+      2.24
+     ],
+     "count": 80,
+     "flow": {
+      "hub": 0.27,
+      "tip": 0.34
+     },
+     "note": "est. count; shrouded? no: unshrouded tips; disk below r [0.10, 0.262] with fir-tree slots"
+    },
+    {
+     "id": "hpt_ngv2",
+     "x": [
+      2.255,
+      2.3
+     ],
+     "count": 36,
+     "flow": {
+      "hub": 0.272,
+      "tip": 0.345
+     },
+     "note": "est."
+    },
+    {
+     "id": "hpt_blades_2",
+     "x": [
+      2.31,
+      2.35
+     ],
+     "count": 76,
+     "flow": {
+      "hub": 0.272,
+      "tip": 0.35
+     },
+     "note": "est.; disk r [0.10, 0.262]"
+    },
+    {
+     "id": "hp_shaft",
+     "profile": [
+      [
+       1.8,
+       0.13
+      ],
+      [
+       2.0,
+       0.11
+      ],
+      [
+       2.36,
+       0.1
+      ],
+      [
+       2.4,
+       0.1
+      ]
+     ],
+     "note": "the HP spool shaft/cone joining the HPC aft drum (at x 1.80, r 0.13) to the HPT disks; bore r 0.085 clear of the LP shaft (r 0.065)"
+    },
+    {
+     "id": "hpt_case",
+     "x": [
+      2.14,
+      2.4
+     ],
+     "outer": [
+      [
+       2.14,
+       0.385
+      ],
+      [
+       2.4,
+       0.385
+      ]
+     ],
+     "note": "closed thick shell with CMC shroud segments inside over the stage-1 blades (a slightly lighter band) and flanges at both ends r to 0.405 Case inner radius over the blades: shroud surface r 0.342 (stage 1) and 0.352 (stage 2)."
+    },
+    {
+     "id": "acc_manifolds",
+     "count": 2,
+     "x": [
+      2.2,
+      2.31
+     ],
+     "at_r": 0.405,
+     "r": 0.01,
+     "note": "active clearance control: two ring tubes on the HPT case, fed from a valve at angle 160 by a tube from x 2.1; standoffs every 30 degrees"
+    }
+   ]
+  },
+  "60_lpt_trf": {
+   "what": "The 5-stage low-pressure turbine with its case and active-clearance-control tubes, the turbine rear frame with 16 struts and the aft-mount lugs, and the LP shaft running forward to the fan.",
+   "envelope": {
+    "min": [
+     0.6,
+     -0.53,
+     -0.53
+    ],
+    "max": [
+     3.15,
+     0.53,
+     0.53
+    ],
+    "r_max": 0.53
+   },
+   "material": "LPT case heat_tinted/steel_dark; LPT blades and vanes inconel; ACC tubes steel_bare; TRF inconel with heat_tinted; LP shaft steel_bare",
+   "attaches_to": [
+    "20_fan_rotor",
+    "50_combustor_hpt",
+    "65_exhaust",
+    "75_pylon"
+   ],
+   "items": [
+    {
+     "id": "lp_shaft",
+     "x": [
+      0.6,
+      3.08
+     ],
+     "r": [
+      0.04,
+      0.065
+     ],
+     "note": "one long shaft; splined to the fan shaft cone at x 0.60; bearing races at x 1.05 (No.2), 2.38 (No.4, inside the HP spool) and 3.07 (No.5, in the TRF hub)"
+    },
+    {
+     "id": "flowpath",
+     "hub": [
+      [
+       2.4,
+       0.28
+      ],
+      [
+       3.0,
+       0.3
+      ]
+     ],
+     "tip": [
+      [
+       2.4,
+       0.355
+      ],
+      [
+       2.6,
+       0.385
+      ],
+      [
+       2.8,
+       0.41
+      ],
+      [
+       3.0,
+       0.43
+      ]
+     ]
+    },
+    {
+     "id": "hpt_lpt_transition",
+     "x": [
+      2.355,
+      2.42
+     ],
+     "hub": [
+      [
+       2.355,
+       0.2726
+      ],
+      [
+       2.42,
+       0.28
+      ]
+     ],
+     "tip": [
+      [
+       2.355,
+       0.3504
+      ],
+      [
+       2.42,
+       0.355
+      ]
+     ],
+     "note": "short transition duct walls as extensions of LPT NGV1's bands (60 builds them)"
+    },
+    {
+     "id": "stages",
+     "count": 5,
+     "ngv_le_x": "2.420 + 0.116 (k - 1)",
+     "rotor_le_x": "2.475 + 0.116 (k - 1)",
+     "axial_chord": 0.04,
+     "blade_counts": [
+      130,
+      140,
+      140,
+      150,
+      150
+     ],
+     "vane_counts": [
+      96,
+      108,
+      112,
+      116,
+      120
+     ],
+     "note": "counts est.; rotor blades have tip shrouds that form a ring with 2 knife-edge seals; disks r [0.12, 0.27] joined by drum flanges, driving the LP shaft through a cone at the stage-5 end (x 2.95, r 0.27 down to 0.065) Drive cone: from the stage-5 disk at x 2.95 r 0.23 down to the shaft at x 2.99 r 0.065 (stay at x <= 2.995)."
+    },
+    {
+     "id": "lpt_case",
+     "inner": "tip line + 0.010",
+     "outer": [
+      [
+       2.4,
+       0.38
+      ],
+      [
+       2.6,
+       0.405
+      ],
+      [
+       2.8,
+       0.43
+      ],
+      [
+       3.0,
+       0.45
+      ]
+     ],
+     "note": "closed thick shell; 5 circumferential flanges at the NGV stations x 2.420 + 0.116k, each 0.015 proud and 0.008 thick; 2 bigger flanges at x 2.40 (r to 0.460) and 3.00 (r to 0.47)"
+    },
+    {
+     "id": "acc_tubes",
+     "count": 5,
+     "x": "2.478 + 0.116k, k = 0..4 (midway between the case flanges)",
+     "note": "active clearance control: 5 thin ring tubes r 0.006 on standoffs 0.012 above the case, fed from two axial header pipes r 0.012 (standoff 0.020, clear of the 0.015-proud flanges; tees down to each ring) at angles 90 and 270 running x 2.42-2.98 along the case; this is the LPT's signature look"
+    },
+    {
+     "id": "trf",
+     "x": [
+      3.0,
+      3.147
+     ],
+     "hub": "r [0.24, 0.30] at x 3.00 tapering to [0.24, 0.29] at 3.147",
+     "outer_ring": [
+      0.432,
+      0.465
+     ],
+     "struts": {
+      "count": 16,
+      "angles": "0 + 22.5k",
+      "chord": 0.12,
+      "thickness": 0.018,
+      "lean_deg": 8
+     },
+     "note": "turbine rear frame; hub houses the No.5 bearing; aft flange at x 3.147 outer r [0.43, 0.47] (65 bolts on its core nozzle) and hub flange x 3.147 r [0.24, 0.29] (65 bolts on its plug); bearing support cone from (3.02, 0.24) to (3.07, 0.075), wall 0.008, carrying the No.5 race"
+    },
+    {
+     "id": "aft_mount_lugs",
+     "angle": 0,
+     "x": [
+      3.02,
+      3.12
+     ],
+     "r": [
+      0.465,
+      0.53
+     ],
+     "note": "two clevis lugs 0.03 thick at y = +/- 0.06, each with a hole r 0.015 at r 0.500; 75_pylon's aft mount links pin here"
+    }
+   ]
+  },
+  "65_exhaust": {
+   "what": "Core (primary) exhaust nozzle sleeve and the centre-body plug.",
+   "envelope": {
+    "min": [
+     3.05,
+     -0.55,
+     -0.55
+    ],
+    "max": [
+     4.11,
+     0.55,
+     0.55
+    ],
+    "r_max": 0.55
+   },
+   "material": "inconel / heat_tinted nozzle and plug, with a darker scorched inside; acoustic perforation on the plug",
+   "attaches_to": [
+    "60_lpt_trf",
+    "70_nacelle",
+    "75_pylon"
+   ],
+   "items": [
+    {
+     "id": "core_nozzle",
+     "inner": [
+      [
+       3.147,
+       0.432
+      ],
+      [
+       3.4,
+       0.425
+      ],
+      [
+       3.72,
+       0.385
+      ]
+     ],
+     "outer": [
+      [
+       3.06,
+       0.545
+      ],
+      [
+       3.4,
+       0.49
+      ],
+      [
+       3.72,
+       0.392
+      ]
+     ],
+     "note": "closed thick shell with a sharp trailing edge at x 3.72; boattail about 9 then 17 deg. Forward overhang x 3.06-3.147: skin = outer profile with its inner face 0.010 below (0.535 at 3.06 to 0.521 at 3.147), front face at x 3.06 closed over r [0.535, 0.545], slot |y| <= 0.08 at the top over x 3.06-3.147 only. Radial flange x [3.147, 3.157], r [0.432, 0.531], 48 bolts at r 0.452 onto the TRF outer flange. Then the inner profile from x 3.157 aft."
+    },
+    {
+     "id": "plug",
+     "profile": [
+      [
+       3.147,
+       0.29
+      ],
+      [
+       3.25,
+       0.292
+      ],
+      [
+       3.45,
+       0.27
+      ],
+      [
+       3.72,
+       0.215
+      ],
+      [
+       3.95,
+       0.12
+      ],
+      [
+       4.08,
+       0.035
+      ],
+      [
+       4.1,
+       0.0
+      ]
+     ],
+     "note": "closed solid of revolution; flange at x 3.147 bolted to the TRF hub (24 bolts at r 0.265); perforated acoustic band x 3.25-3.60 (procedural); a small vent hole at the tip"
+    },
+    {
+     "id": "nozzle_ribs",
+     "note": "8 thin stiffening rings inside the sleeve skin are not visible; instead put 2 circumferential lap joints with flush rivet rows on the outside at x 3.30 and 3.55"
+    }
+   ]
+  },
+  "70_nacelle": {
+   "what": "Aft nacelle: fan cowl doors, thrust reverser (two translating sleeve halves, cascades, blocker doors and drag links, 6 actuators), bypass duct walls, upper and lower bifurcations, inner fixed structure (core cowl), and the plain (chevron-free) fan nozzle.",
+   "envelope": {
+    "min": [
+     0.0,
+     -1.125,
+     -1.125
+    ],
+    "max": [
+     3.06,
+     1.125,
+     1.125
+    ],
+    "r_max": 1.125,
+    "r_min": 0.46
+   },
+   "material": "nacelle_white fan cowls and TR sleeves; bypass duct walls composite_dark/acoustic_liner; cascades aluminium; blocker doors and drag links gunmetal; actuators steel_bare and gunmetal; core cowl (IFS) aluminium with a heat_tinted aft end and thermal-blanket inner face",
+   "attaches_to": [
+    "10_inlet",
+    "25_fan_case",
+    "65_exhaust",
+    "75_pylon"
+   ],
+   "items": [
+    {
+     "id": "fan_cowl_doors",
+     "count": 2,
+     "x": [
+      0.02,
+      1.05
+     ],
+     "outer": [
+      [
+       0.02,
+       1.12
+      ],
+      [
+       0.5,
+       1.122
+      ],
+      [
+       1.05,
+       1.118
+      ]
+     ],
+     "inner_r": 1.095,
+     "note": "two halves split at angles 0 and 180; 3 latches at the bottom; a small air scoop / vent at angle 120 x 0.6. Hold-open rod stowed inside. Fan cowl lines meet the inlet at x 0.0 r 1.120 and the TR at x 1.05 Notch at the top x [0.95, 1.05], |y| <= 0.15, for the pylon box and forward mount. 3 hinges at the top at x 0.45, 0.70, 0.95 (on the pylon fwd fairing, which starts at x 0.40). 3 latches at the bottom."
+    },
+    {
+     "id": "tr_translating_sleeves",
+     "count": 2,
+     "x": [
+      1.05,
+      2.8
+     ],
+     "outer": [
+      [
+       1.05,
+       1.118
+      ],
+      [
+       1.4,
+       1.105
+      ],
+      [
+       1.8,
+       1.06
+      ],
+      [
+       2.2,
+       0.99
+      ],
+      [
+       2.5,
+       0.925
+      ],
+      [
+       2.75,
+       0.838
+      ],
+      [
+       2.8,
+       0.806
+      ]
+     ],
+     "inner": [
+      [
+       1.05,
+       0.9
+      ],
+      [
+       1.6,
+       0.9
+      ],
+      [
+       2.2,
+       0.862
+      ],
+      [
+       2.75,
+       0.805
+      ],
+      [
+       2.8,
+       0.8
+      ]
+     ],
+     "note": "two halves; the OUTER skin of each half runs from the pylon box side face (|y| = 0.15 at the top) down to angle 179.5 / 180.5 (a 0.01 split line at the bottom latch beam). The inner duct wall stops at |y| = 0.15 at the top (the hinge-beam fairing takes over) and at the lower bifurcation. Construction: outer skin 0.006 thick from x 1.05; inner wall r [0.90, 0.93] from x 1.10 aft (follows the inner profile); between them a cavity r [0.93, 1.112] over x 1.10-1.62 housing cascades and actuators; aft of x 1.62 the sleeve is a closed thick body between inner and outer profiles"
+    },
+    {
+     "id": "fan_nozzle_trailing_edge",
+     "x": 2.8,
+     "note": "PLAIN (chevron-free) fan nozzle, the owner's choice: the sleeve's outer and inner lines converge to a sharp, continuous circular trailing edge at x 2.80 (outer r 0.806, inner r 0.800, edge thickness 0.006, rounded 0.002); a thin bright-metal erosion strip 0.03 wide just ahead of the edge on the outer surface. The two sleeve halves meet the hinge-beam fairing at the top (fairing ends x 2.80) and each other at the bottom split line."
+    },
+    {
+     "id": "cascades",
+     "x": [
+      1.1,
+      1.6
+     ],
+     "r": [
+      0.93,
+      1.06
+     ],
+     "note": "8 cascade boxes per side between the listed boundary angles, each with a 3.0 deg gap (boxes end/start at 43.5/46.5, 88.5/91.5, etc.) at boundaries 45/90/135/225/270/315 (where the actuators run); each box a grid of 10 curved turning vanes along X and 6 strongbacks across; sits in the sleeve cavity, hidden except in the cutaway",
+     "segments": {
+      "side_1": [
+       14,
+       29.5,
+       45,
+       67.5,
+       90,
+       112.5,
+       135,
+       153.5,
+       172
+      ],
+      "side_2": [
+       188,
+       206.5,
+       225,
+       247.5,
+       270,
+       292.5,
+       315,
+       330.5,
+       346
+      ]
+     }
+    },
+    {
+     "id": "tr_actuators",
+     "count": 6,
+     "angles": [
+      45,
+      90,
+      135,
+      225,
+      270,
+      315
+     ],
+     "x": [
+      1.1,
+      1.62
+     ],
+     "at_r": 1.0,
+     "r": 0.022,
+     "note": "ball-screw actuators lying axially in the gaps between cascade boxes, gimballed on the torque box aft face at x 1.10, rod end into the sleeve; the sync flex shaft is inside the torque box (not built)"
+    },
+    {
+     "id": "torque_box",
+     "x": [
+      1.0,
+      1.1
+     ],
+     "r": [
+      0.9,
+      1.09
+     ],
+     "note": "the fixed TR forward frame that hooks on the fan case aft flange V-groove (r 0.95-0.97 at x 1.00-1.02); a closed ring body with a planar cut-out |y| <= 0.15 at the top for the pylon",
+     "angles": "full ring except a cut-out |y| <= 0.15 at the top (planar cuts)"
+    },
+    {
+     "id": "blocker_doors",
+     "count": 16,
+     "angles": "22 + 20k and 338 - 20k, k = 0..7 (16 doors, each 20 deg wide, spanning 12-172 and 188-348)",
+     "x": [
+      1.62,
+      2.0
+     ],
+     "note": "each door's inner face follows the sleeve inner line (stowed, flush), thickness 0.005 outward; a drag link (rod r 0.010) crosses the bypass duct to a fitting on the core cowl at x 1.55, r 0.60"
+    },
+    {
+     "id": "upper_bifurcation",
+     "angle": 0,
+     "x": [
+      1.12,
+      2.75
+     ],
+     "r": "r_min(x) = IFS outer(x) - 0.005, r_max(x) = sleeve inner(x) + 0.005",
+     "note": "hollow fairing, wall 0.006, constant half-width 0.11 m, rounded leading edge at x 1.12, tapered trailing edge at x 2.75; joins core cowl to duct wall; the pylon lower beam and aft mount pass inside it (75 builds those, half-width 0.07)",
+     "half_width_m": 0.11
+    },
+    {
+     "id": "lower_bifurcation",
+     "angle": 180,
+     "x": [
+      1.12,
+      2.55
+     ],
+     "r": "r_min(x) = IFS outer(x) - 0.005, r_max(x) = sleeve inner(x) + 0.005",
+     "note": "hollow fairing, wall 0.006; 78's fuel supply line enters the core through its forward end (the radial drive no longer passes here)",
+     "half_width_m": 0.08
+    },
+    {
+     "id": "core_cowl_ifs",
+     "outer": [
+      [
+       1.12,
+       0.55
+      ],
+      [
+       1.4,
+       0.595
+      ],
+      [
+       1.9,
+       0.6
+      ],
+      [
+       2.4,
+       0.585
+      ],
+      [
+       2.75,
+       0.575
+      ],
+      [
+       3.05,
+       0.545
+      ]
+     ],
+     "thickness": 0.025,
+     "note": "inner fixed structure: closed thick shell, split into two halves at angles 0 and 180, with 4 latches per side along the bottom and 2 pressure-relief doors at angles 135 and 225 x 2.6; the inner face carries a quilted thermal blanket look (heat_tinted aft of x 2.3). Its aft edge at x 3.05 r 0.545 sits over 65's core nozzle Inner face = outer - 0.025 (0.56 at x 2.4, 0.55 at 2.75, 0.52 at 3.05). Slot at the top x 2.95-3.15, |y| <= 0.08 for the aft mount."
+    },
+    {
+     "id": "v_groove_ring",
+     "x": [
+      1.0,
+      1.02
+     ],
+     "r": [
+      0.94,
+      0.975
+     ],
+     "note": "on the torque box; engages the fan case aft flange (25 builds the flange)",
+     "angles": "full ring except a cut-out |y| <= 0.15 at the top (planar cuts)"
+    },
+    {
+     "id": "hinge_beam_fairing",
+     "angle": 0,
+     "x": [
+      1.0,
+      2.8
+     ],
+     "half_width": 0.15,
+     "note": "hollow shell, wall 0.004, half-width 0.15: closes the top between the bypass-duct outer line and the pylon box bottom (75's box sits on it); top skin cut out where 75's forward mount fitting and lower beam pass through; the TR hinges (4 per side) along its edges. Together with the torque box cut-out it closes the duct roof from x 1.00 aft. 70 builds it."
+    }
+   ]
+  },
+  "75_pylon": {
+   "what": "The pylon (strut) stub that hangs the engine from the wing: primary box beam over the nacelle cut at the wing interface, forward mount on the fan frame, aft mount with links to the TRF lugs, two thrust links, and the aft pylon fairing over the core exhaust.",
+   "envelope": {
+    "min": [
+     0.4,
+     -0.185,
+     0.33
+    ],
+    "max": [
+     4.36,
+     0.185,
+     1.64
+    ]
+   },
+   "material": "nacelle_white fairing skins, primer_green exposed primary structure at the cut face, titanium/steel_bare mounts and links, heat_tinted aft fairing heat shield",
+   "attaches_to": [
+    "25_fan_case",
+    "60_lpt_trf",
+    "65_exhaust",
+    "70_nacelle"
+   ],
+   "items": [
+    {
+     "id": "fwd_fairing",
+     "x": [
+      0.4,
+      1.05
+     ],
+     "note": "a low streamlined fairing on top of the fan cowl at angle 0, width +/- 0.14, rising from flush at x 0.40 to z 1.40 at x 1.05 (root space z, axis at z 0)"
+    },
+    {
+     "id": "primary_box",
+     "x": [
+      0.95,
+      3.6
+     ],
+     "top_z": 1.6,
+     "bottom_z": [
+      [
+       0.95,
+       1.1167
+      ],
+      [
+       1.05,
+       1.116
+      ],
+      [
+       1.4,
+       1.103
+      ],
+      [
+       1.8,
+       1.058
+      ],
+      [
+       2.2,
+       0.988
+      ],
+      [
+       2.5,
+       0.923
+      ],
+      [
+       2.75,
+       0.836
+      ],
+      [
+       2.8,
+       0.804
+      ],
+      [
+       3.6,
+       0.8
+      ]
+     ],
+     "half_width": 0.15,
+     "note": "box beam of the strut; top face is a flat CUT at z 1.60 (the wing interface) showing primer_green internal ribs and spar caps (5 ribs) in section; sides nacelle_white with panel lines and rows of flush fasteners"
+    },
+    {
+     "id": "lower_beam_in_bifurcation",
+     "x": [
+      1.6,
+      3.1
+     ],
+     "z": "0.62 up to box bottom_z(x), passing through the hinge-beam fairing's floor",
+     "half_width": 0.07,
+     "note": "primer_green beam carrying the aft mount, inside the upper bifurcation (half-width 0.11, wall 0.006): beam half-width 0.07; attached along its length to the box"
+    },
+    {
+     "id": "fwd_mount",
+     "x": [
+      0.975,
+      1.12
+     ],
+     "z": [
+      0.975,
+      1.117
+     ],
+     "note": "two titanium clevis plates 0.015 thick at |y| [0.033, 0.048], x [0.975, 1.015], z [0.975, 1.117], pinned through 25's fwd_mount_lug (hole at x 0.995, r 1.000); plus a fitting x [0.98, 1.12], z [1.04, 1.117], |y| <= 0.10, bolted to the box bottom with 4 large bolts"
+    },
+    {
+     "id": "aft_mount",
+     "x": [
+      2.93,
+      3.14
+     ],
+     "z": [
+      0.48,
+      0.66
+     ],
+     "note": "a yoke (half-width <= 0.075) hung from the lower beam, passing the IFS slot; forward of x 2.95 it stays below z 0.525; 2 links pinned to 60's TRF clevis lugs (pin centre x 3.07, z 0.500)"
+    },
+    {
+     "id": "thrust_links",
+     "count": 2,
+     "from": {
+      "x": 1.12,
+      "r": 0.495,
+      "angles": [
+       18,
+       342
+      ]
+     },
+     "to": {
+      "x": 2.94,
+      "y": [
+       0.05,
+       -0.05
+      ],
+      "z": 0.5
+     },
+     "r": 0.022,
+     "note": "rods from 25's clevises on the fan hub frame outer ring to the aft mount yoke; they run inside the core cowl (checked: IFS clearance >= 0.0065, core stack >= 0.012 with the LPT forward flange at r 0.460, |y|+r <= 0.175)"
+    },
+    {
+     "id": "aft_fairing",
+     "x": [
+      3.06,
+      4.35
+     ],
+     "z_bottom": [
+      [
+       3.06,
+       0.545
+      ],
+      [
+       3.4,
+       0.49
+      ],
+      [
+       3.72,
+       0.392
+      ],
+      [
+       4.35,
+       0.35
+      ]
+     ],
+     "z_top": [
+      [
+       3.06,
+       0.8229
+      ],
+      [
+       3.6,
+       0.8
+      ],
+      [
+       4.35,
+       0.62
+      ]
+     ],
+     "half_width": 0.1,
+     "note": "hollow shell, wall 0.004, open underside over x 3.06-3.15 for |y| <= 0.08 (the yoke and TRF lugs are inside); heat_tinted titanium heat-shield underside, nacelle_white top; bottom follows 65's core nozzle outer skin to x 3.72, then rides over the plug; top meets the box bottom (touch at 3.6)"
+    }
+   ]
+  },
+  "78_externals": {
+   "what": "Engine dressing: fan-case-mounted accessory gearbox with its accessories, oil tank, ECU (FADEC), radial drive shaft, and the core plumbing and harnesses (bleed ducts, fuel line, oil lines, wiring) on the HPC and combustor cases.",
+   "envelope": {
+    "min": [
+     0.05,
+     -1.09,
+     -1.09
+    ],
+    "max": [
+     2.7,
+     1.09,
+     1.09
+    ],
+    "r_max": 1.09,
+    "r_min": 0.165
+   },
+   "material": "AGB aluminium cast (rough), accessories gunmetal/steel_bare/primer_green, oil tank aluminium with a sight glass, ECU paint_dark with connectors brass, harnesses braid and rubber, bleed ducts steel_bare and inconel, clamps steel_bare",
+   "attaches_to": [
+    "25_fan_case",
+    "40_hpc",
+    "50_combustor_hpt"
+   ],
+   "items": [
+    {
+     "id": "agb",
+     "angle_span": [
+      150,
+      215
+     ],
+     "x": [
+      0.2,
+      0.9
+     ],
+     "r": [
+      0.955,
+      1.06
+     ],
+     "note": "banana-shaped gearbox housing following the fan case (spans 150-215, centred 182.5), on the pads at 165/195; accessories: starter (drum r 0.06, axis r 1.02, x 0.12-0.20 on the forward face) at 205, IDG generator (cylinder r 0.062, axis r 1.022, x 0.06-0.20, forward face) at 160, fuel pump/HMU block at 185, lube unit at 172, hydraulic pump at 195 (on the aft face, x 0.90-0.96, r <= 1.08). Keep everything inside r 1.09 (fan cowl inner r 1.095). Transfer gearbox under the AGB at x 0.87: a small housing r [0.932, 0.955]."
+    },
+    {
+     "id": "oil_tank",
+     "angle_span": [
+      115,
+      140
+     ],
+     "x": [
+      0.25,
+      0.6
+     ],
+     "r": [
+      0.955,
+      1.05
+     ],
+     "note": "curved tank on its pads, with a filler cap and sight glass"
+    },
+    {
+     "id": "ecu",
+     "angle_span": [
+      220,
+      245
+     ],
+     "x": [
+      0.3,
+      0.65
+     ],
+     "r": [
+      0.955,
+      1.04
+     ],
+     "note": "box on 4 vibration isolators, 2 big round connectors with harness leads"
+    },
+    {
+     "id": "radial_drive_shaft",
+     "angle": 180,
+     "x": "see route",
+     "r": "housing r 0.03",
+     "note": "housing centreline route (angle 180): (x 1.06, r 0.20) -> (1.06, 0.495) -> (0.90, 0.495) -> (0.87, 0.56) -> (0.87, 0.955), bend radius 0.035; up inside hub-frame strut 180, forward under the hub-frame outer ring, out through the OGV fairing at 180 (25), ending in a small transfer gearbox on the AGB inner face at x 0.87"
+    },
+    {
+     "id": "core_bleed_ducts",
+     "note": "two ducts r 0.035 at angles 30 and 330, centreline (x 1.56, r 0.35) -> (1.76, 0.35) -> (1.84, 0.49) -> (2.10, 0.49), into a valve block centred (x 2.10, r 0.49), size x [2.05, 2.15], r [0.45, 0.53], 0.08 wide; bend radius >= 0.07; keep below r 0.54 and out of 0 +/- 12"
+    },
+    {
+     "id": "fuel_supply",
+     "note": "fuel line r 0.012 from the lower bifurcation (angle 182, x 1.15, r 0.56) aft at r 0.50 (over the harness rings) to x 1.88, then down to 50's manifold feed at angle 200 x 1.92 r 0.436"
+    },
+    {
+     "id": "harnesses",
+     "count": 3,
+     "note": "braided wiring harness rings r 0.010 at x 1.30 (at_r 0.42), 1.70 (at_r 0.42), 2.20 (at_r 0.44), clipped every 30 deg to brackets on case flanges, with 6 leads dropping to sensors; plus 2 oil lines r 0.008 from the oil tank along the fan case into the hub frame through strut 180 beside the drive housing (they end at the strut root r 0.48)"
+    },
+    {
+     "id": "core_clamps_brackets",
+     "note": "every run clamped every 0.15 m to a bracket that touches a case flange: nothing floats"
+    }
+   ]
+  }
+ },
+ "interfaces": {
+  "inlet_to_fan_case": "Inlet attach_ring x [-0.04, 0.0] r [0.885, 0.965] bolts face to face onto the fan case forward flange x [0.0, 0.025] r [0.885, 0.965]. Inner flowpaths meet at x 0, r 0.885. 10 builds the 72 bolts; 25 builds the flange.",
+  "inlet_to_fan_cowl": "Outer lines meet at x 0.0 to 0.02, r 1.120. 10's outer skin ends at x 0.0; 70's fan cowl starts at x 0.02 (a 0.02 gap reads as the split line).",
+  "fan_tip_clearance": "Blade tips r 0.880 (20) over x 0.13-0.405; rub strip surface r 0.884 (25) over x 0.08-0.56.",
+  "fan_to_booster": "Fan disk aft flange x [0.42, 0.44] r [0.20, 0.262] (20). Booster drum forward flange x [0.44, 0.452] r [0.200, 0.235], 36 bolts at r 0.215, which 30 builds.",
+  "fan_shaft_to_lp_shaft": "20's fan shaft cone ends at x 0.60, r 0.065. 60's LP shaft starts at x 0.60, r [0.040, 0.065].",
+  "annulus_to_splitter": "Annulus fillers end at x 0.48 r 0.335 (20); 30's hub_flowpath_ring runs (0.48, 0.335) -> (0.62, 0.340) -> (0.66, 0.338) and is carried by 30's drum cone at x 0.66.",
+  "splitter_to_booster_case": "25 builds the splitter lip and its inner wall only to x 0.66 (r 0.485); 30's conical booster casing starts at x 0.66 (inner 0.482) and its forward face butts the splitter.",
+  "hub_frame_struts_in_gooseneck": "25's 8 struts (0 + 45k, x 1.01-1.11) and 8 VBV doors (22.5 + 45k, x 1.00-1.06, in the gooseneck outer wall) occupy x 0.98-1.12; 30's gooseneck duct walls occupy the same x range: the struts pass THROUGH the duct annulus and land on both walls (intended overlap). 25's hub ring r [0.12, 0.165] sits inside the duct inner wall.",
+  "booster_to_hpc": "Gooseneck ends at x 1.12 hub r 0.180 tip r 0.280; HPC flowpath starts there; 40's casing forward flange x 1.12 r to 0.320.",
+  "hpc_to_combustor": "HPC aft flange x 1.80 r [0.275, 0.300] (40) meets diffuser case forward flange x 1.80 (50). HPC rotor aft drum ends at x 1.80 r 0.13 where 50's HP shaft continues.",
+  "hpt_to_lpt": "HPT case aft flange x 2.40 r to 0.405 (50) meets LPT case forward flange x 2.40 r to 0.47 (60). Flowpath: 60 builds the transition x 2.355-2.42 (hub 0.2726 -> 0.280, tip 0.3504 -> 0.355), 0.005 behind HPT blade 2.",
+  "trf_to_exhaust": "TRF aft outer flange x 3.147 r [0.43, 0.47] and hub flange r [0.24, 0.29] (60). Core nozzle forward flange bolt circle r 0.452 (65 builds 48 bolts); plug flange at r 0.265 (65 builds 24 bolts); plug outer surface starts r 0.29 = TRF hub top.",
+  "ifs_to_core_nozzle": "Core cowl aft edge x 3.05 r 0.545 (70). Core nozzle outer skin starts x 3.06 r 0.545 (65). They meet at the step; no overlap beyond 0.01.",
+  "inner_bypass_wall_to_ifs": "25's inner bypass wall ends x 1.12 r 0.550; 70's IFS starts x 1.12 r 0.550.",
+  "fan_case_to_tr": "Fan case aft flange x [0.975, 1.00] r [0.895, 0.965] (25). TR torque box with V-groove ring x [1.00, 1.10] (70) hooks on it. Bypass duct outer wall continues from fan case inner r 0.895 at x 1.00 to sleeve inner 0.900.",
+  "fan_cowl_over_externals": "Fan cowl inner r 1.095 (70); everything on the fan case (78 AGB, tank, ECU; 25 pads) stays within r 1.09.",
+  "pylon_mounts": "Forward mount: 75's two clevis plates straddle 25's fwd_mount_lug (x 0.975-1.015, |y| <= 0.03, r 0.965-1.035, hole r 0.012 at x 0.995 r 1.000); 75's fitting (|y| <= 0.10) passes the fan-cowl notch and the torque-box cut-out (|y| <= 0.15). Aft mount: 75's links pin to 60's TRF clevis lugs (pin at x 3.07, r 0.500, y 0; links between the lugs, |y| < 0.045). Thrust links: from 25's clevises on the hub-frame outer ring at x 1.12, r 0.495, angles 18 and 342 (clevis within x <= 1.13) to 75's aft mount yoke at x 2.94, y +/- 0.05, z 0.50.",
+  "pylon_in_upper_bifurcation": "Upper bifurcation fairing (70) is a hollow shell half-width 0.11 m, wall 0.006; 75's lower beam inside it is half-width 0.07. 75's aft mount (half-width 0.075) passes down through the IFS slot (70: x 2.95-3.15, |y| <= 0.08) and the core nozzle overhang slot (65, same size).",
+  "pylon_on_nacelle": "75's primary box bottom_z = nacelle outer r at angle 0 minus 0.002 (given as numbers). Between the duct outer line and the box, 70's hinge_beam_fairing (half-width 0.15, x 1.05-2.75) closes the top. Plain nozzle: the box bottom follows the sleeve outer line to x 2.80 (r 0.806 - 0.002).",
+  "aft_fairing_on_core_nozzle": "75's aft fairing bottom = 65's core nozzle outer skin at angle 0 (0.545 at x 3.06, 0.49 at 3.4, 0.392 at 3.72), then 0.35 at 4.35 over the plug; open underside x 3.06-3.15 |y| <= 0.08.",
+  "radial_drive": "78's radial drive housing (r 0.03) starts in 25's inlet gearbox housing (x 1.03-1.09, r 0.165-0.195, angle 180), runs up inside hub-frame strut 180 (flat sides 0.07 apart), forward THROUGH the hub-frame outer ring and web (25 cuts them at 180 +/- 4.5 deg, x 0.975-1.09), out through the inner bypass wall hole and 25's OGV fairing at 180 (0.075 thick, no lean) to the AGB at x 0.87. Overlap with the strut/fairing interior is intended.",
+  "core_externals_space": "Between the cases (40 r <= 0.39 incl. VSV hardware; 50 r <= 0.445 incl. manifolds) and the IFS inner face (70: r 0.525 at x 1.12, 0.570 at x 1.4, 0.575 at x 1.9, 0.560 at x 2.4, 0.520 at x 3.05). 78 owns this space for x 1.15-2.70 except the bifurcation bands 0 +/- 12 and 180 +/- 8 and the thrust links (75) at angles 18 and 342.",
+  "vsv_vs_bleed": "40's VSV actuators at 90 and 270 x 1.15-1.40; 40's stage-7 manifold stubs at 30/150/210/330 x 1.56; 78's bleed ducts leave from those stubs aft only.",
+  "tr_parts": "Cascades and actuators live in the sleeve cavity r [0.93, 1.112], x 1.10-1.62; torque box (x 1.00-1.10, r 0.90-1.09) is forward of them. All 70."
+ },
+ "shot_only_parts": {
+  "80_set": "Studio: a seamless dark-grey cyclorama floor and backdrop, a low painted display plinth with two padded cradle saddles that touch the nacelle underside at x 0.30 (r 1.122) and x 1.40 (r 1.105). The engine centreline sits at z 1.55 world.",
+  "90_shot": "Camera and light for the beauty still and the 96-frame turntable (one orbit around the engine, camera height about 1.7 m, 50-70 mm lens); soft key, cool rim, warm bounce; AgX. Frame 1 is the beauty still angle (front three-quarter from +Y, slightly low).",
+  "92_cutaway": "Applies the cutaway: a boolean wedge removing angles 0..90 from every object with ob['cut'] = True, with cut faces given a flat contrasting material (warm red-orange #b0412b, classic cutaway paint) so sections read. Only built when listed in --parts."
+ },
+ "views": {
+  "fan_face": {
+   "dir": [
+    -1,
+    0.15,
+    0.1
+   ],
+   "zoom": 1.6,
+   "focus": [
+    0.0,
+    0,
+    0
+   ]
+  },
+  "core_close": {
+   "dir": [
+    0.2,
+    1,
+    0.35
+   ],
+   "zoom": 2.6,
+   "focus": [
+    1.9,
+    0,
+    0.2
+   ]
+  },
+  "aft": {
+   "dir": [
+    1,
+    0.5,
+    0.25
+   ],
+   "zoom": 1.5,
+   "focus": [
+    3.2,
+    0,
+    0
+   ]
+  },
+  "profile": {
+   "dir": [
+    0,
+    1,
+    0
+   ],
+   "ortho": true,
+   "zoom": 1.0
+  }
+ },
+ "version": "v4: owner chose a plain fan nozzle: chevrons removed, sleeve ends in a plain trailing edge at x 2.80; pylon box bottom and hinge-beam fairing extended to 2.80. v3 (after parts inspector 2, review/parts-check-2.md): bleed duct route, 3-deg cascade gaps, radial drive (ring cut-out, symmetric vane at 180, inlet gearbox, wall 0.010), IDG r 0.062, pads 0.005, forward mount lug and clevis plates, torque box planar cut-out, hollow hinge-beam fairing from x 1.00, ACC header standoff 0.020, trimmed chevrons at 15/345, core-nozzle front closure, HPT-LPT 0.005 gap, booster drum to 0.935, fillers from 0.10, booster bolts r 0.215, aft-flange bolt heads forward, inlet bulkhead/attach ring, aft fairing top, fan suction face +angle, LPT fwd flange r 0.460, minors. v2 (after parts inspector 1, review/parts-check.md): F1 IFS/core-nozzle aft raised (0.545 at x 3.05), thrust links re-routed, ACC tubes thinned and moved off flanges; F2 hub frame struts 0+45k, hub ring [0.12,0.165], radial drive routed via OGV fairing at 180, 8 VBV doors; F3 TR outer skins closed to the pylon box, bifurcations follow walls, hinge-beam fairing added; F4 torque box open over pylon, fan cowl notch, pylon box bottom and aft fairing on their skins; F5 fan disk/flange/fillers/booster cone resized, tip TE 0.405; F6 conical booster casing; F7 HPC stator chord, VSV actuator r 0.362, 40 r_max 0.39; F8 fuel nozzles x 1.85, manifold radii, liners to 2.14, prediffuser, HPT-LPT transition, No.5 bearing in TRF; F9 cascade boundaries, 16 blocker doors, sleeve cavity; F10 AGB pads, IDG resized; F11-F14, F17, F18 minors. Not changed (known inaccuracies, owner's call): F15 HPT radii give ~1.7x usual AN2 at published N2; F16 nacelle 2.25 m cannot contain the published 2.421 m engine width.",
+ "known_inaccuracies": [
+  "HPT flowpath radii (hub 0.27, tip 0.34) are larger than a real LEAP-1B HPT would be at its published N2 of 20,171 rpm (AN2 about 1.7x usual limits); kept for visual proportion and a simple flowpath.",
+  "Published bare-engine max width 2.421 m / height 2.256 m are not reproduced: this model's bare engine is about 1.91 m wide and 2.03 m high, inside a 2.25 m nacelle. The published figures likely include parts not modelled.",
+  "All blade and vane counts except the 18 fan blades, and all internal axial positions and radii, are estimates.",
+  "Fan nozzle is plain (no chevrons) by the owner's choice; the real 737 MAX nacelle has chevrons."
+ ]
+}

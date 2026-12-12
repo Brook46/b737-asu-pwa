@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LEAP-1B · 737 NG Inside</title>
+<link rel="stylesheet" href="style.css?v=3">
+<script type="importmap">
+{"imports":{
+ "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+ "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<div id="stage"><canvas id="c"></canvas><div id="labels"></div></div>
+
+<a id="back737" href="../">&larr; 737 NG Inside</a>
+<header id="title">
+  <h1>LEAP-1B</h1>
+  <p>The turbofan that powers the Boeing 737 MAX. Take it apart, cut it open, start it.</p>
+  <ul id="specs">
+    <li><b>69.4 in</b> fan (1.76 m)</li>
+    <li><b>18</b> fan blades</li>
+    <li><b>~9:1</b> bypass ratio</li>
+    <li><b>2,780 kg</b> dry</li>
+  </ul>
+</header>
+
+<div id="loading">Loading engine</div>
+<div id="notice" hidden></div>
+
+<div id="topbar" hidden>
+  <div class="seg" id="views" role="group" aria-label="View mode">
+    <button data-view="realistic" title="Realistic (1)">Realistic</button><button data-view="xray" title="X-ray (2)">X-ray</button><button data-view="section" title="Colour by section (3)">By section</button><button data-view="blueprint" title="Blueprint (4)">Blueprint</button>
+  </div>
+  <div class="row">
+    <div class="seg" id="cams" role="group" aria-label="Camera">
+      <button data-cam="front" title="Front (5)">Front</button><button data-cam="side" title="Side (6)">Side</button><button data-cam="rear" title="Rear (7)">Rear</button><button data-cam="top" title="Top (8)">Top</button><button data-cam="reset" title="Reset view (0)">Reset</button>
+    </div>
+    <div class="seg tools">
+      <button id="b-sound" aria-pressed="false" title="Sound (M)">Sound off</button><button id="b-full" title="Fullscreen (F)" aria-label="Fullscreen"><svg viewBox="0 0 16 16" width="13" height="13"><path d="M1 5V1h4M11 1h4v4M15 11v4h-4M5 15H1v-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button><button id="b-help" title="Keyboard shortcuts (?)" aria-label="Help">?</button>
+    </div>
+  </div>
+</div>
+
+<div id="lcol">
+<aside id="gauges" class="panel" hidden>
+  <div id="phase">Engine off</div>
+  <div id="eis">
+    <svg id="eis-up" viewBox="0 0 200 150" aria-label="Engine display, upper"></svg>
+    <div class="eis-st"><span id="sv" class="sv shut">START VALVE <b id="sv-t">CLOSED</b></span><span id="fl" class="sv shut">START LEVER <b id="fl-t">CUTOFF</b></span></div>
+    <svg id="eis-lo" viewBox="0 0 200 140" aria-label="Engine display, lower"></svg>
+    <div id="eis-msg"></div>
+  </div>
+  <label class="tog"><input type="checkbox" id="b-hot"><span>Show hot gas (visualisation)</span></label>
+  <p class="fine">Drawn like the 737 engine display (upper and lower pages). Values are illustrative; FF in kg/h &times; 1000, oil psi / &deg;C, oil quantity %. Spin on screen is a small fraction of real speed, which would strobe.</p>
+</aside>
+
+<aside id="legend" class="panel" hidden></aside>
+</div>
+<aside id="thr" class="panel" hidden>
+  <div class="thr-h">Thrust lever</div>
+  <div id="thr-track" role="slider" tabindex="0" aria-label="Thrust lever: drag up for thrust, below idle for reverse" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0">
+    <i class="thr-rev"></i><i class="thr-slot"></i>
+    <span style="top:0%">TO/GA</span><span style="top:9.3%">CL</span><span class="idle" style="top:62%">IDLE</span>
+    <span class="r" style="top:74.7%">REV</span><span class="r" style="top:87.3%">PART</span><span class="r" style="top:100%">MAX</span>
+    <b id="thr-knob"></b>
+  </div>
+  <div id="thr-val">--</div>
+</aside>
+<div id="rcol">
+
+<aside id="proc" class="panel" hidden>
+  <header><b id="proc-title"></b><button id="proc-close" class="x" aria-label="Close">&times;</button></header>
+  <ol id="proc-steps"></ol>
+  <div id="proc-actions"></div>
+  <p id="proc-note"></p>
+</aside>
+
+<aside id="card" class="panel" hidden>
+  <header><i id="card-dot"></i><b id="card-name"></b><button id="card-close" class="x" aria-label="Close (Esc)">&times;</button></header>
+  <p id="card-what"></p>
+  <dl id="card-facts"></dl>
+  <p class="fine">From the model's parts file. Published figures: fan size, blade and stage counts, rpm limits. Positions are metres aft of the fan-case front flange; est. = estimated.</p>
+</aside>
+</div>
+
+<div id="alert" hidden><span id="alert-t">ENG 1 FIRE</span><span class="mw">MASTER WARNING</span></div>
+
+<div id="timeline" hidden>
+  <span id="tl-t">0.0 s</span>
+  <div class="tl-track">
+    <input type="range" id="scrub" min="0" max="26" step="0.05" value="0" aria-label="Start sequence time">
+    <div class="tl-marks"><span style="left:0%">Starter</span><span style="left:34.6%">Fuel</span><span style="left:42.3%">Light-off</span><span style="left:72%">Cutout</span><span style="left:100%">Idle</span></div>
+  </div>
+</div>
+
+<nav id="dock" hidden>
+  <div class="grp"><span class="gl">Explore</span><button id="b-explode" title="E">Explode</button><button id="b-cut" title="C">Side cut</button><button id="b-systems" title="Y">Systems</button></div>
+  <div class="grp"><span class="gl">Operate</span><button id="b-start" title="Space">Start engine</button><button id="b-reset" disabled title="Reset: engine off at once, scenario cleared (Backspace)">Reset</button><button id="b-rev" disabled title="R cycles idle, partial, max, stow">Reverse thrust</button><span id="revseg" class="seg" hidden><button data-lv="1">Idle rev</button><button data-lv="2">Partial</button><button data-lv="3">Max rev</button></span></div>
+  <div class="grp" id="scenarios"><span class="gl">Scenarios</span><button id="b-nfire" class="warn" disabled>Nacelle fire</button><button id="b-tfire" class="warn" disabled>Tailpipe fire</button></div>
+</nav>
+
+<div id="hovertag" hidden></div>
+
+<div id="help" hidden>
+  <div class="panel">
+    <header><b>Keyboard</b><button id="help-close" class="x" aria-label="Close">&times;</button></header>
+    <dl>
+      <dt>Space</dt><dd>Start engine / shut down</dd>
+      <dt>E</dt><dd>Explode / reassemble</dd>
+      <dt>C</dt><dd>Side cut</dd>
+      <dt>Y</dt><dd>Systems view</dd>
+      <dt>R</dt><dd>Reverse thrust (engine at idle or above)</dd>
+      <dt>H</dt><dd>Show hot gas (visualisation)</dd>
+      <dt>N</dt><dd>Nacelle fire scenario</dd>
+      <dt>T</dt><dd>Tailpipe fire scenario (engine stopped)</dd>
+      <dt>X</dt><dd>Next procedure step</dd>
+      <dt>1 2 3 4</dt><dd>Realistic, X-ray, By section, Blueprint</dd>
+      <dt>5 6 7 8</dt><dd>Front, Side, Rear, Top camera</dd>
+      <dt>0</dt><dd>Reset view</dd>
+      <dt>F</dt><dd>Fullscreen</dd>
+      <dt>M</dt><dd>Sound</dd>
+      <dt>Esc</dt><dd>Close the info card</dd>
+    </dl>
+    <p class="fine">Drag to orbit, right-drag to pan, scroll to zoom. Hover a section to name it; click it for details. Times in the scenarios are shortened.</p>
+  </div>
+</div>
+
+<div id="srcnote"></div>
+
+<section id="fallback" hidden>
+  <h1>LEAP-1B</h1>
+  <p id="fb-why">Here is the film and two stills.</p>
+  <button id="fb-3d" class="fb-btn">Open the 3D engine</button>
+  <video id="fb-video" muted loop playsinline controls preload="none" poster="media/final_beauty.jpg"></video>
+  <img id="fb-beauty" alt="LEAP-1B, beauty view" data-src="media/final_beauty.jpg">
+  <img id="fb-cut" alt="LEAP-1B, side cut" data-src="media/final_cut.jpg">
+</section>
+
+<script type="module" src="main.js?v=4"></script>
+</body>
+</html>
