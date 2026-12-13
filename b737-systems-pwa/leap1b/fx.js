@@ -862,6 +862,31 @@ void main() {
   gl_FragColor = texture2D(tDiffuse, uv2);
 }`;
 
+// Compile every effect shader up front (fire, smoke, agent, exhaust, haze, depth prepass, composite).
+// Safari on iPad can take seconds per big ray-march shader; compiled on first use, that froze the page mid-start.
+export function prewarm(renderer, camera, hazePass, sceneTarget = null) {
+  if (!G.ready) return;
+  const all = [...G.vols, ...G.hazes];
+  const was = all.map((v) => v.mesh.visible), cw = G.composite.visible;
+  try {
+    for (const v of all) v.mesh.visible = true;
+    G.composite.visible = true;
+    // three.js keys a shader on its render target (tone mapping, colour space), so compile each scene against the target it is really drawn into
+    const prevRT = renderer.getRenderTarget(), ov = G.scene.overrideMaterial;
+    renderer.setRenderTarget(G.volRT); renderer.compile(G.volScene, camera); renderer.compile(G.hazeScene, camera);
+    renderer.setRenderTarget(sceneTarget); renderer.compile(G.scene, camera);
+    G.scene.overrideMaterial = G.depthMat; renderer.setRenderTarget(G.depthRT); renderer.render(G.scene, camera);
+    G.scene.overrideMaterial = ov;
+    if (hazePass?.quad) { // drawn into the volume target, which neither material reads (no feedback loop)
+      const td = hazePass.mat.uniforms.tDiffuse.value, tc = hazePass.copy.uniforms.tDiffuse.value;
+      hazePass.mat.uniforms.tDiffuse.value = null; hazePass.copy.uniforms.tDiffuse.value = null;
+      renderer.setRenderTarget(G.volRT); hazePass.quad.material = hazePass.mat; hazePass.quad.render(renderer); hazePass.quad.material = hazePass.copy; hazePass.quad.render(renderer);
+      hazePass.mat.uniforms.tDiffuse.value = td; hazePass.copy.uniforms.tDiffuse.value = tc; }
+    renderer.setRenderTarget(prevRT);
+  } catch (e) { console.warn('fx prewarm', e); }
+  finally { all.forEach((v, i) => { v.mesh.visible = was[i]; }); G.composite.visible = cw; }
+}
+
 export class HeatHazePass extends Pass {
   constructor(renderer, scene, camera) {
     super();

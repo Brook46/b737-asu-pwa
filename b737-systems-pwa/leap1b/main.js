@@ -5,7 +5,7 @@ function hasWebGL2() {
 }
 function showFallback(why) {
   document.body.classList.add('fb');
-  for (const id of ['stage', 'title', 'loading', 'topbar', 'dock', 'lcol', 'rcol', 'alert', 'timeline', 'hovertag', 'help', 'notice', 'srcnote']) document.getElementById(id)?.remove();
+  for (const id of ['stage', 'title', 'loading', 'topbar', 'dock', 'lcol', 'rcol', 'alert', 'timeline', 'thr', 'scenarios', 'hovertag', 'help', 'notice', 'srcnote']) document.getElementById(id)?.remove();
   const fb = document.getElementById('fallback');
   fb.hidden = false;
   const v = document.getElementById('fb-video');
@@ -33,4 +33,4 @@ document.getElementById('fb-3d')?.addEventListener('click', () => {
   location.hash = 'live-3d'; location.reload();
 });
 if (why) showFallback(why);
-else import('./engine.js?v=6').catch((e) => { console.error(e); showFallback('engine failed to start'); });
+else import('./engine.js?v=7').catch((e) => { console.error(e); showFallback('engine failed to start'); });

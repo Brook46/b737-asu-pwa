@@ -1,9 +1,9 @@
 // schem-antiice.js — thermal (bleed) and electric anti-ice schematic, with
 // the window heat, probe heat, wing / engine anti-ice and wiper panels.
 
-import { createSchematic, createPanel } from './schem-kit.js?v=71';
-import { createOverhead } from './overhead.js?v=71';
-import { PROBES } from './sys-antiice.js?v=71';
+import { createSchematic, createPanel } from './schem-kit.js?v=72';
+import { createOverhead } from './overhead.js?v=72';
+import { PROBES } from './sys-antiice.js?v=72';
 
 const C = '#4cc9f0', HOT = '#ff6a3d', EL = '#63e6be';
 

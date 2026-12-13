@@ -3,10 +3,10 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
-import { buildStandIn } from './standin.js?v=5';
-import { createLook, SECTIONS, LAYER_PICK } from './look.js?v=5';
-import { initFeatures } from './features.js?v=5';
-import { createAudio } from './audio.js?v=5';
+import { buildStandIn } from './standin.js?v=6';
+import { createLook, SECTIONS, LAYER_PICK } from './look.js?v=6';
+import { initFeatures } from './features.js?v=6';
+import { createAudio } from './audio.js?v=6';
 
 const $ = (id) => document.getElementById(id);
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -46,6 +46,8 @@ const FACTS = {
 
 // ---------- renderer / scene ----------
 const canvas = $('c');
+// iPad / iPhone Safari: a tab past its memory limit is killed and reloaded ("a problem repeatedly occurred"). Keep it light there.
+const IOS = /iP(ad|hone|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
 renderer.toneMapping = THREE.AgXToneMapping;
 renderer.toneMappingExposure = 1.05;
@@ -67,7 +69,7 @@ scene.add(key, rim, fill);
 
 // effects module: optional, written by another builder against FX_API.md
 let FXm = null;
-try { FXm = await import('./fx.js?v=5'); if (!FXm?.createExhaust) throw new Error('fx.js has no createExhaust'); }
+try { FXm = await import('./fx.js?v=6'); if (!FXm?.createExhaust) throw new Error('fx.js has no createExhaust'); }
 catch (e) { FXm = null; console.info('fx.js not available, using built-in effects:', e?.message || e); }
 
 // ---------- state ----------
@@ -84,14 +86,15 @@ const dashU = { uT: { value: 0 }, uRun: { value: 0 } };
 async function loadModel() {
   let manifest = null;
   try { const r = await fetch('data/manifest.json', { cache: 'no-store' }); if (r.ok) manifest = await r.json(); } catch {}
-  const weak = new URLSearchParams(location.search).has('light') || (navigator.hardwareConcurrency || 8) < 6 || (navigator.deviceMemory || 8) < 4;
+  const qp = new URLSearchParams(location.search);
+  const weak = !qp.has('heavy') && (qp.has('light') || IOS || (navigator.hardwareConcurrency || 8) < 6 || (navigator.deviceMemory || 8) < 4);
   const order = weak ? ['light', 'heavy'] : ['heavy', 'light'];
   const loader = new GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);
   loader.setKTX2Loader(new KTX2Loader().setTranscoderPath('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/basis/').detectSupport(renderer));
   for (const n of order) {
     try {
-      const g = await loader.loadAsync(`data/leap1b_${n}.glb?v=1`, (e) => { $('loading').textContent = `Loading engine  ${(e.loaded / 1048576).toFixed(1)} MB`; });
+      const g = await loader.loadAsync(`data/leap1b_${n}.glb?v=1`, (e) => { const ls = $('loading')?.querySelector('span'); if (ls) ls.textContent = `Loading engine  ${(e.loaded / 1048576).toFixed(1)} MB`; });
       return { root: g.scene, src: n, manifest, weak };
     } catch (e) { /* not there: try the next, then the stand-in */ }
   }
@@ -118,7 +121,7 @@ const size = S.box.getSize(new THREE.Vector3());
 const floorY = -1.55; // parts.json origin_height: the axis sits 1.55 m above the floor
 
 // ---------- look ----------
-const look = createLook({ renderer, scene, camera, root, clipPlane, S, dashU, sectionColors, floorY, center: S.center, onViewApplied: () => refreshCaps() });
+const look = createLook({ samples: IOS ? 2 : 4, renderer, scene, camera, root, clipPlane, S, dashU, sectionColors, floorY, center: S.center, onViewApplied: () => refreshCaps() });
 // cut faces: the inside of each part, lit as darker metal of its own colour (not flat red), with a thin machined edge where it meets the cut
 const cutU = { uPlane: { value: new THREE.Vector4() } };
 function capMaterial(src, tint = 0.5) {
@@ -198,11 +201,21 @@ const igniters = [100, 260].map((deg) => { // parts.json: 2 igniters at x 1.96, 
 const safe = { l: 40, r: 40, t: 110, b: 150 }, safeT = { ...safe };
 const view = { x: 0, y: 0 };
 function computeSafe() {
-  const vis = (id) => { const e = $(id); return e && !e.hidden; };
-  safeT.l = vis('thr') ? 380 : (vis('gauges') || vis('legend')) ? 278 : 36;
-  safeT.r = (vis('card') || vis('proc')) ? 392 : 36;
-  safeT.t = 104;
-  safeT.b = 108 + (vis('timeline') ? 58 : 0);
+  // measured from the panels on screen, so the engine is framed in the space they leave free
+  const W = innerWidth, H = innerHeight;
+  let l = 24, r = 24, t = 70, b = 90;
+  for (const id of ['gauges', 'legend', 'thr', 'card', 'proc', 'dock', 'timeline', 'topbar', 'scenarios']) {
+    const e = $(id); if (!e || e.hidden || !e.offsetParent && getComputedStyle(e).position !== 'fixed') continue;
+    const q = e.getBoundingClientRect(); if (!q.width || !q.height) continue;
+    const cx = (q.left + q.right) / 2, tall = q.height > H * 0.25;
+    if (id === 'topbar') t = Math.max(t, q.bottom + 10);
+    else if (tall && cx < W * 0.4) l = Math.max(l, q.right + 14);
+    else if (tall && cx > W * 0.6) r = Math.max(r, W - q.left + 14);
+    else if (q.top > H * 0.5) b = Math.max(b, H - q.top + 10);
+  }
+  // never squeeze the engine into less than 40% of the window
+  const k = (W - l - r) < W * 0.4 ? (W * 0.6) / (l + r) : 1; safeT.l = l * k; safeT.r = r * k;
+  safeT.t = Math.min(t, H * 0.25); safeT.b = Math.min(b, H * 0.4);
 }
 function applyView(dt) {
   const k = dt == null ? 1 : Math.min(1, dt * 5);
@@ -334,6 +347,16 @@ const phaseAt = (t) => t < 9 ? 'Start valve open: starter spinning N2 to 25%' : 
   : 'Stable idle';
 // ---------- thrust lever: L 0 = idle .. 1 = TO/GA; below idle the reverse detents -1/3 idle reverse, -2/3 partial, -1 maximum ----------
 const thr = { L: 0, pw: 0.2 };
+// Fuel flow shown on the display (kg/h x 1000). On the start it climbs to about 0.48 as the engine accelerates to starter cutout,
+// then falls back and settles at 0.33-0.34 at idle; above idle it follows the thrust lever up to about 4.5 at takeoff.
+const FF_IDLE = 0.335, FF_TO = 4.5;
+const FFK = [[0, 0], [9.4, 0], [9.8, 0.12], [11.4, 0.17], [15, 0.30], [19, 0.43], [21, 0.48], [22.5, 0.44], [24, 0.37], [25.5, 0.34], [26, FF_IDLE]];
+function ffShown() {
+  if (cur.fuel <= 0.0005) return 0;
+  if (S.engine === 'start' && S.tl < T_END && thr.pw <= 0.2005) return sample(FFK, S.tl);
+  if (cur.fuel >= 0.16) return FF_IDLE + (FF_TO - FF_IDLE) * (cur.fuel - 0.16) / (1 - 0.16);
+  return FF_IDLE * cur.fuel / 0.16;   // scenarios that run below idle fuel
+}
 const sampleAll = (t) => { const o = {}; for (const k in KF) o[k] = sample(KF[k], t); return o; };
 const teqN1 = (pw) => pw <= 0.97 ? 26 + clamp((pw - 0.2) / 0.77) * 7 : 33 + (pw - 0.97) / 0.03 * 2; // invert the N1 keyframes
 const leverOK = () => S.engine === 'start' && S.tl >= 21;
@@ -532,7 +555,13 @@ function resetView() {
   const h = heroPose(); flyTo(h.pos, h.target, 1.4);
 }
 function toggleSystems() { features.setSystems(!features.sys.on); computeSafe(); }
-function toggleSound() { const on = audio.toggle(); $('b-sound').textContent = on ? 'Sound on' : 'Sound off'; $('b-sound').setAttribute('aria-pressed', on); $('b-sound').classList.toggle('on', on); }
+function toggleSound() { const on = audio.toggle(); $('b-sound').title = on ? 'Sound on (M)' : 'Sound off (M)'; $('b-sound').setAttribute('aria-pressed', on); $('b-sound').classList.toggle('on', on); }
+function toggleScen(force) { const p = $('scenarios'), open = force != null ? force : p.hidden; p.hidden = !open; $('b-scen').classList.toggle('on', open); $('b-scen').setAttribute('aria-expanded', open); computeSafe(); }
+$('b-scen').onclick = (e) => { e.stopPropagation(); toggleScen(); };
+$('scen-close').onclick = () => toggleScen(false);
+// picking a scenario closes the menu (its own click handler, set in features.js, runs first)
+$('scenarios').addEventListener('click', (e) => { if (e.target.closest('.scen-grid button')) setTimeout(() => toggleScen(false), 0); });
+addEventListener('pointerdown', (e) => { if (!$('scenarios').hidden && !e.target.closest('#scenarios, #b-scen')) toggleScen(false); });
 function toggleFull() { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => {}); }
 function toggleHelp(force) { const h = $('help'); h.hidden = force != null ? !force : !h.hidden; }
 $('b-explode').onclick = () => setExploded(!S.exploded);
@@ -569,7 +598,8 @@ addEventListener('keydown', (e) => {
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   const act = {
     Backspace: () => resetAll(),
-    Escape: () => { if (!$('help').hidden) toggleHelp(false); else closeInfo(); },
+    Escape: () => { if (!$('help').hidden) toggleHelp(false); else if (!$('scenarios').hidden) toggleScen(false); else closeInfo(); },
+    s: () => toggleScen(),
     '?': () => toggleHelp(), '/': () => toggleHelp(),
     ' ': () => startEngine(), e: () => setExploded(!S.exploded), c: () => setCut(!S.cut), y: () => toggleSystems(),
     r: () => features.cycleRev(), h: () => { const b = $('b-hot'); b.checked = !b.checked; features.setHotGas(b.checked); },
@@ -696,7 +726,7 @@ function syncUI() {
   if (showG) {
     $('phase').textContent = S.phase || 'Engine off';
     $('phase').classList.toggle('alarm', /FIRE/.test(S.phase || ''));
-    const ff = cur.fuel * 4500, n1 = S.N1 * 100, n2 = S.N2 * 100, egt = cur.egt;
+    const ff = ffShown() * 1000, n1 = S.N1 * 100, n2 = S.N2 * 100, egt = cur.egt;
     const n1cmd = !leverOK() ? null : features.rev.target > 0 ? [0, 22, 55, 84][features.revLevel()] : (0.2 + 0.8 * thr.L) * 100;
     dN1(n1, n1 > 104 ? 'r' : '', n1cmd);
     const startPh = S.engine === 'fault' || S.engine === 'wet' || (S.engine === 'start' && S.tl < 21); // on the ground start the 750 C start limit applies
@@ -729,7 +759,7 @@ function syncUI() {
 }
 
 // ---------- loop ----------
-let pr = Math.min(devicePixelRatio || 1, 2);
+let pr = Math.min(devicePixelRatio || 1, IOS ? 1.5 : 2);
 function resize() { look.setSize(innerWidth, innerHeight, pr); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); computeSafe(); applyView(); }
 addEventListener('resize', resize); resize();
 computeSafe(); for (const q in safeT) safe[q] = safeT[q];
@@ -768,13 +798,15 @@ function renderFrame() {
 const clock = new THREE.Clock(); let raf = 0, onScreen = true, tabOn = !document.hidden, lost = false, slow = 0;
 function frame() {
   raf = requestAnimationFrame(frame);
-  const dt = Math.min(clock.getDelta(), 0.1);
+  // real time even on a slow device: a long frame is simulated in small steps instead of being cut short
+  // (capping it at 0.1 s made a start crawl, and look stuck, whenever the frame rate fell below 10)
+  const dtAll = Math.min(clock.getDelta(), 0.5), nSub = Math.ceil(dtAll / 0.05), dt = dtAll / Math.max(1, nSub);
   const t0 = performance.now();
-  if (!S.manual) step(dt);
+  if (!S.manual) for (let i = 0; i < nSub; i++) step(dt);
   renderFrame();
   // adaptive resolution: step the pixel ratio down if frames stay slow
   const ms = performance.now() - t0; stats.ms = stats.ms * 0.95 + ms * 0.05; stats.frames++;
-  if (!S.manual && stats.frames > 90 && dt > 0.019 && pr > 1) { if (++slow > 45) { pr = Math.max(1, pr - 0.25); slow = 0; resize(); } } else slow = Math.max(0, slow - 1);
+  if (!S.manual && stats.frames > 90 && dtAll > 0.019 && pr > 1) { if (++slow > 45) { pr = Math.max(1, pr - 0.25); slow = 0; resize(); } } else slow = Math.max(0, slow - 1);
 }
 function sync() {
   const go = onScreen && tabOn && !lost;
@@ -786,12 +818,36 @@ new IntersectionObserver(([e]) => { onScreen = e.isIntersecting; sync(); }).obse
 canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lost = true; sync(); const n = $('notice'); n.hidden = false; n.textContent = 'Graphics context lost. Waiting for the browser to restore it...'; });
 canvas.addEventListener('webglcontextrestored', () => { lost = false; $('notice').hidden = true; location.reload(); });
 
+// Compile every shader now, behind the loading screen: parts hidden until a start (fuel, igniters, glow), all four view modes and the effects.
+// On an iPad each first-time compile could stall the page for seconds in the middle of a start.
+{ const ls = $('loading')?.querySelector('span'); if (ls) ls.textContent = 'Preparing shaders';
+  await new Promise((r) => { requestAnimationFrame(() => setTimeout(r, 0)); setTimeout(r, 150); }); // let the text paint, never wait on a hidden tab
+  const t0 = performance.now();
+  const hid = []; scene.traverse((o) => { if (!o.visible) { hid.push(o); o.visible = true; } });
+  // compiled against the composer's buffer, where the scene is really drawn (a shader compiled for the screen is a different program)
+  renderer.setRenderTarget(look.composer.renderTarget1);
+  try {
+    for (const m of ['xray', 'section', 'blueprint', 'realistic']) { look.setMode(m); renderer.compile(scene, camera); }
+    // side cut (clipping changes every program) and the systems colouring
+    setCut(true, true); scene.traverse((o) => { if (!o.visible) { hid.push(o); o.visible = true; } });
+    for (const m of ['realistic', 'xray']) { look.setMode(m); renderer.compile(scene, camera); renderer.render(scene, camera); } // a real draw: compile() skips the clipping set-up
+    setCut(false, true);
+    look.setMode('realistic'); look.setSystems(true); renderer.compile(scene, camera); look.setSystems(false);
+  } catch (e) { console.warn('prewarm', e); }
+  renderer.setRenderTarget(null);
+  for (const o of hid) o.visible = false;
+  look.setMode(S.view);
+  if (FXm?.prewarm) FXm.prewarm(renderer, camera, look.haze, look.composer.renderTarget1);
+  renderer.setRenderTarget(null);
+  console.info('shaders compiled in', Math.round(performance.now() - t0), 'ms, programs', renderer.info.programs?.length);
+}
 $('dock').hidden = false; $('topbar').hidden = false; $('loading').remove();
 $('srcnote').textContent = (S.webSrc === 'stand-in' ? 'Model: stand-in geometry (GLB not found)'
   : `Model: ${S.webSrc} GLB` + (manifest?.files?.[`${S.webSrc}.glb`]?.triangles ? `, ${Number(manifest.files[`${S.webSrc}.glb`].triangles).toLocaleString()} triangles` : ''))
   + (features.fxReal ? ' · effects: fx.js' : ' · effects: built-in');
 setView('realistic');
 sync();
+
 
 // ---------- test hook ----------
 window.leap = {

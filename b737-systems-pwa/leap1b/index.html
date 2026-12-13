@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>LEAP-1B · 737 NG Inside</title>
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=5">
 <script type="importmap">
 {"imports":{
  "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -12,33 +12,33 @@
 </script>
 </head>
 <body>
+<a id="back737" href="../">&larr; 737 NG Inside</a>
 <div id="stage"><canvas id="c"></canvas><div id="labels"></div></div>
 
-<a id="back737" href="../">&larr; 737 NG Inside</a>
 <header id="title">
-  <h1>LEAP-1B</h1>
+  <div class="brand"><h1>LEAP-1B</h1><span class="tag">CFM &middot; 737 MAX</span></div>
   <p>The turbofan that powers the Boeing 737 MAX. Take it apart, cut it open, start it.</p>
   <ul id="specs">
-    <li><b>69.4 in</b> fan (1.76 m)</li>
-    <li><b>18</b> fan blades</li>
-    <li><b>~9:1</b> bypass ratio</li>
-    <li><b>2,780 kg</b> dry</li>
+    <li><b>69.4 in</b>fan</li>
+    <li><b>18</b>fan blades</li>
+    <li><b>~9:1</b>bypass</li>
+    <li><b>2,780 kg</b>dry</li>
   </ul>
 </header>
 
-<div id="loading">Loading engine</div>
+<div id="loading"><i></i><span>Loading engine</span></div>
 <div id="notice" hidden></div>
 
 <div id="topbar" hidden>
   <div class="seg" id="views" role="group" aria-label="View mode">
-    <button data-view="realistic" title="Realistic (1)">Realistic</button><button data-view="xray" title="X-ray (2)">X-ray</button><button data-view="section" title="Colour by section (3)">By section</button><button data-view="blueprint" title="Blueprint (4)">Blueprint</button>
+    <button data-view="realistic" title="Realistic (1)">Realistic</button><button data-view="xray" title="X-ray (2)">X-ray</button><button data-view="section" title="Colour by section (3)">Sections</button><button data-view="blueprint" title="Blueprint (4)">Blueprint</button>
   </div>
   <div class="row">
     <div class="seg" id="cams" role="group" aria-label="Camera">
-      <button data-cam="front" title="Front (5)">Front</button><button data-cam="side" title="Side (6)">Side</button><button data-cam="rear" title="Rear (7)">Rear</button><button data-cam="top" title="Top (8)">Top</button><button data-cam="reset" title="Reset view (0)">Reset</button>
+      <button data-cam="front" title="Front (5)">Front</button><button data-cam="side" title="Side (6)">Side</button><button data-cam="rear" title="Rear (7)">Rear</button><button data-cam="top" title="Top (8)">Top</button><button data-cam="reset" title="Reset view (0)" aria-label="Reset view" class="ico i-home"></button>
     </div>
     <div class="seg tools">
-      <button id="b-sound" aria-pressed="false" title="Sound (M)">Sound off</button><button id="b-full" title="Fullscreen (F)" aria-label="Fullscreen"><svg viewBox="0 0 16 16" width="13" height="13"><path d="M1 5V1h4M11 1h4v4M15 11v4h-4M5 15H1v-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button><button id="b-help" title="Keyboard shortcuts (?)" aria-label="Help">?</button>
+      <button id="b-sound" class="ico i-snd" aria-pressed="false" title="Sound (M)" aria-label="Sound"></button><button id="b-full" class="ico i-full" title="Fullscreen (F)" aria-label="Fullscreen"></button><button id="b-help" class="ico i-help" title="Keys and controls (?)" aria-label="Help"></button>
     </div>
   </div>
 </div>
@@ -52,14 +52,14 @@
     <svg id="eis-lo" viewBox="0 0 200 140" aria-label="Engine display, lower"></svg>
     <div id="eis-msg"></div>
   </div>
-  <label class="tog"><input type="checkbox" id="b-hot"><span>Show hot gas (visualisation)</span></label>
-  <p class="fine">Drawn like the 737 engine display (upper and lower pages). Values are illustrative; FF in kg/h &times; 1000, oil psi / &deg;C, oil quantity %. Spin on screen is a small fraction of real speed, which would strobe.</p>
+  <label class="tog"><input type="checkbox" id="b-hot"><span>Show hot gas</span></label>
+  <p class="fine">Drawn like the 737 engine display. Values are illustrative; spin on screen is slowed down.</p>
 </aside>
 
 <aside id="legend" class="panel" hidden></aside>
 </div>
 <aside id="thr" class="panel" hidden>
-  <div class="thr-h">Thrust lever</div>
+  <div class="thr-h">THRUST</div>
   <div id="thr-track" role="slider" tabindex="0" aria-label="Thrust lever: drag up for thrust, below idle for reverse" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0">
     <i class="thr-rev"></i><i class="thr-slot"></i>
     <span style="top:0%">TO/GA</span><span style="top:9.3%">CL</span><span class="idle" style="top:62%">IDLE</span>
@@ -81,7 +81,7 @@
   <header><i id="card-dot"></i><b id="card-name"></b><button id="card-close" class="x" aria-label="Close (Esc)">&times;</button></header>
   <p id="card-what"></p>
   <dl id="card-facts"></dl>
-  <p class="fine">From the model's parts file. Published figures: fan size, blade and stage counts, rpm limits. Positions are metres aft of the fan-case front flange; est. = estimated.</p>
+  <p class="fine">From the model's parts file. Positions are metres aft of the fan-case front flange; est. = estimated.</p>
 </aside>
 </div>
 
@@ -91,14 +91,31 @@
   <span id="tl-t">0.0 s</span>
   <div class="tl-track">
     <input type="range" id="scrub" min="0" max="26" step="0.05" value="0" aria-label="Start sequence time">
-    <div class="tl-marks"><span style="left:0%">Starter</span><span style="left:34.6%">Fuel</span><span style="left:42.3%">Light-off</span><span style="left:72%">Cutout</span><span style="left:100%">Idle</span></div>
+    <div class="tl-marks"><span style="left:0%">Starter</span><span style="left:36.2%">Fuel</span><span style="left:43.8%">Light-off</span><span style="left:72%">Cutout</span><span style="left:100%">Idle</span></div>
   </div>
 </div>
 
+<div id="scenarios" class="panel" hidden role="dialog" aria-label="Scenarios">
+  <header><b>Scenarios</b><button id="scen-close" class="x" aria-label="Close">&times;</button></header>
+  <div class="scen-grid">
+    <button id="b-nfire" class="warn" disabled><b>Nacelle fire</b><small>Engine running: pull the switch, fire the bottles</small></button>
+    <button id="b-tfire" class="warn" disabled><b>Tailpipe fire</b><small>Wet start torches: cutoff, then motor it out</small></button>
+    <button id="sc-hot" class="warn" disabled><b>Hot start</b><small>EGT races past the 750 &deg;C start limit</small></button>
+    <button id="sc-hung" class="warn" disabled><b>Hung start</b><small>N2 stalls below starter cutout</small></button>
+    <button id="sc-wet" class="warn" disabled><b>Wet start</b><small>Fuel flows, no light-off</small></button>
+    <button id="sc-valve" class="warn" disabled><b>Start valve stuck</b><small>Valve stays open after cutout</small></button>
+  </div>
+  <p class="fine">Starts and fires need the engine stopped and assembled; the nacelle fire needs it running. Times are shortened.</p>
+</div>
+
 <nav id="dock" hidden>
-  <div class="grp"><span class="gl">Explore</span><button id="b-explode" title="E">Explode</button><button id="b-cut" title="C">Side cut</button><button id="b-systems" title="Y">Systems</button></div>
-  <div class="grp"><span class="gl">Operate</span><button id="b-start" title="Space">Start engine</button><button id="b-reset" disabled title="Reset: engine off at once, scenario cleared (Backspace)">Reset</button><button id="b-rev" disabled title="R cycles idle, partial, max, stow">Reverse thrust</button><span id="revseg" class="seg" hidden><button data-lv="1">Idle rev</button><button data-lv="2">Partial</button><button data-lv="3">Max rev</button></span></div>
-  <div class="grp" id="scenarios"><span class="gl">Scenarios</span><button id="b-nfire" class="warn" disabled>Nacelle fire</button><button id="b-tfire" class="warn" disabled>Tailpipe fire</button><button id="sc-hot" class="warn" disabled>Hot start</button><button id="sc-hung" class="warn" disabled>Hung start</button><button id="sc-wet" class="warn" disabled>Wet start</button><button id="sc-valve" class="warn" disabled>Start valve stuck</button></div>
+  <div class="grp">
+    <button id="b-explode" class="ico i-explode" title="E">Explode</button><button id="b-cut" class="ico i-cut" title="C">Side cut</button><button id="b-systems" class="ico i-sys" title="Y">Systems</button>
+  </div>
+  <button id="b-start" class="ico i-pwr" title="Space">Start engine</button>
+  <div class="grp">
+    <button id="b-rev" class="ico i-rev" disabled title="R cycles idle, partial, max, stow">Reverse thrust</button><span id="revseg" class="seg" hidden><button data-lv="1">Idle</button><button data-lv="2">Part</button><button data-lv="3">Max</button></span><button id="b-scen" class="ico i-warn" title="Scenarios (S)" aria-expanded="false">Scenarios</button><button id="b-reset" class="ico i-reset" disabled title="Reset: engine off at once, scenario cleared (Backspace)">Reset</button>
+  </div>
 </nav>
 
 <div id="hovertag" hidden></div>
@@ -115,6 +132,7 @@
       <dt>H</dt><dd>Show hot gas (visualisation)</dd>
       <dt>N</dt><dd>Nacelle fire scenario</dd>
       <dt>T</dt><dd>Tailpipe fire scenario (engine stopped)</dd>
+      <dt>S</dt><dd>Scenarios menu</dd>
       <dt>X</dt><dd>Next procedure step</dd>
       <dt>1 2 3 4</dt><dd>Realistic, X-ray, By section, Blueprint</dd>
       <dt>5 6 7 8</dt><dd>Front, Side, Rear, Top camera</dd>
@@ -138,6 +156,6 @@
   <img id="fb-cut" alt="LEAP-1B, side cut" data-src="media/final_cut.jpg">
 </section>
 
-<script type="module" src="main.js?v=9"></script>
+<script type="module" src="main.js?v=10"></script>
 </body>
 </html>

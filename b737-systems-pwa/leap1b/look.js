@@ -324,7 +324,7 @@ export function createLook(c) {
   // ---------------- post ----------------
   const tmp = new THREE.Vector2();
   renderer.getDrawingBufferSize(tmp);
-  const rt = new THREE.WebGLRenderTarget(tmp.x, tmp.y, { type: THREE.HalfFloatType, samples: 4 });
+  const rt = new THREE.WebGLRenderTarget(tmp.x, tmp.y, { type: THREE.HalfFloatType, samples: c.samples ?? 4 });
   const composer = new EffectComposer(renderer, rt);
   const renderPass = new RenderPass(scene, camera);
   const bloom = new UnrealBloomPass(new THREE.Vector2(tmp.x, tmp.y), 0.3, 0.45, 16.0);

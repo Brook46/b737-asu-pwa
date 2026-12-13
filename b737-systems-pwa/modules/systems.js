@@ -2,36 +2,36 @@
 // with `mod` are built; the rest are listed so the map of the airplane is
 // complete and show as "soon".
 
-import hydraulics from './sys-hydraulics.js?v=71';
-import * as schemHydraulics from './schem-hydraulics.js?v=71';
-import fuel from './sys-fuel.js?v=71';
-import * as schemFuel from './schem-fuel.js?v=71';
-import electrical from './sys-electrical.js?v=71';
-import * as schemElectrical from './schem-electrical.js?v=71';
-import air from './sys-air.js?v=71';
-import * as schemAir from './schem-air.js?v=71';
-import engines from './sys-engines.js?v=71';
-import * as schemEngines from './schem-engines.js?v=71';
-import fire from './sys-fire.js?v=71';
-import * as schemFire from './schem-fire.js?v=71';
-import flightcontrols from './sys-flightcontrols.js?v=71';
-import * as schemFlightcontrols from './schem-flightcontrols.js?v=71';
-import gear from './sys-gear.js?v=71';
-import antiice from './sys-antiice.js?v=71';
-import warnings from './sys-warnings.js?v=71';
-import autoflight from './sys-autoflight.js?v=71';
-import instruments from './sys-instruments.js?v=71';
-import fms from './sys-fms.js?v=71';
-import comms from './sys-comms.js?v=71';
-import general from './sys-general.js?v=71';
-import * as schemGeneral from './schem-general.js?v=71';
-import * as schemComms from './schem-comms.js?v=71';
-import * as schemFms from './schem-fms.js?v=71';
-import * as schemInstruments from './schem-instruments.js?v=71';
-import * as schemAutoflight from './schem-autoflight.js?v=71';
-import * as schemWarnings from './schem-warnings.js?v=71';
-import * as schemAntiice from './schem-antiice.js?v=71';
-import * as schemGear from './schem-gear.js?v=71';
+import hydraulics from './sys-hydraulics.js?v=72';
+import * as schemHydraulics from './schem-hydraulics.js?v=72';
+import fuel from './sys-fuel.js?v=72';
+import * as schemFuel from './schem-fuel.js?v=72';
+import electrical from './sys-electrical.js?v=72';
+import * as schemElectrical from './schem-electrical.js?v=72';
+import air from './sys-air.js?v=72';
+import * as schemAir from './schem-air.js?v=72';
+import engines from './sys-engines.js?v=72';
+import * as schemEngines from './schem-engines.js?v=72';
+import fire from './sys-fire.js?v=72';
+import * as schemFire from './schem-fire.js?v=72';
+import flightcontrols from './sys-flightcontrols.js?v=72';
+import * as schemFlightcontrols from './schem-flightcontrols.js?v=72';
+import gear from './sys-gear.js?v=72';
+import antiice from './sys-antiice.js?v=72';
+import warnings from './sys-warnings.js?v=72';
+import autoflight from './sys-autoflight.js?v=72';
+import instruments from './sys-instruments.js?v=72';
+import fms from './sys-fms.js?v=72';
+import comms from './sys-comms.js?v=72';
+import general from './sys-general.js?v=72';
+import * as schemGeneral from './schem-general.js?v=72';
+import * as schemComms from './schem-comms.js?v=72';
+import * as schemFms from './schem-fms.js?v=72';
+import * as schemInstruments from './schem-instruments.js?v=72';
+import * as schemAutoflight from './schem-autoflight.js?v=72';
+import * as schemWarnings from './schem-warnings.js?v=72';
+import * as schemAntiice from './schem-antiice.js?v=72';
+import * as schemGear from './schem-gear.js?v=72';
 
 export const SYSTEMS = [
   { id: 'general', num: 1, title: 'Airplane General', color: '#6b7280', mod: general, schem: schemGeneral },
