@@ -1223,14 +1223,17 @@ async function handlePge(url) {
     + `?north=${n.toFixed(4)}&south=${s.toFixed(4)}&east=${e.toFixed(4)}&west=${w.toFixed(4)}`
     + `&style=detailled&limit=${limit}`;
   try {
-    const res = await fetch(upstream, { cf: { cacheTtl: 86400, cacheEverything: true } });
+    // Cache only good answers: an upstream outage must not stick for a day.
+    const res = await fetch(upstream, {
+      cf: { cacheEverything: true, cacheTtlByStatus: { '200-299': 86400, '400-599': 0 } },
+    });
     const body = await res.text();
     return new Response(body, {
       status: res.status,
       headers: {
         'content-type': 'application/json; charset=utf-8',
         'access-control-allow-origin': '*',
-        'cache-control': 'public, max-age=86400',
+        'cache-control': res.ok ? 'public, max-age=86400' : 'no-store',
       },
     });
   } catch (err) {

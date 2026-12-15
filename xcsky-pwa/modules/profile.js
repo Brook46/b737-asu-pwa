@@ -9,8 +9,8 @@
 // there's no tile dependency. Samples are cached per task signature so dragging
 // the time slider doesn't refetch.
 
-import { elevations } from './meteo.js?v=22';
-import { zonesAt } from './airspace.js?v=22';
+import { elevations } from './meteo.js?v=23';
+import { zonesAt } from './airspace.js?v=23';
 
 const SAMPLES = 60;           // points across the whole task — plenty at phone width
 

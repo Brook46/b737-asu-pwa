@@ -11,7 +11,7 @@
 // Only sites reachable inside the loaded grid can be scored (so the ranking is
 // always consistent with what's painted on the map).
 
-import { sampleAt, gridReady } from './grid.js?v=22';
+import { sampleAt, gridReady } from './grid.js?v=23';
 
 const WORKER_BASE = 'https://b737-asu-pwa.alonbrookstein.workers.dev';
 const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
@@ -38,7 +38,7 @@ export async function fetchTakeoffs(bounds) {
       sites = (gj.features || []).map(parseSite).filter(Boolean);
     }
   } catch { /* offline / worker down → no takeoffs */ }
-  cache = { key, sites };
+  if (sites.length) cache = { key, sites };   // an outage isn't "no takeoffs here"
   return sites;
 }
 
