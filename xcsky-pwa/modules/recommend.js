@@ -7,7 +7,7 @@
 // The output is a suggested line + a distance estimate, clearly labelled as
 // day-potential guidance, never a flight plan.
 
-import { sampleAt } from './grid.js?v=20';
+import { sampleAt } from './grid.js?v=21';
 
 const R = 6371;
 const toRad = (d) => d * Math.PI / 180;
@@ -83,9 +83,9 @@ export function recommendOptions(start, dayKey, soarable) {
   if (!soarable.length) return [];
   const first = soarable[0], last = soarable[soarable.length - 1];
   const variants = [
-    { id: 'conservative', name: 'Conservative', startH: Math.min(last, first + 2), endH: Math.max(first + 1, last - 1), factor: 0.8, spread: 20 },
+    { id: 'conservative', name: 'Safe', startH: Math.min(last, first + 2), endH: Math.max(first + 1, last - 1), factor: 0.8, spread: 20 },
     { id: 'balanced', name: 'Balanced', startH: Math.min(last, first + 1), endH: last, factor: 1.0, spread: 35 },
-    { id: 'committed', name: 'Committed', startH: first, endH: last, factor: 1.2, spread: 48 },
+    { id: 'committed', name: 'Go far', startH: first, endH: last, factor: 1.2, spread: 48 },
   ];
   const out = [];
   for (const v of variants) {

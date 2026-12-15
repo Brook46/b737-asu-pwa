@@ -5,8 +5,8 @@
 // Pure canvas, no library. Retina-aware. Colours come from CSS variables so the
 // charts follow the app theme.
 
-import { deriveHour } from './soaring.js?v=20';
-import { altNum, altUnit } from './units.js?v=20';
+import { deriveHour } from './soaring.js?v=21';
+import { altNum, altUnit } from './units.js?v=21';
 
 /** Lift colour ramp: net climb (m/s) → CSS colour. Blue(weak)→green→gold→red(strong). */
 export function liftColor(net) {
@@ -287,12 +287,15 @@ export function drawSounding(canvas, hr, terrain, opts = {}) {
   // gridlines
   ctx.strokeStyle = css('--grid', 'rgba(255,255,255,0.06)');
   ctx.fillStyle = muted; ctx.textBaseline = 'middle';
-  for (let z = zMin; z <= zMax; z += 1000) {
+  // Round gridlines (every 1000 m from a round number), so labels read cleanly.
+  for (let z = Math.ceil(zMin / 1000) * 1000; z <= zMax; z += 1000) {
     ctx.beginPath(); ctx.moveTo(padL, yFor(z)); ctx.lineTo(cssW - padR, yFor(z)); ctx.stroke();
     ctx.textAlign = 'right'; ctx.fillText(String(Math.round(altNum(z))), padL - 4, yFor(z));
   }
   ctx.textBaseline = 'top'; ctx.textAlign = 'center';
-  for (let t = tMin; t <= tMax; t += 5) ctx.fillText(`${t}°`, xFor(t), padT + plotH + 4);
+  // Enough room per label (~28 px) at phone width.
+  const tStep = [5, 10, 20].find((st) => plotW / ((tMax - tMin) / st) >= 28) || 20;
+  for (let t = Math.ceil(tMin / tStep) * tStep; t <= tMax; t += tStep) ctx.fillText(`${t}°`, xFor(t), padT + plotH + 4);
 
   const line = (pts, key, color, width, dash) => {
     ctx.setLineDash(dash || []); ctx.strokeStyle = color; ctx.lineWidth = width;

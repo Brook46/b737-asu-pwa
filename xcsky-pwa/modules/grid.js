@@ -13,9 +13,9 @@
 // Scrubbing time re-renders all three from the cached grid — no refetch.
 // timezone=auto is per-point, so rendering looks hours up by local ISO string.
 
-import { lclAgl, wStar, climbRate, dryThermalTopMSL, STD_HEIGHT } from './soaring.js?v=20';
-import { fetchRetry } from './meteo.js?v=20';
-import * as Store from './store.js?v=20';
+import { lclAgl, wStar, climbRate, dryThermalTopMSL, STD_HEIGHT } from './soaring.js?v=21';
+import { fetchRetry } from './meteo.js?v=21';
+import * as Store from './store.js?v=21';
 
 const COLS = 9, ROWS = 7;
 const PAD = 0.16;            // fetch this fraction beyond the viewport each side
@@ -46,11 +46,11 @@ function levelSpec(id) { return WIND_LEVELS.find((l) => l.id === id) || WIND_LEV
 // Colour-field layers (mutually exclusive). Wind & convergence are separate,
 // stackable toggles handled by the app.
 export const COLOR_LAYERS = [
-  { id: 'climb', label: 'Thermals' },
-  { id: 'top',   label: 'Top' },
-  { id: 'base',  label: 'Base' },
-  { id: 'xc',    label: 'XC' },
-  { id: 'off',   label: 'Off' },
+  { id: 'climb', label: 'Thermal strength', desc: 'How fast you climb. Green is good, orange is strong.' },
+  { id: 'top',   label: 'How high',         desc: 'Highest altitude thermals take you (above sea level).' },
+  { id: 'base',  label: 'Cloud base',       desc: 'Where cumulus clouds form. Grey where the sky stays blue.' },
+  { id: 'xc',    label: 'Distance potential', desc: 'Rough cross-country km the day allows.' },
+  { id: 'off',   label: 'Plain map',        desc: 'No weather colours.' },
 ];
 
 let cache = null;    // {model, bounds, points:[{lat,lon,elev,idx:Map,hourly}]}
@@ -456,15 +456,15 @@ export function legend(layer) {
   const fmt = (c) => `rgb(${c[0]},${c[1]},${c[2]})`;
   switch (layer) {
     case 'climb':
-      return { title: 'Climb m/s', items: [[0.5, '0.5'], [1, '1'], [1.5, '1.5'], [2, '2'], [3, '3+']]
+      return { title: 'Climb (m/s)', items: [[0.5, '0.5'], [1, '1'], [1.5, '1.5'], [2, '2'], [3, '3+']]
         .map(([v, l]) => ({ color: fmt(ramp(CLIMB_STOPS, v)), label: l })) };
     case 'top':
     case 'base':
-      return { title: layer === 'top' ? 'Thermal top MSL' : 'Cloud base MSL',
+      return { title: layer === 'top' ? 'Thermal top' : 'Cloud base',
         items: [[1000, '1 km'], [1800, '1.8'], [2600, '2.6'], [3400, '3.4'], [4200, '4.2+']]
           .map(([v, l]) => ({ color: fmt(ramp(ALT_STOPS, v)), label: l })) };
     case 'xc':
-      return { title: 'XC potential km', items: [[40, '40'], [80, '80'], [120, '120'], [170, '170'], [220, '220+']]
+      return { title: 'XC distance (km)', items: [[40, '40'], [80, '80'], [120, '120'], [170, '170'], [220, '220+']]
         .map(([v, l]) => ({ color: fmt(ramp(XC_STOPS, v)), label: l })) };
     default:
       return null;

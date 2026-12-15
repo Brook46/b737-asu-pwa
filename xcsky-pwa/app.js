@@ -6,23 +6,23 @@
 // forecast (time-height chart, wind profile, detail cards) opens as a bottom
 // sheet. Vanilla ES modules, no framework.
 
-import { fetchForecast, cachedForecast, groupByDay, MODELS, reverseLabel, reverseCountry } from './modules/meteo.js?v=20';
-import { deriveHour, summariseDay } from './modules/soaring.js?v=20';
-import { drawTimeHeight, drawWindProfile, drawRouteSection, drawSounding, soundingAt, drawTaskProfile, liftColor } from './modules/chart.js?v=20';
-import * as U from './modules/units.js?v=20';
-import * as Loc from './modules/location.js?v=20';
-import * as XMap from './modules/map.js?v=20';
-import * as Grid from './modules/grid.js?v=20';
-import * as Takeoffs from './modules/takeoffs.js?v=20';
-import * as Plan from './modules/planning.js?v=20';
-import * as Recommend from './modules/recommend.js?v=20';
-import * as Webcams from './modules/webcams.js?v=20';
-import * as Flow from './modules/windflow.js?v=20';
-import * as Store from './modules/store.js?v=20';
-import * as Airspace from './modules/airspace.js?v=20';
-import * as Profile from './modules/profile.js?v=20';
-import * as Compare from './modules/compare.js?v=20';
-import { installResumeHardening } from './modules/resume.js?v=20';
+import { fetchForecast, cachedForecast, groupByDay, MODELS, reverseLabel, reverseCountry } from './modules/meteo.js?v=21';
+import { deriveHour, summariseDay } from './modules/soaring.js?v=21';
+import { drawTimeHeight, drawWindProfile, drawRouteSection, drawSounding, soundingAt, drawTaskProfile, liftColor } from './modules/chart.js?v=21';
+import * as U from './modules/units.js?v=21';
+import * as Loc from './modules/location.js?v=21';
+import * as XMap from './modules/map.js?v=21';
+import * as Grid from './modules/grid.js?v=21';
+import * as Takeoffs from './modules/takeoffs.js?v=21';
+import * as Plan from './modules/planning.js?v=21';
+import * as Recommend from './modules/recommend.js?v=21';
+import * as Webcams from './modules/webcams.js?v=21';
+import * as Flow from './modules/windflow.js?v=21';
+import * as Store from './modules/store.js?v=21';
+import * as Airspace from './modules/airspace.js?v=21';
+import * as Profile from './modules/profile.js?v=21';
+import * as Compare from './modules/compare.js?v=21';
+import { installResumeHardening } from './modules/resume.js?v=21';
 
 // Default point if we have no saved location and GPS is unavailable:
 // Ölüdeniz / Babadağ — an easy-to-recognise flying site.
@@ -63,6 +63,11 @@ function boot() {
   syncUnitsButton();
   renderLayerChips();
   wireEvents();
+  // Floating panels sit just above the dock, whatever its height.
+  const dock = document.querySelector('.dock');
+  const setDockH = () => document.documentElement.style.setProperty('--dock-h', `${dock.offsetHeight}px`);
+  if (window.ResizeObserver) new ResizeObserver(setDockH).observe(dock);
+  setDockH();
   installResumeHardening(() => { if (!state.loading) refreshAll(true); });
 
   const start = () => {
@@ -240,7 +245,7 @@ function renderAltBar() {
   if (!profile.length) { el.classList.add('hidden'); return; }
   el.classList.remove('hidden');
   // Highest level at the top.
-  el.innerHTML = profile.slice().reverse().map((lv) => {
+  el.innerHTML = '<div class="alt-title">Wind at</div>' + profile.slice().reverse().map((lv) => {
     const active = lv.id === state.windLevel ? ' active' : '';
     const barb = lv.spd != null ? Grid.barbSvg(lv.spd, lv.dir) : '';
     return `<button class="alt-level${active}" data-lv="${lv.id}">
@@ -266,7 +271,7 @@ function tkGroup() {
 
 async function refreshTakeoffs() {
   if (!state.takeoffsOn) return;
-  $('tk-count').textContent = 'loading takeoffs…';
+  state.tkNote = 'Loading takeoffs…'; renderMapNote();
   tkSites = await Takeoffs.fetchTakeoffs(XMap.getMap().getBounds());
   renderTakeoffs();
 }
@@ -276,7 +281,8 @@ function renderTakeoffs() {
   const layer = tkGroup();
   layer.clearLayers();
   if (!day || !tkSites.length) {
-    $('tk-count').textContent = tkSites.length ? '' : 'no takeoffs here';
+    state.tkNote = tkSites.length ? '' : 'No takeoffs in view';
+    renderMapNote();
     return;
   }
   // Rank for the SELECTED DAY: each launch keeps its best hour of that day.
@@ -301,9 +307,8 @@ function renderTakeoffs() {
     layer.addLayer(m);
   });
   const best = ranked[0];
-  $('tk-count').textContent = best
-    ? `${ranked.length} takeoffs · best ${U.dayLabel(day.date)}: ${best.site.name} (${best.score})`
-    : `${tkSites.length} takeoffs (no forecast)`;
+  state.tkNote = best ? `Best takeoff: ${best.site.name}` : `${tkSites.length} takeoffs`;
+  renderMapNote();
 }
 
 function toggleTakeoffs() {
@@ -313,7 +318,7 @@ function toggleTakeoffs() {
     refreshTakeoffs();
   } else {
     if (tkLayer) tkLayer.clearLayers();
-    $('tk-count').textContent = '';
+    state.tkNote = ''; renderMapNote();
   }
 }
 
@@ -462,20 +467,21 @@ function drawRecRoute(rs, opt) {
   const t = $('rec-toast'); t.classList.remove('hidden');
   const xc5 = Math.round(Recommend.xcScore5(opt.path) / 10) * 10;
   t.querySelector('.rec-toast-body').innerHTML =
-    `<b>Best of the day</b> · launch <span class="rec-hi">${rs.startName}</span> · fly ${Recommend.bearingLabel(opt.bearing)}` +
-    (xc5 >= 10 ? ` · XC 5-pt ~<span class="rec-hi">${xc5} km</span>` : '');
+    `Launch at <span class="rec-hi">${rs.startName}</span> and fly <b>${Recommend.bearingLabel(opt.bearing)}</b>` +
+    (xc5 >= 10 ? ` — about <span class="rec-hi">${xc5} km</span>` : '') +
+    '<br><span class="rec-sub">Pick how bold you want to be:</span>';
 
   $('rec-opts').innerHTML = rs.options.map((o, i) => {
     const km = Math.round(o.km / 10) * 10;
     return `<button class="rec-opt${i === rs.activeIdx ? ' active' : ''}" data-i="${i}">
       <span class="rec-opt-name">${o.name}</span>
-      <span class="rec-opt-sub">off ${String(o.takeoffHour).padStart(2, '0')}:00 · ~${km} km</span></button>`;
+      <span class="rec-opt-sub">launch ${String(o.takeoffHour).padStart(2, '0')}:00<br>~${km} km</span></button>`;
   }).join('');
   $('rec-opts').querySelectorAll('.rec-opt').forEach((b) => { b.onclick = () => showRecOption(+b.dataset.i); });
 
   $('rec-strategy').textContent = buildStrategy(opt, rs);
   $('rec-speed-legend').innerHTML =
-    '<span class="rsl-title">Glide speed</span>' +
+    '<span class="rsl-title">Line colour = speed (km/h)</span>' +
     [['12', 'slow'], ['18', ''], ['24', ''], ['28', 'fast']]
       .map(([v, l]) => `<span class="rsl-item"><i style="background:${speedColor(+v + 1)}"></i>${v}${l ? ' ' + l : ''}</span>`).join('');
 
@@ -539,7 +545,7 @@ function clearRecommend() {
 
 // ── task planner ──────────────────────────────────────────────────────────────
 function renderPlanStats(st) {
-  if (!st || st.n === 0) { $('plan-stats').textContent = 'Tap the map to drop turnpoints'; return; }
+  if (!st || st.n === 0) { $('plan-stats').textContent = 'Tap the map to add turnpoints'; return; }
   let s = `${st.n} TP · ${st.total.toFixed(1)} km`;
   if (st.n >= 3) s += ` · triangle ${st.closed.toFixed(1)} km`;
   $('plan-stats').textContent = s;
@@ -550,6 +556,8 @@ function togglePlan() {
   Plan.setActive(on);
   $('plan-btn').setAttribute('aria-pressed', String(on));
   $('plan-bar').classList.toggle('hidden', !on);
+  document.body.classList.toggle('planning', on);
+  if (on) clearRecommend();
   Airspace.setInteractive(!on, asLayer);   // let taps through to the map while planning
   if (on) { renderPlanStats(Plan.stats()); scheduleProfile(); }
   else $('task-panel').classList.add('hidden');
@@ -571,8 +579,8 @@ function renderAsStatus(meta) {
   const el = $('as-status');
   if (!el) return;
   el.textContent = n
-    ? `${n} zones loaded${meta && meta.name ? ` from ${meta.name}` : ''}`
-    : 'No local airspace loaded';
+    ? `${n} areas from ${meta && meta.name ? meta.name : 'your file'}`
+    : 'No airspace file';
   $('as-clear').hidden = !n;
 }
 
@@ -698,8 +706,11 @@ function renderConnBadge() {
     el.textContent = at ? `Cached at ${at} — tap to refresh` : 'Cached data — tap to refresh';
     el.onclick = () => refreshAll();
   } else if (at) {
+    // All well: say so briefly, then get out of the way.
     el.hidden = false; el.className = 'conn-badge ok';
     el.textContent = `Updated ${at}`;
+    clearTimeout(renderConnBadge.t);
+    renderConnBadge.t = setTimeout(() => { if (el.className === 'conn-badge ok') el.hidden = true; }, 4000);
   } else {
     el.hidden = true;
   }
@@ -716,21 +727,23 @@ function applyTheme(sun) {
 
 function renderLayerChips() {
   const el = $('layer-chips');
-  el.innerHTML = '';
-  for (const l of Grid.COLOR_LAYERS) {
-    const b = document.createElement('button');
-    b.className = 'layer-chip' + (l.id === state.color ? ' active' : '');
-    b.textContent = l.label;
-    b.setAttribute('role', 'tab');
+  el.innerHTML = Grid.COLOR_LAYERS.map((l) => `
+    <button class="radio-row${l.id === state.color ? ' active' : ''}" role="radio"
+      aria-checked="${l.id === state.color}" data-id="${l.id}">
+      <i class="radio"></i>
+      <span class="sw-text"><b>${l.label}</b><small>${l.desc || ''}</small></span>
+    </button>`).join('');
+  el.querySelectorAll('.radio-row').forEach((b) => {
     b.onclick = () => {
-      state.color = l.id;
-      localStorage.setItem('xcsky.color', l.id);
+      state.color = b.dataset.id;
+      localStorage.setItem('xcsky.color', state.color);
       renderLayerChips();
       renderLegend();
       renderOverlay();
     };
-    el.appendChild(b);
-  }
+  });
+  const cur = Grid.COLOR_LAYERS.find((l) => l.id === state.color);
+  $('layers-name').textContent = cur ? cur.label : 'Plain map';
 }
 
 function renderLegend() {
@@ -755,9 +768,11 @@ function renderDayTabs() {
     const btn = document.createElement('button');
     btn.className = 'day-tab' + (i === state.dayIndex ? ' active' : '');
     const score = s.best ? s.best.flyable.score : 0;
+    const word = s.best ? s.best.flyable.label : '—';
+    btn.style.setProperty('--fly', flyColor(score));
     btn.innerHTML = `
-      <span class="day-tab-name">${U.dayLabel(day.date)}</span>
-      <span class="day-tab-dot" style="background:${flyColor(score)}"></span>`;
+      <span class="day-tab-name">${i === 0 && isToday(day) ? 'Today' : U.dayLabel(day.date)}</span>
+      <span class="day-tab-word">${word}</span>`;
     btn.onclick = () => { state.dayIndex = i; pickDefaultHour(); renderAll(); };
     tabs.appendChild(btn);
   });
@@ -894,25 +909,14 @@ function renderSummary() {
   const day = currentDay();
   const el = $('summary');
   if (!day) { el.innerHTML = ''; return; }
-  const terrain = state.forecast.elevation;
-  const s = summariseDay(day.hours, terrain);
-  const score = s.best ? s.best.flyable.score : 0;
-  const label = s.best ? s.best.flyable.label : '—';
-  const win = (s.firstSoarable != null)
-    ? `${String(s.firstSoarable).padStart(2, '0')}:00–${String(s.lastSoarable).padStart(2, '0')}:00`
-    : 'No soarable window';
+  const v = dayVerdict(day);
   el.innerHTML = `
-    <div class="summary-score" style="--fly:${flyColor(score)}">
-      <div class="summary-ring" style="background:conic-gradient(${flyColor(score)} ${score * 3.6}deg, var(--track) 0)">
-        <span>${score}</span>
-      </div>
-      <div class="summary-label">${label}</div>
+    <div class="summary-ring" style="background:conic-gradient(${flyColor(v.score)} ${v.score * 3.6}deg, var(--track) 0)">
+      <span>${v.score}</span>
     </div>
-    <div class="summary-stats">
-      <div><span class="k">Soarable</span><span class="v">${win}</span></div>
-      <div><span class="k">Max thermal</span><span class="v">${U.climb(s.maxClimb)}</span></div>
-      <div><span class="k">Max top</span><span class="v">${U.alt(s.maxTop)}</span></div>
-      <div><span class="k">Terrain</span><span class="v">${U.alt(terrain)}</span></div>
+    <div class="summary-text">
+      <div class="summary-head">${v.head}</div>
+      <div class="summary-line">${v.line}</div>
     </div>`;
 }
 
@@ -922,20 +926,21 @@ function renderCharts() {
   const day = currentDay();
   if (!day || $('fc-sheet').classList.contains('hidden')) return;
   const terrain = state.forecast.elevation;
-  chartHit = drawTimeHeight($('th-chart'), day, terrain, { height: 240, selectedIndex: state.hourIndex });
+  chartHit = drawTimeHeight($('th-chart'), day, terrain, { height: 220, selectedIndex: state.hourIndex });
   const hr = day.hours[state.hourIndex];
-  if (hr) drawWindProfile($('wind-chart'), hr, terrain, { height: 240 });
+  if (hr) drawWindProfile($('wind-chart'), hr, terrain, { height: 220 });
 }
 
 function renderChartLegend() {
   const items = [['0.5', 'weak'], ['1.0', ''], ['1.5', 'good'], ['2.0', ''], ['3.0', 'strong']];
   $('chart-legend').innerHTML =
-    `<span class="legend-title">Climb m/s</span>` +
+    `<span class="legend-title">Climb (m/s)</span>` +
     items.map(([v, lab]) =>
       `<span class="legend-item"><i style="background:${liftColor(+v)}"></i>${v}${lab ? ' ' + lab : ''}</span>`
     ).join('');
 }
 
+/** Four big numbers for the selected hour — the ones you plan a flight on. */
 function renderDetail() {
   const day = currentDay();
   const el = $('detail');
@@ -943,34 +948,36 @@ function renderDetail() {
   const terrain = state.forecast.elevation;
   const hr = day.hours[state.hourIndex];
   const d = deriveHour(hr, terrain);
-
-  const cloud = d.cumulus ? `Cu ${U.alt(d.cloudBase)}` : (d.blDepth ? 'Blue' : '—');
   const windTop = topWind(hr, terrain);
   const stars = '★'.repeat(d.stars) + '☆'.repeat(5 - d.stars);
+  const at = `at ${U.hourLabel(hr.time)}`;
 
   const cards = [
-    ['Thermal top', U.alt(d.thermalTop), sub(`${U.alt(d.band)} band`)],
-    ['Cloud base', cloud, sub(d.cumulus ? 'cumulus' : 'no cu')],
-    ['Climb', U.climb(d.climb), `<span class="stars">${stars}</span>`],
-    ['Surface wind', `${U.compass(hr.windDir10)} ${U.wind(hr.wind10)}`, sub(`gust ${U.wind(hr.gust10)}`)],
-    ['Wind @ top', windTop ? `${U.compass(windTop.dir)} ${U.wind(windTop.spd)}` : '—', sub('at working top')],
-    ['Freezing lvl', U.alt(hr.freezingLevel), sub(`${U.temp(hr.t2m)} surface`)],
-    ['Over-dev risk', `${d.overdevelopment}%`, riskBar(d.overdevelopment)],
-    ['Flyability', `${d.flyable.score}`, sub(d.flyable.label)],
+    ['Thermals', U.climb(d.climb), `<span class="stars">${stars}</span>`],
+    ['Up to', d.workingTop != null ? U.alt(d.workingTop) : '—', sub(d.band ? `${U.alt(d.band)} above ground` : 'no lift')],
+    ['Clouds', d.cumulus ? U.alt(d.cloudBase) : 'Blue sky', sub(d.cumulus ? 'cumulus base' : 'no cumulus to mark thermals')],
+    ['Wind', `${U.compass(hr.windDir10)} ${U.wind(hr.wind10)}`,
+      sub(windTop ? `${U.wind(windTop.spd)} up high · gust ${U.wind(hr.gust10)}` : `gust ${U.wind(hr.gust10)}`)],
   ];
-  el.innerHTML = cards.map(([k, v, extra]) => `
+  el.innerHTML = `<div class="detail-at">${at}</div>` + cards.map(([k, v, extra]) => `
     <div class="detail-card">
       <div class="dc-k">${k}</div>
       <div class="dc-v">${v}</div>
       <div class="dc-x">${extra || ''}</div>
     </div>`).join('');
+
+  // Only shout about storms when it matters.
+  const w = $('od-warn');
+  if (d.overdevelopment >= 35) {
+    w.hidden = false;
+    w.className = 'od-warn' + (d.overdevelopment >= 60 ? ' high' : '');
+    w.textContent = d.overdevelopment >= 60
+      ? `⚠ Thunderstorm risk high (${d.overdevelopment}%) — land early.`
+      : `Storm risk ${d.overdevelopment}% — watch for clouds building up.`;
+  } else w.hidden = true;
 }
 
 const sub = (s) => `<span class="dc-sub">${s}</span>`;
-function riskBar(pct) {
-  const c = pct > 60 ? '#e0453f' : pct > 35 ? '#f2c14e' : '#2f9e6f';
-  return `<span class="risk-bar"><i style="width:${pct}%;background:${c}"></i></span>`;
-}
 
 /** Wind at (nearest pressure level to) the working top. */
 function topWind(hr, terrain) {
@@ -999,9 +1006,67 @@ function updateHourReadout() {
   const day = currentDay();
   if (!day || state.hourIndex == null) return;
   const hr = day.hours[state.hourIndex];
-  const d = deriveHour(hr, state.forecast.elevation);
-  $('hour-readout').innerHTML =
-    `<b>${U.hourLabel(hr.time)}</b> · ${U.climb(d.climb)} · ${U.alt(d.workingTop)}`;
+  $('hour-label').textContent = U.hourLabel(hr.time);
+  renderVerdict();
+}
+
+function isToday(day) {
+  return day.dayKey === new Date().toLocaleDateString('en-CA');
+}
+
+/**
+ * The day in plain words — the one thing a pilot wants first.
+ * → {score, word, head, line}
+ */
+function dayVerdict(day) {
+  const terrain = state.forecast.elevation;
+  const s = summariseDay(day.hours, terrain);
+  const score = s.best ? s.best.flyable.score : 0;
+  const word = s.best ? s.best.flyable.label : 'No data';
+  const when = isToday(day) ? 'Today' : U.dayLabel(day.date);
+  const heads = {
+    'Epic': 'Excellent day',
+    'Good': 'Good day',
+    'Soarable': 'Flyable day',
+    'Marginal': 'Weak day',
+    'No-go': 'No flying',
+  };
+  let line;
+  if (s.firstSoarable == null || s.maxClimb < 0.5) {
+    const hr = s.bestHour;
+    const windy = hr && (hr.wind10 ?? 0) > 28;
+    line = windy ? `Too windy (${U.wind(hr.wind10)}).` : 'No usable thermals expected.';
+  } else {
+    const win = `${String(s.firstSoarable).padStart(2, '0')}:00–${String(s.lastSoarable + 1).padStart(2, '0')}:00`;
+    line = `Thermals ${U.climb(s.maxClimb)} up to ${U.alt(s.maxTop)} · best ${win}`;
+    const hr = s.bestHour;
+    if (hr && hr.wind10 != null) line += ` · wind ${U.compass(hr.windDir10)} ${U.wind(hr.wind10)}`;
+  }
+  return { score, word, head: `${when}: ${heads[word] || word}`, line, summary: s };
+}
+
+function renderVerdict() {
+  const day = currentDay();
+  if (!day || !state.forecast) return;
+  const v = dayVerdict(day);
+  const sc = $('verdict-score');
+  sc.textContent = v.score;
+  sc.style.setProperty('--fly', flyColor(v.score));
+  $('verdict-head').textContent = v.head;
+  $('verdict-line').textContent = v.line;
+  paintSliderWindow(day, v.summary);
+}
+
+/** Shade the soarable hours on the time slider so "when" is visible at a glance. */
+function paintSliderWindow(day, s) {
+  const slider = $('hour-slider');
+  const n = day.hours.length - 1;
+  if (s.firstSoarable == null || n <= 0) { slider.style.removeProperty('--win'); return; }
+  const i0 = day.hours.findIndex((h) => h.hourOfDay >= s.firstSoarable);
+  const i1 = day.hours.findIndex((h) => h.hourOfDay >= s.lastSoarable + 1);
+  const a = (i0 / n) * 100, b = ((i1 < 0 ? n : i1) / n) * 100;
+  slider.style.setProperty('--win',
+    `linear-gradient(90deg, transparent ${a}%, var(--soar) ${a}%, var(--soar) ${b}%, transparent ${b}%)`);
 }
 
 // ── flyability colour ─────────────────────────────────────────────────────────
@@ -1047,7 +1112,10 @@ function openSheet() { $('fc-sheet').classList.remove('hidden'); renderSheet(); 
 function closeSheet() { $('fc-sheet').classList.add('hidden'); }
 
 function wireEvents() {
-  $('units-btn').onclick = () => { U.toggleSystem(); syncUnitsButton(); renderAll(); };
+  // Units (Settings)
+  document.querySelectorAll('#units-seg button').forEach((b) => {
+    b.onclick = () => { U.setSystem(b.dataset.units); syncUnitsButton(); renderAll(); };
+  });
 
   // Sunlight mode + connection status
   applyTheme(localStorage.getItem('xcsky.sun') === '1');
@@ -1072,7 +1140,7 @@ function wireEvents() {
     if (!$('fc-sheet').classList.contains('hidden')) { renderCharts(); renderDetail(); renderSounding(); }
   };
 
-  $('fc-open').onclick = openSheet;
+  $('verdict').onclick = openSheet;
   $('fc-close').onclick = closeSheet;
   $('fc-sheet').addEventListener('click', (e) => { if (e.target === $('fc-sheet')) closeSheet(); });
 
@@ -1092,18 +1160,39 @@ function wireEvents() {
   window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(renderCharts, 150); });
 
   document.addEventListener('pilots', (e) => {
-    const { count, total } = e.detail;
-    $('pilot-count').textContent =
-      count === total ? `${count} pilots live` : `${count}🪂 · ${total} aloft`;
+    const { count, off } = e.detail;
+    state.pilotNote = off || !count ? '' : `${count} flying now`;
+    renderMapNote();
   });
 
   document.addEventListener('needkey', (e) => {
-    const which = e.detail.which === 'airspace' ? 'Airspace (OpenAIP)' : 'Webcams (Windy)';
-    $('loc-sheet').classList.remove('hidden'); renderSaved();
+    const which = e.detail.which === 'airspace' ? 'The airspace map' : 'Webcams';
+    closeSheets();
+    openSheetEl('set-sheet');
     const target = e.detail.which === 'airspace' ? $('openaip-key') : $('windy-key');
     target.scrollIntoView({ block: 'center' }); target.focus();
-    setStatus(`${which} needs a free API key — add it below`, 'loading');
-    setTimeout(clearStatus, 3200);
+    setStatus(`${which} needs a free key — paste it here, or add an airspace file above`, 'loading');
+    setTimeout(clearStatus, 4000);
+  });
+
+  // Generic sheets: Layers + Settings (✕, or tap the dimmed backdrop)
+  $('layers-btn').onclick = () => { renderLayerChips(); syncSwitches(); openSheetEl('layers-sheet'); };
+  $('set-btn').onclick = () => { syncUnitsButton(); openSheetEl('set-sheet'); };
+  document.querySelectorAll('.sheet').forEach((sh) => {
+    sh.addEventListener('click', (e) => { if (e.target === sh) sh.classList.add('hidden'); });
+    sh.querySelectorAll('.sheet-x').forEach((x) => { x.onclick = () => sh.classList.add('hidden'); });
+  });
+
+  // Map overlays (live pilots, KK7, stations, airspace, webcams)
+  document.querySelectorAll('[data-ov]').forEach((b) => {
+    b.onclick = () => {
+      const on = !XMap.overlayOn(b.dataset.ov);
+      XMap.setOverlay(b.dataset.ov, on);
+      syncSwitches();
+    };
+  });
+  document.querySelectorAll('#base-seg button').forEach((b) => {
+    b.onclick = () => { XMap.setBase(b.dataset.base); syncSwitches(); };
   });
 
   // Overlay toggles (stack over the colour field)
@@ -1113,7 +1202,7 @@ function wireEvents() {
     state.windOn = !state.windOn;
     localStorage.setItem('xcsky.wind', state.windOn ? '1' : '0');
     $('wind-toggle').setAttribute('aria-pressed', String(state.windOn));
-    renderOverlay();
+    renderOverlay(); renderLegend();
   };
   $('conv-toggle').onclick = () => {
     state.convOn = !state.convOn;
@@ -1146,11 +1235,7 @@ function wireEvents() {
   };
   $('plan-undo').onclick = () => Plan.undo();
   $('plan-clear').onclick = () => Plan.clear();
-  $('plan-done').onclick = () => {
-    Plan.setActive(false);
-    $('plan-btn').setAttribute('aria-pressed', 'false');
-    $('plan-bar').classList.add('hidden');
-  };
+  $('plan-done').onclick = () => { if (Plan.isActive()) togglePlan(); };
   $('task-toggle').onclick = () => {
     const body = $('task-body');
     const open = body.classList.toggle('hidden') === false;
@@ -1167,11 +1252,37 @@ function wireEvents() {
   wireAirspaceImport();
   wireSounding();
   $('cmp-load').onclick = loadComparison;
+  // The sounding sits in a folded section: draw it when it's opened (a folded
+  // canvas has no width to draw into).
+  document.querySelector('details.more').addEventListener('toggle', (e) => {
+    if (e.target.open) renderSounding();
+  });
 }
 
 function syncUnitsButton() {
-  $('units-btn').textContent = U.getSystem() === 'imperial' ? 'ft·kt' : 'm·km/h';
+  document.querySelectorAll('#units-seg button').forEach((b) =>
+    b.classList.toggle('active', b.dataset.units === U.getSystem()));
 }
+
+/** Reflect every on/off switch in the Layers sheet. */
+function syncSwitches() {
+  document.querySelectorAll('[data-ov]').forEach((b) =>
+    b.setAttribute('aria-pressed', String(XMap.overlayOn(b.dataset.ov))));
+  document.querySelectorAll('#base-seg button').forEach((b) =>
+    b.classList.toggle('active', b.dataset.base === XMap.getBase()));
+  $('wind-toggle').setAttribute('aria-pressed', String(state.windOn));
+  $('flow-toggle').setAttribute('aria-pressed', String(state.flowOn));
+  $('conv-toggle').setAttribute('aria-pressed', String(state.convOn));
+  $('tk-btn').setAttribute('aria-pressed', String(state.takeoffsOn));
+  $('routes-toggle').setAttribute('aria-pressed', String(state.routesOn));
+}
+
+function renderMapNote() {
+  $('map-note').textContent = [state.tkNote, state.pilotNote].filter(Boolean).join(' · ');
+}
+
+function openSheetEl(id) { $(id).classList.remove('hidden'); }
+function closeSheets() { document.querySelectorAll('.sheet').forEach((sh) => sh.classList.add('hidden')); }
 
 // ── location sheet ────────────────────────────────────────────────────────────
 function wireLocationSheet() {

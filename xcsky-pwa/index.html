@@ -18,15 +18,15 @@
   <link href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" rel="stylesheet">
   <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
-  <link rel="stylesheet" href="app.css?v=20">
+  <link rel="stylesheet" href="app.css?v=21">
 </head>
 <body>
   <!-- The map IS the app -->
   <div id="bigmap" class="bigmap"></div>
 
-  <!-- Floating header -->
+  <!-- ── Top: where, and settings ─────────────────────────────────────── -->
   <header class="topbar">
-    <button id="loc-btn" class="loc-chip" aria-label="Change location">
+    <button id="loc-btn" class="loc-chip" aria-label="Change place">
       <svg class="brand-mark" viewBox="0 0 512 512" width="22" height="22" aria-hidden="true">
         <g class="bm-body">
           <path d="M186 252 C130 200 82 192 50 206 C94 220 98 242 140 252 C102 266 98 288 76 302 C128 296 166 286 192 268 Z"/>
@@ -42,54 +42,40 @@
       <span id="loc-name">Locating…</span>
       <span class="loc-chevron">▾</span>
     </button>
-    <select id="model-select" class="model-select glass" title="Weather model" aria-label="Weather model"></select>
-    <button id="sun-btn" class="chip-btn glass icon-only" aria-pressed="false" title="High-contrast sunlight mode">
-      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
-        <circle cx="12" cy="12" r="4.2"/>
-        <path d="M12 2v2.6M12 19.4V22M2 12h2.6M19.4 12H22M4.9 4.9l1.9 1.9M17.2 17.2l1.9 1.9M19.1 4.9l-1.9 1.9M6.8 17.2l-1.9 1.9"/>
+    <button id="set-btn" class="round-btn" aria-label="Settings" title="Settings">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="3.2"/>
+        <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>
       </svg>
     </button>
-    <button id="units-btn" class="chip-btn glass" title="Toggle units">m·km/h</button>
   </header>
 
-  <!-- Connection / data freshness -->
+  <!-- Data freshness ("Updated 08:30" / "Offline — cached at 08:30") -->
   <div id="conn-badge" class="conn-badge" hidden></div>
 
-  <!-- Tool column (left) -->
-  <div class="tools">
-    <button id="rec-btn" class="tool-btn" aria-pressed="false" title="Best launch + route to maximise the day">
-      <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">
+  <!-- ── The two things you do: find where to fly, or plan a task ────── -->
+  <div class="actions">
+    <button id="rec-btn" class="action-btn" aria-pressed="false">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
         <path d="M12 3l2.1 4.7 5.1.5-3.9 3.4 1.2 5-4.5-2.7-4.5 2.7 1.2-5L4.8 8.2l5.1-.5z"/>
       </svg>
+      Where to fly
     </button>
-    <button id="tk-btn" class="tool-btn" aria-pressed="false" title="Best takeoffs for this day in view">
-      <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M3.5 9.5 A 10.5 7 0 0 1 20.5 9.5"/>
-        <path d="M5 10.5 L11 16.5 M19 10.5 L13 16.5"/>
-        <circle cx="12" cy="18" r="1.8" fill="currentColor" stroke="none"/>
-      </svg>
-    </button>
-    <button id="plan-btn" class="tool-btn" aria-pressed="false" title="Plan an XC task">
-      <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">
+    <button id="plan-btn" class="action-btn" aria-pressed="false">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
         <circle cx="5.5" cy="18.5" r="2.4"/><circle cx="18.5" cy="5.5" r="2.4"/>
         <path d="M7.6 16.8 12 12l-1.4-3.8 4.4 1.2 1.4-1.4"/>
       </svg>
-    </button>
-    <button id="locate-btn" class="tool-btn" title="Center the map on me">
-      <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
-        <circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.3" fill="currentColor" stroke="none"/>
-        <line x1="12" y1="1.5" x2="12" y2="4.5"/><line x1="12" y1="19.5" x2="12" y2="22.5"/>
-        <line x1="1.5" y1="12" x2="4.5" y2="12"/><line x1="19.5" y1="12" x2="22.5" y2="12"/>
-      </svg>
+      Plan a task
     </button>
   </div>
 
   <!-- Status / error banner -->
   <div id="status" class="status hidden"></div>
 
-  <!-- Recommendation panel -->
+  <!-- "Where to fly" result -->
   <div id="rec-toast" class="rec-toast hidden">
-    <button id="rec-clear" class="rec-clear" aria-label="Clear suggestion">✕</button>
+    <button id="rec-clear" class="rec-clear" aria-label="Close">✕</button>
     <div class="rec-toast-body"></div>
     <div id="rec-opts" class="rec-opts"></div>
     <div id="rec-strategy" class="rec-strategy"></div>
@@ -97,23 +83,7 @@
     <div id="rec-speed-legend" class="rec-speed-legend"></div>
   </div>
 
-  <!-- Planning bar (only in plan mode) -->
-  <div id="plan-bar" class="plan-bar hidden">
-    <div class="plan-info">
-      <span id="plan-stats" class="plan-stats">Tap the map to drop turnpoints</span>
-    </div>
-    <div class="plan-ctrls">
-      <label class="plan-radius">cyl
-        <input id="plan-radius" type="range" min="100" max="5000" step="100" value="400" aria-label="Cylinder radius">
-        <span id="plan-radius-val">400 m</span>
-      </label>
-      <button id="plan-undo" class="chip-btn">Undo</button>
-      <button id="plan-clear" class="chip-btn">Clear</button>
-      <button id="plan-done" class="chip-btn">Done</button>
-    </div>
-  </div>
-
-  <!-- Task cross-section: terrain + airspace + wind along the planned legs -->
+  <!-- Task cross-section (plan mode) -->
   <div id="task-panel" class="task-panel hidden">
     <button id="task-toggle" class="task-toggle" aria-expanded="false">
       <span id="task-summary" class="task-summary">Task profile</span>
@@ -126,128 +96,228 @@
     </div>
   </div>
 
-  <!-- Vertical altitude / wind-by-height bar (shows when a wind layer is on) -->
-  <div id="alt-bar" class="alt-bar hidden" aria-label="Wind by height"></div>
-
-  <!-- Bottom dock: weather layer + time controls -->
-  <div class="dock">
-    <div class="dock-row">
-      <div id="legend" class="legend"></div>
-      <span id="tk-count" class="pilot-count"></span>
-      <span id="pilot-count" class="pilot-count"></span>
+  <!-- Plan-mode bar -->
+  <div id="plan-bar" class="plan-bar hidden">
+    <div class="plan-info">
+      <span id="plan-stats" class="plan-stats">Tap the map to add turnpoints</span>
     </div>
-    <div class="chip-scroll">
-      <div id="layer-chips" class="layer-chips" role="tablist" aria-label="Weather colour layer"></div>
-      <span class="chip-sep" aria-hidden="true"></span>
-      <button id="wind-toggle" class="toggle-chip" aria-pressed="false" title="Wind barbs">
-        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
-          <line x1="4" y1="9" x2="17" y2="9"/><path d="M17 9a2.5 2.5 0 1 0-2.5 2.5"/>
-          <line x1="4" y1="14" x2="13" y2="14"/><path d="M13 14a2 2 0 1 1-2 2"/>
-        </svg>Wind</button>
-      <button id="flow-toggle" class="toggle-chip" aria-pressed="false" title="Animated wind flow">
-        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
-          <path d="M2 8c3-2 6 2 9 0s6-2 9 0"/><path d="M2 13c3-2 6 2 9 0s6-2 9 0"/><path d="M2 18c3-2 6 2 9 0s6-2 9 0"/>
-        </svg>Flow</button>
-      <button id="conv-toggle" class="toggle-chip" aria-pressed="false" title="Convergence lines (lift)">
-        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M3 8h6M6 5l3 3-3 3"/><path d="M21 8h-6M18 5l-3 3 3 3" transform="translate(0 4)"/>
-        </svg>Converg</button>
-      <button id="routes-toggle" class="toggle-chip" aria-pressed="false" title="Best XC routes of the day from the top launches">
-        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M4 19c4-1 3-6 7-7s4-5 8-6"/><circle cx="4" cy="19" r="1.6" fill="currentColor" stroke="none"/>
-          <path d="M16.5 5.5 19 6l-.5 2.5"/>
-        </svg>Routes</button>
-    </div>
-    <nav id="day-tabs" class="day-tabs" aria-label="Forecast day"></nav>
-    <div class="time-row">
-      <input id="hour-slider" type="range" min="0" max="23" value="13" step="1" aria-label="Hour of day">
-      <button id="fc-open" class="fc-btn" aria-label="Open point forecast">
-        <span id="hour-readout" class="hour-readout">—</span>
-        <span class="fc-btn-arrow">▲</span>
-      </button>
+    <div class="plan-ctrls">
+      <label class="plan-radius">Cylinder
+        <input id="plan-radius" type="range" min="100" max="5000" step="100" value="400" aria-label="Turnpoint cylinder size">
+        <span id="plan-radius-val">400 m</span>
+      </label>
+      <button id="plan-undo" class="chip-btn">Undo</button>
+      <button id="plan-clear" class="chip-btn">Clear</button>
+      <button id="plan-done" class="chip-btn primary">Done</button>
     </div>
   </div>
 
-  <!-- Point-forecast bottom sheet -->
-  <div id="fc-sheet" class="sheet hidden" role="region" aria-label="Point forecast">
+  <!-- Wind by height (only when a wind layer is on) -->
+  <div id="alt-bar" class="alt-bar hidden" aria-label="Wind by height"></div>
+
+  <!-- ── Bottom: what the map shows, the answer, and when ─────────────── -->
+  <div class="dock">
+    <div class="dock-row">
+      <button id="layers-btn" class="layers-btn" aria-label="Change what the map shows">
+        <span class="layers-btn-k">Map</span>
+        <span id="layers-name" class="layers-btn-v">Thermal strength</span>
+        <span class="layers-btn-caret">▾</span>
+      </button>
+      <span id="map-note" class="map-note"></span>
+      <button id="locate-btn" class="round-btn small" aria-label="Show my position" title="Show my position">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+          <circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.3" fill="currentColor" stroke="none"/>
+          <line x1="12" y1="1.5" x2="12" y2="4.5"/><line x1="12" y1="19.5" x2="12" y2="22.5"/>
+          <line x1="1.5" y1="12" x2="4.5" y2="12"/><line x1="19.5" y1="12" x2="22.5" y2="12"/>
+        </svg>
+      </button>
+    </div>
+    <div id="legend" class="legend"></div>
+
+    <!-- The answer, in words. Tap for the full forecast. -->
+    <button id="verdict" class="verdict" aria-label="Open the forecast for this place">
+      <span id="verdict-score" class="verdict-score">—</span>
+      <span class="verdict-text">
+        <span id="verdict-head" class="verdict-head">Loading forecast…</span>
+        <span id="verdict-line" class="verdict-line"></span>
+      </span>
+      <span class="verdict-more">Details ›</span>
+    </button>
+
+    <nav id="day-tabs" class="day-tabs" aria-label="Day"></nav>
+    <div class="time-row">
+      <span id="hour-label" class="hour-label">—</span>
+      <input id="hour-slider" type="range" min="0" max="23" value="13" step="1" aria-label="Time of day">
+    </div>
+  </div>
+
+  <!-- ── Layers sheet ─────────────────────────────────────────────────── -->
+  <div id="layers-sheet" class="sheet hidden" role="dialog" aria-label="Map layers">
+    <div class="sheet-panel">
+      <div class="sheet-head">
+        <h2>What the map shows</h2>
+        <button class="icon-btn sheet-x" aria-label="Close">✕</button>
+      </div>
+
+      <h3 class="group-head">Colour the map by</h3>
+      <div id="layer-chips" class="radio-list" role="radiogroup"></div>
+
+      <h3 class="group-head">Wind</h3>
+      <div class="switch-list">
+        <button id="wind-toggle" class="switch-row" aria-pressed="false">
+          <span class="sw-text"><b>Wind arrows</b><small>Standard barbs: direction and speed</small></span><i class="sw"></i></button>
+        <button id="flow-toggle" class="switch-row" aria-pressed="false">
+          <span class="sw-text"><b>Moving wind</b><small>Animated flow, like Windy</small></span><i class="sw"></i></button>
+        <button id="conv-toggle" class="switch-row" aria-pressed="false">
+          <span class="sw-text"><b>Convergence lines</b><small>Where winds meet and push air up</small></span><i class="sw"></i></button>
+      </div>
+
+      <h3 class="group-head">Flying</h3>
+      <div class="switch-list">
+        <button id="tk-btn" class="switch-row" aria-pressed="false">
+          <span class="sw-text"><b>Takeoffs</b><small>Ranked for the chosen day — #1 is best</small></span><i class="sw"></i></button>
+        <button id="routes-toggle" class="switch-row" aria-pressed="false">
+          <span class="sw-text"><b>Best routes</b><small>Suggested XC lines from the top 3 takeoffs</small></span><i class="sw"></i></button>
+        <button class="switch-row" data-ov="pilots" aria-pressed="false">
+          <span class="sw-text"><b>Live pilots</b><small>Gliders flying now (OGN)</small></span><i class="sw"></i></button>
+        <button class="switch-row" data-ov="kk7" aria-pressed="false">
+          <span class="sw-text"><b>Thermal hotspots</b><small>Where thermals were found before (KK7)</small></span><i class="sw"></i></button>
+        <button class="switch-row" data-ov="skyways" aria-pressed="false">
+          <span class="sw-text"><b>Skyways</b><small>Lines pilots fly most (KK7)</small></span><i class="sw"></i></button>
+      </div>
+
+      <h3 class="group-head">On the ground</h3>
+      <div class="switch-list">
+        <button class="switch-row" data-ov="stations" aria-pressed="false">
+          <span class="sw-text"><b>Wind stations</b><small>Measured wind right now</small></span><i class="sw"></i></button>
+        <button class="switch-row" data-ov="airspace" aria-pressed="false">
+          <span class="sw-text"><b>Airspace</b><small>Control zones and no-fly areas (needs a free key in Settings)</small></span><i class="sw"></i></button>
+        <button class="switch-row" data-ov="webcams" aria-pressed="false">
+          <span class="sw-text"><b>Webcams</b><small>Live views (needs a free key in Settings)</small></span><i class="sw"></i></button>
+      </div>
+
+      <h3 class="group-head">Background</h3>
+      <div id="base-seg" class="seg">
+        <button data-base="Satellite">Satellite</button>
+        <button data-base="Topo">Topographic</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Forecast sheet ───────────────────────────────────────────────── -->
+  <div id="fc-sheet" class="sheet hidden" role="dialog" aria-label="Forecast">
     <div class="sheet-panel fc-panel">
       <div class="sheet-head">
         <h2 id="fc-title">Forecast</h2>
         <button id="fc-close" class="icon-btn" aria-label="Close">✕</button>
       </div>
       <section id="summary" class="summary-card"></section>
+      <section id="detail" class="detail-grid"></section>
+      <div id="od-warn" class="od-warn" hidden></div>
+
+      <h3 class="group-head">Through the day <span class="sd-hint">— tap an hour</span></h3>
       <section class="charts">
         <div class="chart-wrap">
-          <canvas id="th-chart" class="th-chart" height="240"></canvas>
+          <canvas id="th-chart" class="th-chart" height="220"></canvas>
         </div>
         <div class="wind-wrap">
-          <canvas id="wind-chart" class="wind-chart" height="240" width="84"></canvas>
+          <canvas id="wind-chart" class="wind-chart" height="220" width="84"></canvas>
         </div>
       </section>
       <div id="chart-legend" class="legend"></div>
-      <section id="detail" class="detail-grid"></section>
-      <h3 class="sounding-head">Model agreement
-        <button id="cmp-load" class="chip-btn cmp-load">Compare models</button>
-      </h3>
-      <div id="cmp-table" class="cmp-table"></div>
 
-      <h3 class="sounding-head">Thermal metrics</h3>
-      <div id="thermal-metrics" class="thermal-metrics"></div>
-      <h3 class="sounding-head">Sounding <span class="sd-hint">— drag the line to read a level</span></h3>
-      <div class="sounding-wrap"><canvas id="sounding" class="sounding" height="210"></canvas></div>
-      <div id="sd-readout" class="sd-readout"></div>
+      <details class="more">
+        <summary>More detail <span class="sd-hint">— sounding, models, expert numbers</span></summary>
+
+        <h3 class="group-head">Thermal numbers</h3>
+        <div id="thermal-metrics" class="thermal-metrics"></div>
+
+        <h3 class="group-head">Sounding <span class="sd-hint">— drag up and down to read a height</span></h3>
+        <div class="sounding-wrap"><canvas id="sounding" class="sounding" height="210"></canvas></div>
+        <div id="sd-readout" class="sd-readout"></div>
+
+        <h3 class="group-head">Do the weather models agree?</h3>
+        <button id="cmp-load" class="wide-btn ghost">Compare 4 models</button>
+        <div id="cmp-table" class="cmp-table"></div>
+      </details>
+
       <p class="disclaimer">
-        Model guidance only — never a substitute for your own eyes, judgement and a proper
-        pre-flight check. Weather: <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a>
-        · hotspots: <a href="https://thermal.kk7.ch" target="_blank" rel="noopener">kk7</a>
+        A forecast, not a promise — always check the sky and the launch yourself.
+        Weather: <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a>
+        · hotspots: <a href="https://thermal.kk7.ch" target="_blank" rel="noopener">KK7</a>
         · pilots: <a href="https://live.glidernet.org" target="_blank" rel="noopener">OGN</a>.
       </p>
     </div>
   </div>
 
-  <!-- Location sheet -->
-  <div id="loc-sheet" class="sheet hidden" role="region" aria-label="Choose location">
+  <!-- ── Place sheet ──────────────────────────────────────────────────── -->
+  <div id="loc-sheet" class="sheet hidden" role="dialog" aria-label="Choose a place">
     <div class="sheet-panel">
       <div class="sheet-head">
-        <h2>Location</h2>
+        <h2>Choose a place</h2>
         <button id="loc-close" class="icon-btn" aria-label="Close">✕</button>
       </div>
       <div class="search-row">
-        <input id="search-input" type="search" placeholder="Search a place…" autocomplete="off" enterkeyhint="search">
+        <input id="search-input" type="search" placeholder="Search a town or takeoff…" autocomplete="off" enterkeyhint="search">
       </div>
       <div id="search-results" class="search-results"></div>
       <button id="use-gps" class="wide-btn">
-        <span>📍</span> Use my location
+        <span>📍</span> Use my position
       </button>
-      <h3 class="saved-head">Saved spots</h3>
+      <p class="key-note">Or close this and tap anywhere on the map.</p>
+      <h3 class="group-head">Saved places</h3>
       <div id="saved-list" class="saved-list"></div>
-
-      <h3 class="saved-head">Airspace &amp; webcam keys</h3>
-      <p class="key-note">Optional, free &amp; stored only on this device. Airspace (CTR / no-fly) needs an
-        <a href="https://www.openaip.net" target="_blank" rel="noopener">OpenAIP</a> key; webcams need a
-        <a href="https://api.windy.com/keys" target="_blank" rel="noopener">Windy</a> key. Then enable them in the map's layers menu.</p>
-      <div class="key-row"><input id="openaip-key" type="text" placeholder="OpenAIP API key" autocomplete="off" spellcheck="false"></div>
-      <div class="key-row"><input id="windy-key" type="text" placeholder="Windy Webcams API key" autocomplete="off" spellcheck="false"></div>
-      <button id="keys-save" class="wide-btn ghost">Save keys</button>
-
-      <h3 class="saved-head">Local airspace file</h3>
-      <p class="key-note">No key? Drop in the OpenAir (<code>.txt</code>/<code>.oa</code>) or GeoJSON file your
-        national association publishes. It's parsed on-device, stored offline, drawn on the map and used in the
-        task cross-section.</p>
-      <div id="as-drop" class="as-drop">
-        <span>Drop a file here, or</span>
-        <button id="as-pick" class="chip-btn">Choose file</button>
-        <input id="as-file" type="file" accept=".txt,.oa,.air,.openair,.json,.geojson" hidden>
-      </div>
-      <div class="as-row">
-        <span id="as-status" class="as-status">No local airspace loaded</span>
-        <button id="as-clear" class="chip-btn" hidden>Clear</button>
-      </div>
-      <!-- model selector lives in the top bar -->
-
     </div>
   </div>
 
-  <script type="module" src="app.js?v=20"></script>
+  <!-- ── Settings sheet ───────────────────────────────────────────────── -->
+  <div id="set-sheet" class="sheet hidden" role="dialog" aria-label="Settings">
+    <div class="sheet-panel">
+      <div class="sheet-head">
+        <h2>Settings</h2>
+        <button class="icon-btn sheet-x" aria-label="Close">✕</button>
+      </div>
+
+      <h3 class="group-head">Display</h3>
+      <div class="switch-list">
+        <button id="sun-btn" class="switch-row" aria-pressed="false">
+          <span class="sw-text"><b>Bright sunlight mode</b><small>Black on white, easier to read outside</small></span><i class="sw"></i></button>
+      </div>
+      <div class="set-row">
+        <span>Units</span>
+        <div id="units-seg" class="seg small">
+          <button data-units="metric">m · km/h</button>
+          <button data-units="imperial">ft · kt</button>
+        </div>
+      </div>
+
+      <h3 class="group-head">Weather model</h3>
+      <p class="key-note">"Auto" picks the best model for where you are. Change it only to cross-check.</p>
+      <select id="model-select" class="select" aria-label="Weather model"></select>
+
+      <h3 class="group-head">Airspace file</h3>
+      <p class="key-note">Add the OpenAir (.txt) or GeoJSON file from your national association.
+        It stays on this phone, works offline, and shows on the map and in the task profile.</p>
+      <div id="as-drop" class="as-drop">
+        <button id="as-pick" class="chip-btn">Choose file</button>
+        <span class="as-or">or drop it here</span>
+        <input id="as-file" type="file" accept=".txt,.oa,.air,.openair,.json,.geojson" hidden>
+      </div>
+      <div class="as-row">
+        <span id="as-status" class="as-status">No airspace file</span>
+        <button id="as-clear" class="chip-btn" hidden>Remove</button>
+      </div>
+
+      <h3 class="group-head">Free keys (optional)</h3>
+      <p class="key-note">Only needed for the online airspace map
+        (<a href="https://www.openaip.net" target="_blank" rel="noopener">OpenAIP</a>) and webcams
+        (<a href="https://api.windy.com/keys" target="_blank" rel="noopener">Windy</a>). Stored only on this phone.</p>
+      <div class="key-row"><input id="openaip-key" type="text" placeholder="OpenAIP key" autocomplete="off" spellcheck="false"></div>
+      <div class="key-row"><input id="windy-key" type="text" placeholder="Windy webcams key" autocomplete="off" spellcheck="false"></div>
+      <button id="keys-save" class="wide-btn ghost">Save keys</button>
+    </div>
+  </div>
+
+  <script type="module" src="app.js?v=21"></script>
 </body>
 </html>

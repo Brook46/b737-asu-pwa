@@ -5,10 +5,10 @@
 // KK7 (thermal.kk7.ch) publishes thermal-hotspot and skyways tiles for free
 // hotlinking with a `src=` attribution parameter, CORS `*`, TMS tile scheme.
 
-import { fetchPilots, typeColor, TYPE_NAMES, SOARING_TYPES, ageLabel } from './pilots.js?v=20';
-import { fetchStations, windColor, ageMin } from './stations.js?v=20';
-import { fetchWebcams, hasKey as hasWindyKey } from './webcams.js?v=20';
-import { alt as fmtAlt, wind as fmtWind, climb as fmtClimb } from './units.js?v=20';
+import { fetchPilots, typeColor, TYPE_NAMES, SOARING_TYPES, ageLabel } from './pilots.js?v=21';
+import { fetchStations, windColor, ageMin } from './stations.js?v=21';
+import { fetchWebcams, hasKey as hasWindyKey } from './webcams.js?v=21';
+import { alt as fmtAlt, wind as fmtWind, climb as fmtClimb } from './units.js?v=21';
 
 const OPENAIP_KEY_LS = 'xcsky.openaipKey';
 export function hasOpenaipKey() { return !!localStorage.getItem(OPENAIP_KEY_LS); }
@@ -24,10 +24,10 @@ const BASES = {
 };
 const OVERLAYS = {
   // KK7 serves TMS-scheme tiles (y counts from the south) — hence tms:true.
-  'Thermal hotspots (KK7)': () => L.tileLayer(
+  kk7: () => L.tileLayer(
     `https://thermal.kk7.ch/tiles/thermals_all_all/{z}/{x}/{y}.png?src=${SRC}`,
     { attribution: 'thermal.kk7.ch', tms: true, maxNativeZoom: 12, maxZoom: 18, opacity: 0.8 }),
-  'Skyways (KK7)': () => L.tileLayer(
+  skyways: () => L.tileLayer(
     `https://thermal.kk7.ch/tiles/skyways_all_all/{z}/{x}/{y}.png?src=${SRC}`,
     { attribution: 'thermal.kk7.ch', tms: true, maxNativeZoom: 12, maxZoom: 18, opacity: 0.8 }),
 };
@@ -43,6 +43,39 @@ let onPickCb = null;
 let wsLayer = null, wsTimer = null;   // wind stations (Pioupiou)
 let wcLayer = null;                    // webcams (Windy)
 let airspaceLayer = null;              // airspace tiles (OpenAIP)
+const bases = {}, overlays = {};
+let baseName = null;
+
+/** 'Satellite' | 'Topo' */
+export function setBase(name) {
+  if (!bases[name]) name = 'Satellite';
+  if (baseName && bases[baseName]) map.removeLayer(bases[baseName]);
+  bases[name].addTo(map);
+  bases[name].bringToBack();
+  baseName = name;
+  localStorage.setItem('xcsky.base', name);
+}
+export function getBase() { return baseName; }
+
+export function overlayOn(key) { return !!(map && overlays[key] && map.hasLayer(overlays[key])); }
+
+/**
+ * Turn an overlay on/off. Returns false (and leaves it off) when it needs an
+ * API key the pilot hasn't entered yet — the app then shows where to add it.
+ */
+export function setOverlay(key, on) {
+  const layer = overlays[key];
+  if (!map || !layer) return false;
+  if (on && key === 'webcams' && !hasWindyKey()) { needKey('webcams'); return false; }
+  if (on && key === 'airspace' && !hasOpenaipKey()) { needKey('airspace'); return false; }
+  if (on) map.addLayer(layer); else map.removeLayer(layer);
+  localStorage.setItem(`xcsky.ov.${key}`, on ? '1' : '0');
+  if (key === 'pilots') on ? startPolling() : stopPolling();
+  if (key === 'stations') on ? startStations() : stopStations();
+  if (key === 'webcams' && on) refreshWebcams();
+  if (!on && key === 'pilots') document.dispatchEvent(new CustomEvent('pilots', { detail: { count: 0, total: 0, off: true } }));
+  return true;
+}
 
 export function getMap() { return map; }
 export function getSoaringOnly() { return soaringOnly; }
@@ -57,27 +90,30 @@ export function initMainMap(containerId, { center, onPick }) {
     attributionControl: true,
     fadeAnimation: false,
   }).setView([center.lat, center.lon], 10);
-  L.control.zoom({ position: 'bottomright' }).addTo(map);
 
-  const bases = {}, overlays = {};
+  // Base maps and overlays are switched from the app's own Layers sheet
+  // (setBase / setOverlay below) — one place, plain words, no Leaflet menu.
   for (const [name, make] of Object.entries(BASES)) bases[name] = make();
   for (const [name, make] of Object.entries(OVERLAYS)) overlays[name] = make();
-  bases.Satellite.addTo(map);
-
-  pilotLayer = L.layerGroup().addTo(map);
-  overlays['Live pilots (OGN)'] = pilotLayer;
-
-  // Extra data overlays (off by default). Airspace + webcams need a free key.
+  pilotLayer = L.layerGroup();
   wsLayer = L.layerGroup();
-  overlays['Wind stations'] = wsLayer;
   wcLayer = L.layerGroup();
-  overlays['Webcams'] = wcLayer;
   airspaceLayer = L.tileLayer(airspaceUrl(), {
     attribution: 'Airspace © OpenAIP', maxZoom: 14, opacity: 0.9, tileSize: 256,
   });
-  overlays['Airspace (CTR/NFZ)'] = airspaceLayer;
+  overlays.pilots = pilotLayer;
+  overlays.stations = wsLayer;
+  overlays.webcams = wcLayer;
+  overlays.airspace = airspaceLayer;
 
-  L.control.layers(bases, overlays, { collapsed: true, position: 'topright' }).addTo(map);
+  setBase(localStorage.getItem('xcsky.base') || 'Satellite');
+  for (const key of Object.keys(overlays)) {
+    const saved = localStorage.getItem(`xcsky.ov.${key}`);
+    const on = saved == null ? key === 'pilots' : saved === '1';   // live pilots on by default
+    if (!on) continue;
+    if ((key === 'webcams' && !hasWindyKey()) || (key === 'airspace' && !hasOpenaipKey())) continue;
+    setOverlay(key, true);
+  }
 
   setSpot(center);
   map.on('click', (e) => {
@@ -90,28 +126,12 @@ export function initMainMap(containerId, { center, onPick }) {
     if (map.hasLayer(wsLayer)) refreshStations();
     if (map.hasLayer(wcLayer)) refreshWebcams();
   });
-  map.on('overlayadd', (e) => {
-    if (e.layer === pilotLayer) startPolling();
-    else if (e.layer === wsLayer) startStations();
-    else if (e.layer === wcLayer) {
-      if (!hasWindyKey()) { map.removeLayer(wcLayer); needKey('webcams'); }
-      else refreshWebcams();
-    } else if (e.layer === airspaceLayer && !hasOpenaipKey()) {
-      map.removeLayer(airspaceLayer); needKey('airspace');
-    }
-  });
-  map.on('overlayremove', (e) => {
-    if (e.layer === pilotLayer) stopPolling();
-    else if (e.layer === wsLayer) stopStations();
-  });
-
   // Full-viewport container: settle the tile grid once layout is final.
   const el = document.getElementById(containerId);
   const settle = () => map && map.invalidateSize({ animate: false });
   if (window.ResizeObserver && el) new ResizeObserver(settle).observe(el);
   [120, 400].forEach((t) => setTimeout(settle, t));
 
-  startPolling();
   return map;
 }
 
