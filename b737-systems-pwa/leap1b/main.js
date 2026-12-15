@@ -33,4 +33,8 @@ document.getElementById('fb-3d')?.addEventListener('click', () => {
   location.hash = 'live-3d'; location.reload();
 });
 if (why) showFallback(why);
-else import('./engine.js?v=7').catch((e) => { console.error(e); showFallback('engine failed to start'); });
+else import('./engine.js?v=8').catch((e) => { console.error(e); showFallback('engine failed to start'); });
+
+// Use 737 NG Inside's offline cache even when this page is opened straight from a link (from WhatsApp, say),
+// so the model is downloaded once, not on every visit.
+if ('serviceWorker' in navigator && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) navigator.serviceWorker.register('../sw.js', { scope: '../' }).catch(() => {});

@@ -3,10 +3,10 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
-import { buildStandIn } from './standin.js?v=6';
-import { createLook, SECTIONS, LAYER_PICK } from './look.js?v=6';
-import { initFeatures } from './features.js?v=6';
-import { createAudio } from './audio.js?v=6';
+import { buildStandIn } from './standin.js?v=7';
+import { createLook, SECTIONS, LAYER_PICK } from './look.js?v=7';
+import { initFeatures } from './features.js?v=7';
+import { createAudio } from './audio.js?v=7';
 
 const $ = (id) => document.getElementById(id);
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -69,7 +69,7 @@ scene.add(key, rim, fill);
 
 // effects module: optional, written by another builder against FX_API.md
 let FXm = null;
-try { FXm = await import('./fx.js?v=6'); if (!FXm?.createExhaust) throw new Error('fx.js has no createExhaust'); }
+try { FXm = await import('./fx.js?v=7'); if (!FXm?.createExhaust) throw new Error('fx.js has no createExhaust'); }
 catch (e) { FXm = null; console.info('fx.js not available, using built-in effects:', e?.message || e); }
 
 // ---------- state ----------
@@ -110,6 +110,19 @@ fetch('data/parts.json').then((r) => r.json()).then((d) => { partsData = d; }).c
 scene.add(root);
 root.updateMatrixWorld(true);
 const engineRoot = findNode('LEAP1B_WEB') || root;
+// The light model's simplification left a few stray triangles on the pylon that stick up as a green spike (it reaches 2.57 m;
+// the real pylon tops out at 1.60 m, as in the detailed model). Collapse every pylon triangle with a corner above 1.62 m.
+if (S.webSrc === 'light') root.traverse((o) => {
+  if (!o.isMesh || !/pylon/i.test(o.name) || !o.geometry.index) return;
+  const g = o.geometry, p = g.attributes.position, idx = g.index, m = o.matrixWorld.elements;
+  const wy = (i) => m[1] * p.getX(i) + m[5] * p.getY(i) + m[9] * p.getZ(i) + m[13];
+  let n = 0;
+  for (let t = 0; t < idx.count; t += 3) {
+    const a = idx.getX(t), b = idx.getX(t + 1), c = idx.getX(t + 2);
+    if (wy(a) > 1.62 || wy(b) > 1.62 || wy(c) > 1.62) { idx.setX(t + 1, a); idx.setX(t + 2, a); n++; }
+  }
+  if (n) { idx.needsUpdate = true; g.computeBoundingBox(); g.computeBoundingSphere(); console.info('removed', n, 'stray pylon triangles from the light model'); }
+});
 
 for (const id of SECTIONS) { const n = findNode(id); if (n) S.secs[id] = n; else console.warn('missing section node', id); }
 const stack = STACK.filter((s) => S.secs[s]);
@@ -796,8 +809,25 @@ function renderFrame() {
 }
 
 const clock = new THREE.Clock(); let raf = 0, onScreen = true, tabOn = !document.hidden, lost = false, slow = 0;
-function frame() {
+// Battery: draw only while something moves. With the engine stopped and nothing animating, the loop stops a few seconds
+// after the last touch and starts again on the next one. On iPhone and iPad it also draws at most 30 frames a second.
+const FPS_CAP = IOS ? 1000 / 30 - 2 : 0;
+let awakeUntil = performance.now() + 4000, lastDraw = 0;
+function idleNow(now) {
+  return now > awakeUntil && S.engine === 'off' && S.N2 < 0.001 && cur.N1 < 0.001 && cur.egt < 2 && cur.glow < 0.01
+    && !S.tweens.length && !S.scrubbing && !features.busy() && features.revK() < 0.001 && Math.abs(S.exK - (S.exploded ? 1 : 0)) < 0.002;
+}
+function wake(sec = 3) {
+  awakeUntil = Math.max(awakeUntil, performance.now() + sec * 1000);
+  if (!raf && onScreen && tabOn && !lost) { clock.getDelta(); raf = requestAnimationFrame(frame); }
+}
+for (const ev of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchstart', 'click', 'input', 'change']) addEventListener(ev, () => wake(), { passive: true, capture: true });
+controls.addEventListener('change', () => wake());
+addEventListener('resize', () => wake(1));
+function frame(now = performance.now()) {
   raf = requestAnimationFrame(frame);
+  if (FPS_CAP && now - lastDraw < FPS_CAP) return;
+  lastDraw = now;
   // real time even on a slow device: a long frame is simulated in small steps instead of being cut short
   // (capping it at 0.1 s made a start crawl, and look stuck, whenever the frame rate fell below 10)
   const dtAll = Math.min(clock.getDelta(), 0.5), nSub = Math.ceil(dtAll / 0.05), dt = dtAll / Math.max(1, nSub);
@@ -806,11 +836,12 @@ function frame() {
   renderFrame();
   // adaptive resolution: step the pixel ratio down if frames stay slow
   const ms = performance.now() - t0; stats.ms = stats.ms * 0.95 + ms * 0.05; stats.frames++;
-  if (!S.manual && stats.frames > 90 && dtAll > 0.019 && pr > 1) { if (++slow > 45) { pr = Math.max(1, pr - 0.25); slow = 0; resize(); } } else slow = Math.max(0, slow - 1);
+  if (!S.manual && stats.frames > 90 && dtAll > (FPS_CAP ? 0.045 : 0.019) && pr > 1) { if (++slow > 45) { pr = Math.max(1, pr - 0.25); slow = 0; resize(); } } else slow = Math.max(0, slow - 1);
+  if (!S.manual && idleNow(performance.now())) { cancelAnimationFrame(raf); raf = 0; } // the last frame is on screen; sleep until a touch
 }
 function sync() {
   const go = onScreen && tabOn && !lost;
-  if (go && !raf) { clock.getDelta(); raf = requestAnimationFrame(frame); audio.suspend(false); }
+  if (go && !raf) { clock.getDelta(); wake(1); audio.suspend(false); }
   else if (!go && raf) { cancelAnimationFrame(raf); raf = 0; audio.suspend(true); }
 }
 document.addEventListener('visibilitychange', () => { tabOn = !document.hidden; sync(); });

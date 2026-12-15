@@ -11,10 +11,10 @@
 // Rules checked against FCOM Rev 57 SP.16 (pages cited inline). Study aid:
 // the FCOM and the operator's de-icing programme govern.
 
-import { SUPPLEMENTARY } from './supplementary.js?v=72';
-import { nav, loadNav } from './navdb.js?v=72';
-import { fetchMetar, parseMetar, ageMin, summary } from './metar.js?v=72';
-import { relatedFor, procLink } from './supp-procs.js?v=72';
+import { SUPPLEMENTARY } from './supplementary.js?v=73';
+import { nav, loadNav } from './navdb.js?v=73';
+import { fetchMetar, parseMetar, ageMin, summary } from './metar.js?v=73';
+import { relatedFor, procLink } from './supp-procs.js?v=73';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (x) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[x]);
 const SP16 = SUPPLEMENTARY[0];
