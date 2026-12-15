@@ -13,9 +13,9 @@
 // Scrubbing time re-renders all three from the cached grid — no refetch.
 // timezone=auto is per-point, so rendering looks hours up by local ISO string.
 
-import { lclAgl, wStar, climbRate, dryThermalTopMSL, STD_HEIGHT } from './soaring.js?v=21';
-import { fetchRetry } from './meteo.js?v=21';
-import * as Store from './store.js?v=21';
+import { lclAgl, wStar, climbRate, dryThermalTopMSL, STD_HEIGHT } from './soaring.js?v=22';
+import { fetchRetry } from './meteo.js?v=22';
+import * as Store from './store.js?v=22';
 
 const COLS = 9, ROWS = 7;
 const PAD = 0.16;            // fetch this fraction beyond the viewport each side
@@ -272,6 +272,19 @@ function xcPotential(p, dayKey) {
     km += Math.min(30, Math.max(5, (11 + d.climb * 5 + (d.wind || 0) * 0.35) * 0.7));
   }
   return km;
+}
+
+/**
+ * Strongest XC grid cells for a day — the fallback "where" when the area has
+ * no takeoffs in the database. → [{lat, lon, elev, km}] best first.
+ */
+export function bestCells(dayKey, n = 3) {
+  if (!cache || !cache.points.length) return [];
+  return cache.points
+    .filter((p) => p.elev !== 0)          // Open-Meteo gives exactly 0 over the sea
+    .map((p) => ({ lat: p.lat, lon: p.lon, elev: p.elev, km: xcPotential(p, dayKey) }))
+    .sort((a, b) => b.km - a.km)
+    .slice(0, n);
 }
 
 function fieldColor(layer, d) {

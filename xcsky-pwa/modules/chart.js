@@ -5,8 +5,8 @@
 // Pure canvas, no library. Retina-aware. Colours come from CSS variables so the
 // charts follow the app theme.
 
-import { deriveHour } from './soaring.js?v=21';
-import { altNum, altUnit } from './units.js?v=21';
+import { deriveHour } from './soaring.js?v=22';
+import { altNum, altUnit } from './units.js?v=22';
 
 /** Lift colour ramp: net climb (m/s) → CSS colour. Blue(weak)→green→gold→red(strong). */
 export function liftColor(net) {

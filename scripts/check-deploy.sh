@@ -79,6 +79,7 @@ check "sky-club orbits.js" "$BASE/sky-club-pwa/modules/orbits.js"
 echo "== Cloudflare worker =="
 check "worker /healthz"    "$WORKER/healthz"
 check "worker /taf KJFK"   "$WORKER/taf?icao=KJFK"
+check "worker /pge (Sky Monkeys takeoffs)" "$WORKER/pge?n=46.7&s=46.6&e=8.1&w=7.9&limit=5"
 
 if [ "$FAIL" = "0" ]; then
   echo "ALL CHECKS PASSED"

@@ -5,10 +5,10 @@
 // KK7 (thermal.kk7.ch) publishes thermal-hotspot and skyways tiles for free
 // hotlinking with a `src=` attribution parameter, CORS `*`, TMS tile scheme.
 
-import { fetchPilots, typeColor, TYPE_NAMES, SOARING_TYPES, ageLabel } from './pilots.js?v=21';
-import { fetchStations, windColor, ageMin } from './stations.js?v=21';
-import { fetchWebcams, hasKey as hasWindyKey } from './webcams.js?v=21';
-import { alt as fmtAlt, wind as fmtWind, climb as fmtClimb } from './units.js?v=21';
+import { fetchPilots, typeColor, TYPE_NAMES, SOARING_TYPES, ageLabel } from './pilots.js?v=22';
+import { fetchStations, windColor, ageMin } from './stations.js?v=22';
+import { fetchWebcams, hasKey as hasWindyKey } from './webcams.js?v=22';
+import { alt as fmtAlt, wind as fmtWind, climb as fmtClimb } from './units.js?v=22';
 
 const OPENAIP_KEY_LS = 'xcsky.openaipKey';
 export function hasOpenaipKey() { return !!localStorage.getItem(OPENAIP_KEY_LS); }
@@ -89,7 +89,7 @@ export function initMainMap(containerId, { center, onPick }) {
     zoomControl: false,                       // phone: pinch instead; declutter
     attributionControl: true,
     fadeAnimation: false,
-  }).setView([center.lat, center.lon], 10);
+  }).setView([center.lat, center.lon], 9);   // wide enough to compare launches for XC
 
   // Base maps and overlays are switched from the app's own Layers sheet
   // (setBase / setOverlay below) — one place, plain words, no Leaflet menu.
@@ -144,7 +144,7 @@ export function setSpot(p) {
 
 export function flyTo(p, zoom) {
   if (!map) return;
-  map.setView([p.lat, p.lon], zoom || Math.max(map.getZoom(), 10));
+  map.setView([p.lat, p.lon], zoom || 9);
   setSpot(p);
 }
 

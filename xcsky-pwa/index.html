@@ -18,7 +18,7 @@
   <link href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" rel="stylesheet">
   <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
-  <link rel="stylesheet" href="app.css?v=21">
+  <link rel="stylesheet" href="app.css?v=22">
 </head>
 <body>
   <!-- The map IS the app -->
@@ -55,12 +55,6 @@
 
   <!-- ── The two things you do: find where to fly, or plan a task ────── -->
   <div class="actions">
-    <button id="rec-btn" class="action-btn" aria-pressed="false">
-      <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
-        <path d="M12 3l2.1 4.7 5.1.5-3.9 3.4 1.2 5-4.5-2.7-4.5 2.7 1.2-5L4.8 8.2l5.1-.5z"/>
-      </svg>
-      Where to fly
-    </button>
     <button id="plan-btn" class="action-btn" aria-pressed="false">
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
         <circle cx="5.5" cy="18.5" r="2.4"/><circle cx="18.5" cy="5.5" r="2.4"/>
@@ -72,16 +66,6 @@
 
   <!-- Status / error banner -->
   <div id="status" class="status hidden"></div>
-
-  <!-- "Where to fly" result -->
-  <div id="rec-toast" class="rec-toast hidden">
-    <button id="rec-clear" class="rec-clear" aria-label="Close">✕</button>
-    <div class="rec-toast-body"></div>
-    <div id="rec-opts" class="rec-opts"></div>
-    <div id="rec-strategy" class="rec-strategy"></div>
-    <canvas id="rec-xsec" class="rec-xsec" height="118"></canvas>
-    <div id="rec-speed-legend" class="rec-speed-legend"></div>
-  </div>
 
   <!-- Task cross-section (plan mode) -->
   <div id="task-panel" class="task-panel hidden">
@@ -134,21 +118,33 @@
     </div>
     <div id="legend" class="legend"></div>
 
-    <!-- The answer, in words. Tap for the full forecast. -->
-    <button id="verdict" class="verdict" aria-label="Open the forecast for this place">
-      <span id="verdict-score" class="verdict-score">—</span>
-      <span class="verdict-text">
-        <span id="verdict-head" class="verdict-head">Loading forecast…</span>
-        <span id="verdict-line" class="verdict-line"></span>
-      </span>
-      <span class="verdict-more">Details ›</span>
-    </button>
+    <!-- WEEK: the main answer — which day, when, where -->
+    <section id="week" class="week">
+      <div class="week-head">
+        <span class="week-title">Best days for XC</span>
+        <span id="week-area" class="week-area">in the map area</span>
+      </div>
+      <div id="week-list" class="week-list">
+        <div class="week-empty">Loading the week…</div>
+      </div>
+    </section>
 
-    <nav id="day-tabs" class="day-tabs" aria-label="Day"></nav>
-    <div class="time-row">
-      <span id="hour-label" class="hour-label">—</span>
-      <input id="hour-slider" type="range" min="0" max="23" value="13" step="1" aria-label="Time of day">
-    </div>
+    <!-- DAY: the plan for one day -->
+    <section id="day-card" class="day-card hidden">
+      <div class="dc-top">
+        <button id="day-back" class="chip-btn">‹ Week</button>
+        <span id="dc-title" class="dc-title"></span>
+        <span id="dc-score" class="dc-score"></span>
+      </div>
+      <div id="dc-plan" class="dc-plan"></div>
+      <div id="dc-why" class="dc-why"></div>
+      <div id="dc-alts" class="dc-alts"></div>
+      <div class="time-row">
+        <span id="hour-label" class="hour-label">—</span>
+        <input id="hour-slider" type="range" min="0" max="23" value="13" step="1" aria-label="Time of day">
+        <button id="dc-forecast" class="chip-btn">Forecast</button>
+      </div>
+    </section>
   </div>
 
   <!-- ── Layers sheet ─────────────────────────────────────────────────── -->
@@ -318,6 +314,6 @@
     </div>
   </div>
 
-  <script type="module" src="app.js?v=21"></script>
+  <script type="module" src="app.js?v=22"></script>
 </body>
 </html>
