@@ -36,6 +36,7 @@
   --track:   rgba(0,0,0,0.16);
   --accent:  #0060df;
   --terrain: rgba(92,60,26,0.85);
+  --cloudline: rgba(55,65,85,0.85);
 }
 :root[data-theme="sun"] .chip-btn,
 :root[data-theme="sun"] .day-tab,
@@ -554,9 +555,9 @@ button { font-family: inherit; color: inherit; cursor: pointer; }
 .week-row.best { border-color: #f2c14e; box-shadow: inset 0 0 0 1px #f2c14e; }
 .wr-day { font-size: .86rem; font-weight: 700; white-space: nowrap; }
 .wr-badge { font-style: normal; color: #f2c14e; }
-.wr-mid { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: .84rem; }
-.wr-where { font-weight: 600; }
-.wr-when { color: var(--muted); }
+.wr-mid { min-width: 0; display: grid; font-size: .84rem; line-height: 1.25; }
+.wr-where { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wr-when { color: var(--muted); font-size: .74rem; white-space: nowrap; }
 .wr-none { color: var(--muted); }
 .wr-km { text-align: right; font-size: 1.05rem; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .wr-km small { font-size: .62rem; font-weight: 600; color: var(--muted); }
@@ -659,3 +660,51 @@ details.more .group-head:first-of-type { margin-top: 2px; }
 .alt-title { font-size: .66rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; padding: 2px 6px 0; }
 .seg button { white-space: nowrap; }
 .rec-sub { font-size: .76rem; color: var(--muted); }
+
+/* ── Air column (side of the map) ─────────────────────────────────── */
+.alt-bar.col { width: 136px; padding: 6px 6px 6px 8px; gap: 2px; display: block; }
+.alt-bar.folded { padding: 0; display: block; }
+.col-open { min-height: 40px; padding: 0 12px; font-size: .8rem; font-weight: 700; color: var(--ink); background: transparent; border: 0; }
+.col-head { display: flex; align-items: center; justify-content: space-between; font-size: .72rem; }
+.col-x { width: 28px; height: 28px; border: 0; background: transparent; color: var(--muted); font-size: .8rem; }
+.col-where { font-size: .62rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 4px; }
+.col-body { position: relative; margin: 6px 0 4px 26px; border-left: 1px solid var(--line); }
+.col-tick { position: absolute; left: -26px; width: 26px; height: 0; border-top: 1px dashed rgba(140,150,170,.25); font-style: normal; }
+.col-tick b { position: absolute; right: 3px; top: -6px; font-size: .55rem; font-weight: 600; color: var(--muted); }
+.col-ground { position: absolute; left: 0; width: 22px; background: var(--terrain, rgba(92,72,54,.75)); border-top: 2px solid rgba(170,140,105,.95); }
+.col-band { position: absolute; left: 0; width: 22px; border-radius: 3px 3px 0 0; box-shadow: 0 0 0 1px rgba(0,0,0,.25); }
+.col-cloud {
+  position: absolute; left: -4px; width: 32px; border-radius: 12px 14px 6px 6px;
+  background: radial-gradient(circle at 30% 35%, #fff 0 38%, transparent 40%),
+              radial-gradient(circle at 68% 30%, #fff 0 42%, transparent 44%),
+              linear-gradient(#fff, #dfe5ee);
+  box-shadow: 0 1px 0 1px rgba(60,70,90,.35), 0 2px 6px rgba(0,0,0,.35);
+}
+.col-mark { position: absolute; left: 25px; transform: translateY(-50%); font-size: .56rem; z-index: 2; padding: 0 2px; border-radius: 3px; background: var(--card); font-weight: 700; white-space: nowrap; color: var(--ink); text-shadow: 0 0 3px var(--card); }
+.col-mark.cu { color: var(--ink); }
+.col-wind {
+  position: absolute; right: -6px; transform: translateY(-50%);
+  display: flex; align-items: center; gap: 1px; padding: 0 2px; min-height: 30px;
+  background: transparent; border: 1px solid transparent; border-radius: 8px; color: var(--ink);
+}
+.col-wind span { font-size: .62rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.col-wind svg { width: 26px; height: 26px; }
+.col-wind.active { border-color: var(--accent); background: rgba(94,194,255,.14); }
+.col-foot { font-size: .62rem; color: var(--muted); }
+body.planning .alt-bar, body.drawing .alt-bar { display: none; }
+
+/* ── flying area ──────────────────────────────────────────────────── */
+.area-chip {
+  min-height: 34px; padding: 0 12px; border-radius: 999px; max-width: 58%;
+  border: 1px solid #f2c14e; background: rgba(242,193,78,.12); color: var(--ink);
+  font-size: .78rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.week-head { align-items: center; }
+.area-now { display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 8px 10px; margin-bottom: 8px; border-radius: 10px; background: var(--card-2); font-weight: 600; font-size: .88rem; }
+.area-now.hidden { display: none; }
+.search-item small { display: block; font-size: .72rem; color: var(--muted); font-weight: 400; }
+#draw-bar { bottom: 12px; }
+body.drawing .dock, body.drawing .actions, body.drawing .alt-bar { display: none !important; }
+.leaflet-container.drawing { cursor: crosshair; }
+#draw-done:disabled { opacity: .45; }

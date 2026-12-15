@@ -18,7 +18,7 @@
   <link href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" rel="stylesheet">
   <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
-  <link rel="stylesheet" href="app.css?v=23">
+  <link rel="stylesheet" href="app.css?v=24">
 </head>
 <body>
   <!-- The map IS the app -->
@@ -81,6 +81,15 @@
   </div>
 
   <!-- Plan-mode bar -->
+  <div id="draw-bar" class="plan-bar hidden">
+    <div class="plan-info"><span id="draw-stats" class="plan-stats">Tap the map to mark the corners of your area</span></div>
+    <div class="plan-ctrls">
+      <button id="draw-undo" class="chip-btn">Undo</button>
+      <button id="draw-cancel" class="chip-btn">Cancel</button>
+      <button id="draw-done" class="chip-btn primary">Done</button>
+    </div>
+  </div>
+
   <div id="plan-bar" class="plan-bar hidden">
     <div class="plan-info">
       <span id="plan-stats" class="plan-stats">Tap the map to add turnpoints</span>
@@ -122,7 +131,7 @@
     <section id="week" class="week">
       <div class="week-head">
         <span class="week-title">Best days for XC</span>
-        <span id="week-area" class="week-area">in the map area</span>
+        <button id="area-btn" class="area-chip"><span id="area-name">Map view</span> ▾</button>
       </div>
       <div id="week-list" class="week-list">
         <div class="week-empty">Loading the week…</div>
@@ -266,6 +275,31 @@
     </div>
   </div>
 
+  <!-- ── Area sheet: where do you want to fly ─────────────────────────── -->
+  <div id="area-sheet" class="sheet hidden" role="dialog" aria-label="Flying area">
+    <div class="sheet-panel">
+      <div class="sheet-head">
+        <h2>Where do you want to fly?</h2>
+        <button class="icon-btn sheet-x" aria-label="Close">✕</button>
+      </div>
+      <p class="key-note">Pick a country or region, draw an area on the map, or both —
+        then only where they overlap counts (e.g. Israel, then draw just the north).</p>
+
+      <h3 class="group-head">Country or region</h3>
+      <div id="area-region-now" class="area-now hidden"></div>
+      <div class="search-row">
+        <input id="area-search" type="search" placeholder="Israel, Northern District, Valais…" autocomplete="off" enterkeyhint="search">
+      </div>
+      <div id="area-results" class="search-results"></div>
+
+      <h3 class="group-head">Draw on the map</h3>
+      <div id="area-drawn-now" class="area-now hidden"></div>
+      <button id="area-draw" class="wide-btn">✏️ Draw my area</button>
+
+      <button id="area-clear" class="wide-btn ghost">Use whatever the map shows</button>
+    </div>
+  </div>
+
   <!-- ── Settings sheet ───────────────────────────────────────────────── -->
   <div id="set-sheet" class="sheet hidden" role="dialog" aria-label="Settings">
     <div class="sheet-panel">
@@ -314,6 +348,6 @@
     </div>
   </div>
 
-  <script type="module" src="app.js?v=23"></script>
+  <script type="module" src="app.js?v=24"></script>
 </body>
 </html>

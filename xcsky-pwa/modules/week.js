@@ -11,9 +11,9 @@
 //
 // Pure computation over the loaded weather grid — no network here.
 
-import { sampleAt, gridReady, bestCells } from './grid.js?v=23';
-import { rankSitesForDay } from './takeoffs.js?v=23';
-import { recommendRoute, xcScore5, bearingLabel } from './recommend.js?v=23';
+import { sampleAt, gridReady, bestCells } from './grid.js?v=24';
+import { rankSitesForDay } from './takeoffs.js?v=24';
+import { recommendRoute, xcScore5, bearingLabel } from './recommend.js?v=24';
 
 const HOURS = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19];
 const MAX_LAUNCH_WIND = 28;   // km/h — above this a paraglider launch isn't sensible
@@ -67,12 +67,13 @@ function planFrom(start, dayKey) {
  * @returns [{dayKey, date, score, label, launch:{name,lat,lon,link?}, alternatives,
  *            window:[from,to], launchHour, km, heading, peakClimb, top, wind, route}]
  */
-export function planWeek(sites, days) {
+export function planWeek(sites, days, inside = null) {
   if (!gridReady()) return [];
-  return days.map((day) => planDay(sites, day));
+  const here = inside ? sites.filter((s) => inside(s.lat, s.lon)) : sites;
+  return days.map((day) => planDay(here, day, inside));
 }
 
-function planDay(sites, day) {
+function planDay(sites, day, inside) {
   const { dayKey, date } = day;
   let candidates;
   if (sites.length) {
@@ -84,7 +85,7 @@ function planDay(sites, day) {
       launchScore: r.score, reason: r.reason, real: true,
     }));
   } else {
-    candidates = bestCells(dayKey, 3).map((c) => ({
+    candidates = bestCells(dayKey, 3, inside).map((c) => ({
       name: null, lat: c.lat, lon: c.lon, launchScore: 60, real: false,
     }));
   }
@@ -109,7 +110,7 @@ function planDay(sites, day) {
   const launchFactor = Math.min(1, (best.launch.launchScore || 0) / 70);
   const climbFactor = Math.max(0.3, Math.min(1, (best.peakClimb - 0.4) / 1.2));
   const score = Math.round(Math.min(100, best.km * 0.6) * (0.5 + 0.5 * launchFactor) * climbFactor);
-  const label = score >= 45 ? 'Great' : score >= 28 ? 'Good' : score >= 12 ? 'Possible' : 'Local only';
+  const label = score >= 45 ? 'Great' : score >= 28 ? 'Good' : score >= 12 ? 'Possible' : 'Weak';
   return { dayKey, date, score, label, ...best, alternatives: alts.slice(1, 3) };
 }
 

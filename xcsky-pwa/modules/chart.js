@@ -5,8 +5,8 @@
 // Pure canvas, no library. Retina-aware. Colours come from CSS variables so the
 // charts follow the app theme.
 
-import { deriveHour } from './soaring.js?v=23';
-import { altNum, altUnit } from './units.js?v=23';
+import { deriveHour } from './soaring.js?v=24';
+import { altNum, altUnit } from './units.js?v=24';
 
 /** Lift colour ramp: net climb (m/s) → CSS colour. Blue(weak)→green→gold→red(strong). */
 export function liftColor(net) {
@@ -63,6 +63,52 @@ function css(name, fallback) {
  * @param samples from profile.buildProfile()
  * @param opts    {wpts, winds:[{spd,dir}] per leg, height, top}
  */
+/**
+ * Cumulus clouds for the side views, drawn as ONE shape so neighbouring hours
+ * or kilometres merge into a cloud line instead of a row of bubbles.
+ * Each cloud: {cx, w, yb (base, px), yt (top, px)} — a rounded body from the
+ * base up, puffs along its top. A dark rim then an opaque white fill, so it
+ * reads on both light and dark themes; a grey underside marks the base.
+ */
+export function drawClouds(ctx, clouds) {
+  if (!clouds.length) return;
+  const shape = () => {
+    ctx.beginPath();
+    for (const c of clouds) {
+      const h = Math.max(8, c.yb - c.yt);
+      const r = Math.min(c.w * 0.36, h * 0.45, 13);
+      const x0 = c.cx - c.w / 2, x1 = c.cx + c.w / 2;
+      // body: flat base, sides up to just below the puff centres
+      const bodyTop = Math.min(c.yb - 3, c.yt + r * 1.5);
+      ctx.moveTo(x0 + 2, c.yb);
+      ctx.lineTo(x0, c.yb - 2); ctx.lineTo(x0, bodyTop); ctx.lineTo(x1, bodyTop);
+      ctx.lineTo(x1, c.yb - 2); ctx.lineTo(x1 - 2, c.yb); ctx.closePath();
+      // puffs along the top: the outer two sit on the corners and round them,
+      // the middle one is tallest — a cauliflower top
+      const n = Math.max(2, Math.round(c.w / (r * 1.3)));
+      for (let k = 0; k < n; k++) {
+        const t = n === 1 ? 0.5 : k / (n - 1);
+        const px = x0 + r + (c.w - 2 * r) * t;
+        const mid = 1 - Math.abs(t - 0.5) * 2;           // 0 at the edges, 1 in the middle
+        const pr = r * (0.9 + 0.3 * mid);
+        const py = bodyTop - (bodyTop - (c.yt + pr)) * (0.35 + 0.65 * mid);   // middle puff reaches the top
+        ctx.moveTo(px + pr, py); ctx.arc(px, py, pr, 0, Math.PI * 2);
+      }
+    }
+  };
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = 4; ctx.shadowOffsetY = 1;
+  ctx.strokeStyle = 'rgba(45,55,75,0.9)'; ctx.lineWidth = 2.6; ctx.lineJoin = 'round';
+  shape(); ctx.stroke();
+  ctx.shadowColor = 'transparent';
+  ctx.fillStyle = '#f3f6fb';
+  shape(); ctx.fill('nonzero');
+  // grey flat underside — where the lift is
+  ctx.fillStyle = 'rgba(110,122,145,0.75)';
+  for (const c of clouds) ctx.fillRect(c.cx - c.w / 2, c.yb - 3, c.w, 3);
+  ctx.restore();
+}
+
 export function drawTaskProfile(canvas, samples, opts = {}) {
   const wrapW = canvas.parentElement ? canvas.parentElement.clientWidth - 12 : 0;
   const cssW = wrapW > 60 ? wrapW : (canvas.clientWidth || 340);
@@ -82,8 +128,9 @@ export function drawTaskProfile(canvas, samples, opts = {}) {
     maxA = Math.max(maxA, s.terrain || 0);
     minA = Math.min(minA, s.terrain || 0);
     for (const z of s.zones || []) if (z.floor < 1e5) maxA = Math.max(maxA, z.floor);
+    if (s.wx) maxA = Math.max(maxA, (s.wx.thermalTop || 0) + 200, (s.wx.base || 0) + 400);
   }
-  maxA = Math.max(maxA * 1.35, (opts.top || 0) * 1.1, 1200);
+  maxA = Math.max(maxA * 1.15, (opts.top || 0) * 1.1, 1200);
   const step = maxA > 4000 ? 1000 : 500;
   maxA = Math.ceil(maxA / 250) * 250;
   minA = Math.floor((minA - (minA < 0 ? 50 : 0)) / step) * step;
@@ -102,6 +149,31 @@ export function drawTaskProfile(canvas, samples, opts = {}) {
     ctx.fillStyle = muted; ctx.textAlign = 'right';
     ctx.fillText(String(Math.round(altNum(a))), padL - 4, yFor(a));
   }
+
+  // ── thermal band (ground → working top, coloured by climb) + cumulus ──
+  const segW = plotW / Math.max(1, samples.length - 1);
+  samples.forEach((s, i) => {
+    const w = s.wx;
+    if (!w || !w.top || w.climb < 0.1) return;
+    const x = xFor(s.km);
+    ctx.fillStyle = liftColor(w.climb); ctx.globalAlpha = 0.6;
+    ctx.fillRect(x - segW / 2, yFor(w.top), segW + 0.5, yFor(s.terrain || 0) - yFor(w.top));
+    ctx.globalAlpha = 1;
+  });
+  // working-top line
+  ctx.beginPath(); let on = false;
+  samples.forEach((s) => {
+    const w = s.wx; if (!w || !w.top || w.climb < 0.1) { on = false; return; }
+    const x = xFor(s.km), y = yFor(w.top);
+    if (!on) { ctx.moveTo(x, y); on = true; } else ctx.lineTo(x, y);
+  });
+  ctx.strokeStyle = css('--accent', '#5ec2ff'); ctx.lineWidth = 2; ctx.stroke();
+  // cumulus wherever they form along the task
+  const cloudStep = Math.max(1, Math.round(28 / segW));
+  drawClouds(ctx, samples.filter((s, i) => i % cloudStep === 0 && s.wx && s.wx.base && s.wx.climb >= 0.2).map((s) => ({
+    cx: xFor(s.km), w: Math.max(16, segW * cloudStep * 0.95),
+    yb: yFor(s.wx.base), yt: Math.max(padT + 4, yFor(Math.max(s.wx.thermalTop || 0, s.wx.base + 250))),
+  })));
 
   // ── airspace bands: draw each contiguous run of a zone as a hatched block ──
   const seen = new Map();
@@ -505,20 +577,53 @@ export function drawTimeHeight(canvas, day, terrain, opts = {}) {
       ctx.fillRect(x + 0.5, y1, colW - 1, (y0 - y1) + 0.6);
     }
 
-    // Cumulus cap: a small cloud glyph at cloud base when cu are expected.
-    if (d.cumulus && d.cloudBase) {
-      const yc = yFor(d.cloudBase);
-      ctx.fillStyle = 'rgba(255,255,255,0.85)';
-      ctx.beginPath();
-      ctx.ellipse(x + colW / 2, yc - 2, Math.min(colW * 0.42, 9), 3.4, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
   }
 
+  // Cumulus: drawn from cloud base up to the thermal top, after the columns
+  // so they sit on top and read clearly.
+  // Cumulus only where thermals build them (daytime climb); low cloud without
+  // thermals (night, stratus, fog) is a flat grey layer instead.
+  const cus = [];
+  for (let i = 0; i < hours.length; i++) {
+    const d = derived[i], low = hours[i].cloudLow ?? 0;
+    if (!d.cloudBase) continue;
+    const yb = yFor(d.cloudBase);
+    if (d.cumulus && d.climb >= 0.2) {
+      const yt = yFor(Math.max(d.thermalTop || 0, d.cloudBase + 250));
+      cus.push({ cx: xFor(i) + colW / 2, w: colW * 1.9, yb, yt: Math.max(padT + 16, yt) });
+    } else if (low >= 40) {
+      ctx.fillStyle = `rgba(170,178,192,${(0.35 + low / 200).toFixed(2)})`;
+      ctx.fillRect(xFor(i), yb - 7, colW + 0.5, 7);
+    }
+  }
+  drawClouds(ctx, cus);
+
+  // Middle and high cloud: shaded strips along the top (they're above the
+  // plotted heights) — darker = more of the sky covered.
+  const strip = (row, key, label) => {
+    const y0 = padT + row * 7;
+    let any = false;
+    for (let i = 0; i < hours.length; i++) {
+      const c = hours[i][key] ?? 0;
+      if (c < 10) continue;
+      any = true;
+      ctx.fillStyle = `rgba(200,208,222,${(0.25 + c / 140).toFixed(2)})`;
+      ctx.fillRect(xFor(i), y0, colW + 0.5, 6);
+    }
+    if (any) {
+      ctx.fillStyle = css('--muted', '#8a93a6'); ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      ctx.font = '8px system-ui, sans-serif';
+      ctx.fillText(label, padL - 4, y0 + 3);
+      ctx.font = '10px system-ui, sans-serif';
+    }
+  };
+  strip(0, 'cloudHigh', 'high cl');
+  strip(1, 'cloudMid', 'mid cl');
+
   // Cloud-base line (dashed) across the day.
-  ctx.setLineDash([4, 3]);
-  ctx.strokeStyle = 'rgba(230,235,245,0.55)';
-  ctx.lineWidth = 1;
+  ctx.setLineDash([5, 3]);
+  ctx.strokeStyle = css('--cloudline', 'rgba(240,244,250,0.85)');
+  ctx.lineWidth = 1.6;
   ctx.beginPath();
   let started = false;
   for (let i = 0; i < hours.length; i++) {

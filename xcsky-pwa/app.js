@@ -6,24 +6,25 @@
 // forecast (time-height chart, wind profile, detail cards) opens as a bottom
 // sheet. Vanilla ES modules, no framework.
 
-import { fetchForecast, cachedForecast, groupByDay, MODELS, reverseLabel } from './modules/meteo.js?v=23';
-import { deriveHour, summariseDay } from './modules/soaring.js?v=23';
-import { drawTimeHeight, drawWindProfile, drawSounding, soundingAt, drawTaskProfile, liftColor } from './modules/chart.js?v=23';
-import * as U from './modules/units.js?v=23';
-import * as Loc from './modules/location.js?v=23';
-import * as XMap from './modules/map.js?v=23';
-import * as Grid from './modules/grid.js?v=23';
-import * as Takeoffs from './modules/takeoffs.js?v=23';
-import * as Plan from './modules/planning.js?v=23';
-import * as Recommend from './modules/recommend.js?v=23';
-import * as Webcams from './modules/webcams.js?v=23';
-import * as Flow from './modules/windflow.js?v=23';
-import * as Store from './modules/store.js?v=23';
-import * as Airspace from './modules/airspace.js?v=23';
-import * as Profile from './modules/profile.js?v=23';
-import * as Compare from './modules/compare.js?v=23';
-import * as Week from './modules/week.js?v=23';
-import { installResumeHardening } from './modules/resume.js?v=23';
+import { fetchForecast, cachedForecast, groupByDay, MODELS, reverseLabel } from './modules/meteo.js?v=24';
+import { deriveHour, summariseDay } from './modules/soaring.js?v=24';
+import { drawTimeHeight, drawWindProfile, drawSounding, soundingAt, drawTaskProfile, liftColor } from './modules/chart.js?v=24';
+import * as U from './modules/units.js?v=24';
+import * as Loc from './modules/location.js?v=24';
+import * as XMap from './modules/map.js?v=24';
+import * as Grid from './modules/grid.js?v=24';
+import * as Takeoffs from './modules/takeoffs.js?v=24';
+import * as Plan from './modules/planning.js?v=24';
+import * as Recommend from './modules/recommend.js?v=24';
+import * as Webcams from './modules/webcams.js?v=24';
+import * as Flow from './modules/windflow.js?v=24';
+import * as Store from './modules/store.js?v=24';
+import * as Airspace from './modules/airspace.js?v=24';
+import * as Profile from './modules/profile.js?v=24';
+import * as Compare from './modules/compare.js?v=24';
+import * as Week from './modules/week.js?v=24';
+import * as Area from './modules/area.js?v=24';
+import { installResumeHardening } from './modules/resume.js?v=24';
 
 // Default point if we have no saved location and GPS is unavailable:
 // Ölüdeniz / Babadağ — an easy-to-recognise flying site.
@@ -65,6 +66,7 @@ function boot() {
   syncUnitsButton();
   renderLayerChips();
   wireEvents();
+  wireArea();
   document.body.classList.add('weekview');
   // Floating panels sit just above the dock, whatever its height.
   const dock = document.querySelector('.dock');
@@ -84,9 +86,10 @@ function boot() {
       onChange: (st) => { renderPlanStats(st); scheduleProfile(); },
     });
     initAirspaceLayer();
+    if (Area.isSet()) applyArea();          // open on the flying area last chosen
     let tkT = null;
     XMap.getMap().on('moveend', () => {
-      if (anyWindLayer()) renderAltBar();
+      renderAltBar();
       if (weekView) scheduleWeek();          // new area → new answer (day view stays put)
       if (state.routesOn) refreshRoutes();
       if (!state.takeoffsOn) return;
@@ -241,32 +244,87 @@ function updateFlow() {
   }
 }
 
+// Approximate MSL height of each wind level, to place it on the air column.
+const LEVEL_MSL = { sfc: null, 925: 760, 850: 1460, 700: 3010 };
+
+/**
+ * The air column on the side of the map: for the launch of the day being shown
+ * (or the map centre), at the slider hour — the thermal band coloured by climb
+ * from the ground to its top, the cloud base drawn as a cloud, and the wind
+ * at each height placed where it blows. Tap a wind level to paint it on the map.
+ */
 function renderAltBar() {
   const el = $('alt-bar');
   const day = currentDay();
-  if (!anyWindLayer() || !day) { el.classList.add('hidden'); return; }
-  const c = XMap.getMap().getCenter();
-  const profile = Grid.levelProfile(c.lat, c.lng, day.dayKey, currentHourOfDay());
-  if (!profile.length) { el.classList.add('hidden'); return; }
-  el.classList.remove('hidden');
-  // Highest level at the top.
-  el.innerHTML = '<div class="alt-title">Wind at</div>' + profile.slice().reverse().map((lv) => {
-    const active = lv.id === state.windLevel ? ' active' : '';
-    const barb = lv.spd != null ? Grid.barbSvg(lv.spd, lv.dir) : '';
-    return `<button class="alt-level${active}" data-lv="${lv.id}">
-      <span class="alt-barb">${barb}</span>
-      <span class="alt-level-txt"><span class="alt-level-h">${lv.label}</span>
-        <span class="alt-level-w">${lv.spd != null ? U.wind(lv.spd) : '—'} ${U.compass(lv.dir)}</span></span>
-    </button>`;
+  if (!day || !Grid.gridReady() || localStorage.getItem('xcsky.colHidden') === '1') {
+    el.classList.toggle('hidden', !day || !Grid.gridReady());
+    if (day && Grid.gridReady()) { el.className = 'alt-bar folded'; el.innerHTML = '<button class="col-open" aria-label="Show the air column">▸ Air</button>'; el.querySelector('button').onclick = () => { localStorage.removeItem('xcsky.colHidden'); renderAltBar(); }; }
+    return;
+  }
+  const plan = !weekView && week[state.dayIndex] && week[state.dayIndex].launch;
+  const at = plan ? { lat: plan.lat, lng: plan.lon } : XMap.getMap().getCenter();
+  const hour = currentHourOfDay();
+  const wx = Grid.sampleAt(at.lat, at.lng, day.dayKey, hour);
+  const profile = Grid.levelProfile(at.lat, at.lng, day.dayKey, hour);
+  if (!wx) { el.classList.add('hidden'); return; }
+
+  const ground = Math.max(0, wx.elev || 0);
+  const thTop = wx.thermalTop || null;
+  const cuBase = wx.base || null;
+  const hi = Math.ceil(Math.max(3400, (thTop || 0) + 500, (cuBase || 0) + 500) / 500) * 500;
+  const lo = Math.floor(Math.min(ground, 0) / 500) * 500;
+  const H = 230;                                         // px of the column
+  const y = (m) => Math.round(H * (1 - (m - lo) / (hi - lo)));
+
+  // Height ticks every 1000 m.
+  let ticks = '';
+  for (let m = Math.ceil(lo / 1000) * 1000; m <= hi; m += 1000) {
+    ticks += `<i class="col-tick" style="top:${y(m)}px"><b>${m ? U.alt(m).replace(/\s.*/, '') : '0'}</b></i>`;
+  }
+  // Thermal band: ground → top, strongest low down, weaker near the top.
+  let band = '';
+  if (thTop && wx.climb >= 0.1) {
+    const workTop = cuBase ? Math.min(thTop, cuBase) : thTop;
+    band = `<i class="col-band" style="top:${y(workTop)}px;height:${y(ground) - y(workTop)}px;
+      background:linear-gradient(to top, ${liftColor(wx.climb)}, ${liftColor(wx.climb * 0.9)} 55%, ${liftColor(wx.climb * 0.35)})"></i>
+      <span class="col-mark" style="top:${y(workTop)}px">▲ ${U.alt(workTop)}</span>`;
+  }
+  // Cumulus: from base up to the thermal top, drawn as a cloud.
+  let cloud = '';
+  if (cuBase) {
+    const depth = Math.max(14, y(cuBase) - y(Math.max(thTop || 0, cuBase + 300)));
+    const op = Math.min(1, 0.55 + (wx.cloudLow || 0) / 150);
+    cloud = `<i class="col-cloud" style="top:${y(cuBase) - depth}px;height:${depth}px;opacity:${op}"></i>
+      <span class="col-mark cu" style="top:${y(cuBase)}px">☁ ${U.alt(cuBase)}</span>`;
+  }
+  const groundEl = `<i class="col-ground" style="top:${y(ground)}px;height:${H - y(ground)}px"></i>`;
+  // Wind at its height.
+  const winds = profile.map((lv) => {
+    const m = lv.id === 'sfc' ? ground : LEVEL_MSL[lv.id];
+    if (m == null || m < ground + 150 && lv.id !== 'sfc' || lv.spd == null) return '';
+    const active = lv.id === state.windLevel && anyWindLayer() ? ' active' : '';
+    return `<button class="col-wind${active}" data-lv="${lv.id}" style="top:${y(m)}px" aria-label="Wind ${lv.label}">
+      ${Grid.barbSvg(lv.spd, lv.dir)}<span>${Math.round(lv.spd)}</span></button>`;
   }).join('');
-  el.querySelectorAll('.alt-level').forEach((b) => {
+
+  el.className = 'alt-bar col';
+  el.innerHTML = `
+    <div class="col-head"><b>Air at ${hourText(hour)}</b>
+      <button class="col-x" aria-label="Hide the air column">✕</button></div>
+    <div class="col-where">${plan ? (plan.name || 'launch') : 'map centre'}</div>
+    <div class="col-body" style="height:${H}px">${ticks}${groundEl}${band}${cloud}${winds}</div>
+    <div class="col-foot">climb ${U.climb(wx.climb)}</div>`;
+  el.querySelector('.col-x').onclick = () => { localStorage.setItem('xcsky.colHidden', '1'); renderAltBar(); };
+  el.querySelectorAll('.col-wind').forEach((b) => {
     b.onclick = () => {
       state.windLevel = b.dataset.lv;
       localStorage.setItem('xcsky.windLevel', state.windLevel);
+      if (!anyWindLayer()) { state.windOn = true; localStorage.setItem('xcsky.wind', '1'); syncSwitches(); renderLegend(); }
       renderOverlay();
     };
   });
 }
+const hourText = (h) => `${String(h).padStart(2, '0')}:00`;
 
 // ── ranked takeoffs (ParaglidingEarth) ───────────────────────────────────────
 function tkGroup() {
@@ -391,13 +449,12 @@ function scheduleWeek() {
 async function computeWeek() {
   if (!state.days.length || !Grid.gridReady()) return;
   const seq = ++weekSeq;
-  const sites = await Takeoffs.fetchTakeoffs(XMap.getMap().getBounds()).catch(() => []);
+  const sites = await Takeoffs.fetchTakeoffs(takeoffBounds()).catch(() => []);
   if (seq !== weekSeq) return;                       // a newer request superseded us
-  week = Week.planWeek(sites, state.days.map((d) => ({ dayKey: d.dayKey, date: d.date })));
+  const inside = Area.isSet() ? Area.contains : null;
+  week = Week.planWeek(sites, state.days.map((d) => ({ dayKey: d.dayKey, date: d.date })), inside);
   if (!sites.length) nameSpots(seq);
-  $('week-area').textContent = sites.length
-    ? `${sites.length} takeoffs in view`
-    : 'in view';
+  renderAreaChip();
   if (weekView) renderWeek();
   else if (week[state.dayIndex]) showDay(state.dayIndex, { refit: false });
 }
@@ -412,7 +469,7 @@ async function nameSpots(seq) {
     if (!placeNames.has(key)) placeNames.set(key, await reverseLabel(l.lat, l.lon).catch(() => ''));
     if (seq !== weekSeq) return;
     const n = placeNames.get(key);
-    if (n) l.name = `Near ${n}`;
+    if (n) l.name = `Near ${n.replace(/\s+(Regional Council|Local Council|Council|District|Municipality|Subdistrict)$/i, '')}`;
   }
   if (weekView) renderWeek();
 }
@@ -429,7 +486,7 @@ function renderWeek() {
     const isBest = i === best;
     const pct = Math.round(((d.km || 0) / maxKm) * 100);
     const where = !d.launch ? '<span class="wr-none">no XC</span>'
-      : `<span class="wr-where">${d.launch.name || 'Best spot'}</span><span class="wr-when"> · ${hh(d.launchHour)} → ${d.heading || '—'}</span>`;
+      : `<span class="wr-where">${d.launch.name || 'Best spot'}</span><span class="wr-when">launch ${hh(d.launchHour)} → fly ${d.heading || '—'}</span>`;
     return `<button class="week-row${isBest ? ' best' : ''}" data-i="${i}"
         style="--pct:${pct}%;--fly:${xcColor(d.score)}">
       <span class="wr-day">${dayName(d, i)}${isBest ? ' <i class="wr-badge">★</i>' : ''}</span>
@@ -524,6 +581,10 @@ function drawDayPlan(d, refit) {
     L.circleMarker([end.lat, end.lon], { radius: 6, color: '#fff', weight: 2, fillColor: '#f2c14e', fillOpacity: 1 }).addTo(planLayer);
   }
   d.alternatives.forEach((a, k) => {
+    if (a.route && a.route.path.length > 1) {
+      L.polyline(a.route.path.map((p) => [p.lat, p.lon]),
+        { color: '#5ec2ff', weight: 3, opacity: 0.75, dashArray: '6 6', interactive: false }).addTo(planLayer);
+    }
     L.marker([a.launch.lat, a.launch.lon], {
       icon: L.divIcon({ className: '', html: `<div class="route-badge">${k + 2}</div>`, iconSize: [22, 22], iconAnchor: [11, 11] }),
     }).bindTooltip(`${a.launch.name || 'Spot'} · ${a.km} km`, { direction: 'top', offset: [0, -9] }).addTo(planLayer);
@@ -536,7 +597,9 @@ function drawDayPlan(d, refit) {
   if (refit) {
     // Keep the plan clear of the top bar and the card at the bottom.
     const dockH = document.querySelector('.dock').offsetHeight;
-    map.fitBounds(L.latLngBounds(pts), { paddingTopLeft: [40, 140], paddingBottomRight: [40, dockH + 20], maxZoom: 11 });
+    const col = $('alt-bar');
+    const colW = col && !col.classList.contains('hidden') ? col.offsetWidth + 16 : 0;
+    map.fitBounds(L.latLngBounds(pts), { paddingTopLeft: [30, 140], paddingBottomRight: [30 + colW, dockH + 20], maxZoom: 11 });
   }
 }
 
@@ -548,6 +611,89 @@ function showWeek() {
   $('week').classList.remove('hidden');
   renderWeek();
   scheduleWeek();                         // the map may have moved while viewing a day
+}
+
+// ── flying area: country / region and/or a drawn shape ───────────────────────
+let drawCtl = null;
+
+/** Takeoffs for the area (its box, when small enough for the worker), else the view. */
+function takeoffBounds() {
+  const b = Area.bounds();
+  if (b && b[1][0] - b[0][0] <= 8 && b[1][1] - b[0][1] <= 8) return L.latLngBounds(b);
+  return XMap.getMap().getBounds();
+}
+
+function renderAreaChip() { $('area-name').textContent = Area.label(); }
+
+function applyArea({ fit = true } = {}) {
+  Area.render(XMap.getMap());
+  renderAreaChip();
+  const b = Area.bounds();
+  if (fit && b) {
+    const dockH = document.querySelector('.dock').offsetHeight;
+    const col = $('alt-bar');
+    const colW = col && !col.classList.contains('hidden') ? col.offsetWidth + 10 : 0;
+    XMap.getMap().fitBounds(b, { paddingTopLeft: [20, 120], paddingBottomRight: [20 + colW, dockH + 10] });
+  }
+  if (!weekView) showWeek(); else scheduleWeek();
+}
+
+function renderAreaSheet() {
+  const a = Area.get();
+  const now = (el, text, clear) => {
+    el.classList.toggle('hidden', !text);
+    el.innerHTML = text ? `<span>📍 ${text}</span><button class="chip-btn">Remove</button>` : '';
+    if (text) el.querySelector('button').onclick = () => { clear(); renderAreaSheet(); applyArea({ fit: false }); };
+  };
+  now($('area-region-now'), a.region && a.region.name, Area.clearRegion);
+  now($('area-drawn-now'), a.drawn && 'Your drawn area', Area.clearDrawn);
+  $('area-draw').textContent = a.drawn ? '✏️ Draw it again' : '✏️ Draw my area';
+}
+
+let areaSearchT = null;
+function wireArea() {
+  $('area-btn').onclick = () => { renderAreaSheet(); openSheetEl('area-sheet'); setTimeout(() => $('area-search').focus(), 250); };
+  $('area-search').oninput = () => {
+    clearTimeout(areaSearchT);
+    const q = $('area-search').value.trim();
+    if (q.length < 2) { $('area-results').innerHTML = ''; return; }
+    areaSearchT = setTimeout(async () => {
+      $('area-results').innerHTML = '<div class="week-empty">Searching…</div>';
+      let list = [];
+      try { list = await Area.search(q); } catch { /* offline */ }
+      if ($('area-search').value.trim() !== q) return;
+      $('area-results').innerHTML = list.length ? list.map((r, i) =>
+        `<button class="result search-item" data-i="${i}"><b>${r.name}</b><small>${[r.kind, r.where].filter(Boolean).join(' · ')}</small></button>`).join('')
+        : '<div class="week-empty">No country or region by that name.</div>';
+      $('area-results').querySelectorAll('.search-item').forEach((b) => {
+        b.onclick = () => {
+          const r = list[+b.dataset.i];
+          Area.setRegion({ name: r.name, rings: r.rings });
+          $('area-search').value = ''; $('area-results').innerHTML = '';
+          closeSheets();
+          applyArea();
+        };
+      });
+    }, 450);
+  };
+  $('area-draw').onclick = () => {
+    closeSheets();
+    document.body.classList.add('drawing');
+    $('draw-bar').classList.remove('hidden');
+    drawCtl = Area.startDrawing(XMap.getMap(), (n) => {
+      $('draw-stats').textContent = n < 3 ? `Tap the map to mark the corners of your area (${n}/3+)` : `${n} corners — tap Done when it looks right`;
+      $('draw-done').disabled = n < 3;
+    });
+  };
+  const endDraw = () => { drawCtl = null; document.body.classList.remove('drawing'); $('draw-bar').classList.add('hidden'); };
+  $('draw-undo').onclick = () => drawCtl && drawCtl.undo();
+  $('draw-cancel').onclick = () => { drawCtl && drawCtl.cancel(); endDraw(); };
+  $('draw-done').onclick = () => {
+    if (!drawCtl) return;
+    const rings = drawCtl.finish(); endDraw();
+    if (rings) { Area.setDrawn(rings); applyArea(); }
+  };
+  $('area-clear').onclick = () => { Area.clearRegion(); Area.clearDrawn(); closeSheets(); applyArea({ fit: false }); };
 }
 
 /** Shade the flyable hours on the time slider so "when" is visible at a glance. */
@@ -714,7 +860,11 @@ function drawProfileCanvas(stats) {
     winds.push(wx ? { spd: wx.wind, dir: wx.windDir } : null);
     if (wx && wx.top) top = Math.max(top, wx.top);
   }
-  drawTaskProfile($('task-xsec'), profileSamples, { wpts, winds, top, height: 190 });
+  // The weather along the task, so the side view shows the thermal band and clouds.
+  const withWx = profileSamples.map((s) => ({
+    ...s, wx: day && hour != null ? Grid.sampleAt(s.lat, s.lon, day.dayKey, hour) : null,
+  }));
+  drawTaskProfile($('task-xsec'), withWx, { wpts, winds, top, height: 210 });
 }
 
 function renderLocName() { $('loc-name').textContent = state.loc.name; }
@@ -1077,6 +1227,7 @@ function clearStatus() { $('status').className = 'status hidden'; }
 
 // ── events ────────────────────────────────────────────────────────────────────
 function onMapPick(p) {
+  if (drawCtl) return;                    // drawing the flying area: the tap is a corner
   // In plan mode a tap drops a turnpoint instead of moving the forecast point.
   if (Plan.isActive()) { Plan.addWaypoint(p.lat, p.lon); return; }
   XMap.setSpot(p);

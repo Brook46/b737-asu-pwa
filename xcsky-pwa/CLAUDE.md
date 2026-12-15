@@ -30,6 +30,32 @@ and where for XC flight." The bottom card IS that answer — keep it first.
 - The forecast sheet states facts for one place (best climb in the ring), it
   does not give a second verdict that could contradict the day card.
 
+## Flying area (v24) — country/region AND/OR drawn
+- Area chip on the week card → Area sheet: search a country or region
+  (Nominatim with `polygon_geojson`, keyless; only the typed text is sent),
+  and/or "Draw my area" (tap corners; draw bar Undo/Cancel/Done). Both set →
+  only the overlap counts (Israel + a drawn north box). `modules/area.js`,
+  kept in `localStorage['xcsky.area']`; outside is dimmed on the map.
+- The week plans only inside it (`Week.planWeek(sites, days, Area.contains)`);
+  takeoffs are fetched for the area's box when ≤ 8°.
+- Grid: `covered()` refetches when the view is < 1/6 of the cached grid —
+  a region-wide grid has no cells inside a small drawn area.
+
+## Air column (side panel, v24)
+- At the day's launch (day view) or the map centre, at the slider hour: height
+  scale, thermal band ground → top coloured by climb, ▲ top, cumulus drawn
+  from cloud base, wind barbs at their real heights (925/850/700 hPa ≈
+  760/1460/3010 m). Tap a barb → that level's wind on the map. ✕ folds it
+  to an "▸ Air" tab (`xcsky.colHidden`).
+
+## Clouds in the side views (v24)
+- `drawClouds(ctx, clouds)` in chart.js draws every cloud as ONE path:
+  dark rim then opaque fill, so overlaps merge and it reads on light and dark.
+  Cumulus only with climb ≥ 0.2 (thermals build them); low cloud without
+  thermals (night/stratus) is a flat grey layer. Mid/high cloud = strips at
+  the top of the time-height chart. Task cross-section shows the thermal band
+  and cumulus along the task; airspace is drawn over them (never hidden).
+
 ## Screen layout
 
 - **Top:** place chip + Settings gear; **Plan a task** (FAI task planner).

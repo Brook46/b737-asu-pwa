@@ -13,9 +13,9 @@
 // Scrubbing time re-renders all three from the cached grid — no refetch.
 // timezone=auto is per-point, so rendering looks hours up by local ISO string.
 
-import { lclAgl, wStar, climbRate, dryThermalTopMSL, STD_HEIGHT } from './soaring.js?v=23';
-import { fetchRetry } from './meteo.js?v=23';
-import * as Store from './store.js?v=23';
+import { lclAgl, wStar, climbRate, dryThermalTopMSL, STD_HEIGHT } from './soaring.js?v=24';
+import { fetchRetry } from './meteo.js?v=24';
+import * as Store from './store.js?v=24';
 
 const COLS = 9, ROWS = 7;
 const PAD = 0.16;            // fetch this fraction beyond the viewport each side
@@ -73,7 +73,12 @@ function paddedBounds(map) {
 
 export function covered(map, model) {
   if (!cache || cache.model !== model) return false;
-  return cache.bounds.contains(map.getBounds());
+  const v = map.getBounds(), c = cache.bounds;
+  if (!c.contains(v)) return false;
+  // Zoomed well in: the old cells are too far apart to say anything about this
+  // view (a region-sized grid has none inside a valley) — fetch a finer one.
+  const span = (b) => (b.getNorth() - b.getSouth()) * (b.getEast() - b.getWest());
+  return span(v) > span(c) / 6;
 }
 export function gridReady() { return !!(cache && cache.points.length); }
 
@@ -169,6 +174,8 @@ function derive(p, timeKey) {
     climb,
     top: cumulus && base != null ? Math.min(top, base) : top,
     base: cumulus ? base : null,
+    thermalTop: top,                       // dry thermal top (cu tops reach here)
+    cloudLow: h.cloud_cover_low[i] ?? 0,   // % — how much of the sky the cu cover
     wind: h.windspeed_10m[i], windDir: h.winddirection_10m[i],
   };
 }
@@ -278,10 +285,11 @@ function xcPotential(p, dayKey) {
  * Strongest XC grid cells for a day — the fallback "where" when the area has
  * no takeoffs in the database. → [{lat, lon, elev, km}] best first.
  */
-export function bestCells(dayKey, n = 3) {
+export function bestCells(dayKey, n = 3, inside = null) {
   if (!cache || !cache.points.length) return [];
   return cache.points
     .filter((p) => p.elev !== 0)          // Open-Meteo gives exactly 0 over the sea
+    .filter((p) => !inside || inside(p.lat, p.lon))
     .map((p) => ({ lat: p.lat, lon: p.lon, elev: p.elev, km: xcPotential(p, dayKey) }))
     .sort((a, b) => b.km - a.km)
     .slice(0, n);
