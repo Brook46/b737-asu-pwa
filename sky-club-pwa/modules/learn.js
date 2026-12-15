@@ -7,17 +7,17 @@
 //   • Why the sea goes in and out — the Moon and the Sun pull the oceans into bumps.
 // Every number on these screens is computed, never typed in.
 
-import { moonPhase, sunDeclinationDeg, helioEcliptic } from './astro.js?v=33';
-import { drawMoonPhase, describePhase } from './moonphase.js?v=33';
-import { Globe, loadTexture, frameFromPole } from './globe.js?v=33';
-import { poleOf, LOOKS, earthClouds } from './orrery3d.js?v=33';
-import { SKY_BODIES } from './catalog.js?v=33';
-import { sensorState, primeLocation } from './sensors.js?v=33';
-import { mountZoom, unmountZoom } from './zoom.js?v=33';
-import { mountSurface } from './surface.js?v=33';
-import { liftPlay, arrangeLesson } from './lessonui.js?v=33';
-import { bodyIcon, drawBodyPicture } from './bodyicon.js?v=33';
-import { say } from './speech.js?v=33';
+import { moonPhase, sunDeclinationDeg, helioEcliptic } from './astro.js?v=34';
+import { drawMoonPhase, describePhase } from './moonphase.js?v=34';
+import { Globe, loadTexture, frameFromPole } from './globe.js?v=34';
+import { poleOf, LOOKS, earthClouds } from './orrery3d.js?v=34';
+import { SKY_BODIES } from './catalog.js?v=34';
+import { sensorState, primeLocation } from './sensors.js?v=34';
+import { mountZoom, unmountZoom } from './zoom.js?v=34';
+import { mountSurface } from './surface.js?v=34';
+import { liftPlay, arrangeLesson } from './lessonui.js?v=34';
+import { bodyIcon, drawBodyPicture } from './bodyicon.js?v=34';
+import { say } from './speech.js?v=34';
 
 const DEG = Math.PI / 180;
 const SYNODIC = 29.530588; // days from one New Moon to the next

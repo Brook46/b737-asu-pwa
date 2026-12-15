@@ -17,11 +17,11 @@
 // are drawn to scale in size and distance, but their numbers of objects and
 // shapes are illustrative — the honest caption says so.
 
-import { helioEcliptic, moonEcliptic, moonOrbitSamples, orbitPath, siderealHours, eqjVecToEcl } from './astro.js?v=33';
-import { WORLDS, LOOKS, earthClouds, poleOf } from './orrery3d.js?v=33';
-import { Globe, loadTexture, frameFromPole, v3 } from './globe.js?v=33';
-import { SKY_BODIES } from './catalog.js?v=33';
-import { sensorState, primeLocation } from './sensors.js?v=33';
+import { helioEcliptic, moonEcliptic, moonOrbitSamples, orbitPath, siderealHours, eqjVecToEcl } from './astro.js?v=34';
+import { WORLDS, LOOKS, earthClouds, poleOf } from './orrery3d.js?v=34';
+import { Globe, loadTexture, frameFromPole, v3 } from './globe.js?v=34';
+import { SKY_BODIES } from './catalog.js?v=34';
+import { sensorState, primeLocation } from './sensors.js?v=34';
 
 const LY = 9.4607e15;          // metres in a light-year
 const AU = 1.495978707e11;     // metres in an astronomical unit

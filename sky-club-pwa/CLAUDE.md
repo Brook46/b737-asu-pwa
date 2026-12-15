@@ -649,3 +649,16 @@ Built from a design canvas ("Sky Club Polish"), matched to the tokens already in
 **Textures**: solarsystemscope.com's free CC-BY 2K planet textures, downloaded once and re-encoded small (resized + recompressed to ~2–55 KB each in `icons/textures/`) — full offline set is under 300 KB total, cached by the service worker like everything else.
 
 No worker, no key, no account — fully local like `xcsky-pwa`/`debrief-pwa`.
+
+## The space machine (v34): an Anatomy figure of a tellurion
+
+- Discover's wide tile "The space machine" (`data-open="machine"`, `modules/machine.js`) opens
+  `anatomy/tellurion.html` full screen in an iframe (loaded on open, `about:blank` on close). The
+  place goes in the hash (`#lat=..&lon=..`), so the precached URL still matches offline.
+- Built with the Anatomy skill (`~/.claude/skills/anatomy`): `node anatomy/build.mjs` writes the page,
+  `--light` a light copy for checking (not shipped), `--audit` checks the rest pose and 24 dates in the
+  page's own draw order. `anatomy/parts.mjs` draws the moving parts and is inlined into the page, so the
+  build and the page can't disagree. Rebuild the page after any change to either file.
+- Truth: one crank turn = one day; mean Sun longitude and mean lunar elongation (dates can be a day or
+  two off); the Earth's axis keeps its direction all year (June: north leans to the lamp). Earth and Moon
+  are shaded by parallel sunlight, not by the lamp's own direction, so the Moon's phase is the real one.

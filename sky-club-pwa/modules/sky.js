@@ -23,16 +23,16 @@
 // reticle on something to have it named and caught, edge arrows point the way
 // to Sun/Moon/planets that are up but off screen.
 
-import { skyBodies, eqjToEnu, raDecToVec, EQJ_TO_GAL, moonPhase } from './astro.js?v=33';
-import { SKY_BODIES } from './catalog.js?v=33';
-import { sensorState, geolocate, primeLocation, requestOrientationPermission, nudge, readView, setManualLook, isManualLook, lookAt } from './sensors.js?v=33';
-import { say } from './speech.js?v=33';
-import { spot, isSpotted, isBadgeBody, showToast } from './badges.js?v=33';
-import { openCard, openStarCard } from './orbits.js?v=33';
-import { nextEventHeadline } from './events.js?v=33';
-import { drawMoonPhase, moonTextureReady } from './moonphase.js?v=33';
-import { playChime } from './sound.js?v=33';
-import { bodyIcon } from './bodyicon.js?v=33';
+import { skyBodies, eqjToEnu, raDecToVec, EQJ_TO_GAL, moonPhase } from './astro.js?v=34';
+import { SKY_BODIES } from './catalog.js?v=34';
+import { sensorState, geolocate, primeLocation, requestOrientationPermission, nudge, readView, setManualLook, isManualLook, lookAt } from './sensors.js?v=34';
+import { say } from './speech.js?v=34';
+import { spot, isSpotted, isBadgeBody, showToast } from './badges.js?v=34';
+import { openCard, openStarCard } from './orbits.js?v=34';
+import { nextEventHeadline } from './events.js?v=34';
+import { drawMoonPhase, moonTextureReady } from './moonphase.js?v=34';
+import { playChime } from './sound.js?v=34';
+import { bodyIcon } from './bodyicon.js?v=34';
 
 const DEG = Math.PI / 180;
 

@@ -1,16 +1,17 @@
-import { initExplore } from './modules/orbits.js?v=33';
-import { initSky } from './modules/sky.js?v=33';
-import { initStarfield } from './modules/starfield.js?v=33';
-import { initBadges } from './modules/badges.js?v=33';
-import { initLearn } from './modules/learn.js?v=33';
-import { installResumeHardening } from './modules/resume.js?v=33';
-import { isMuted, setMuted, stop as stopSpeech } from './modules/speech.js?v=33';
-import { initRobot, hopRobot } from './modules/robot.js?v=33';
-import { initSound, syncMute } from './modules/sound.js?v=33';
-import { initMoonView } from './modules/moonview.js?v=33';
-import { initPlanetView } from './modules/planetview.js?v=33';
-import { initHome } from './modules/home.js?v=33';
-import { initBodyIcons } from './modules/bodyicon.js?v=33';
+import { initExplore } from './modules/orbits.js?v=34';
+import { initSky } from './modules/sky.js?v=34';
+import { initStarfield } from './modules/starfield.js?v=34';
+import { initBadges } from './modules/badges.js?v=34';
+import { initLearn } from './modules/learn.js?v=34';
+import { installResumeHardening } from './modules/resume.js?v=34';
+import { isMuted, setMuted, stop as stopSpeech } from './modules/speech.js?v=34';
+import { initRobot, hopRobot } from './modules/robot.js?v=34';
+import { initSound, syncMute } from './modules/sound.js?v=34';
+import { initMoonView } from './modules/moonview.js?v=34';
+import { initPlanetView } from './modules/planetview.js?v=34';
+import { initMachine } from './modules/machine.js?v=34';
+import { initHome } from './modules/home.js?v=34';
+import { initBodyIcons } from './modules/bodyicon.js?v=34';
 
 const NAV_SCREENS = ['home', 'explore', 'sky', 'discover', 'badges'];
 
@@ -73,6 +74,7 @@ function init() {
   document.getElementById('nav-badges').addEventListener('click', () => switchScreen('badges'));
   initLearn({ go: switchScreen });
   initMoonView();
+  initMachine();
   initPlanetView();
   initBodyIcons();
   document.body.dataset.screen = 'home';

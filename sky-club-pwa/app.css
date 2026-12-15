@@ -1663,6 +1663,12 @@ button.module { cursor: pointer; transition: transform 0.12s; }
 .art-sizes .art { background: linear-gradient(160deg, #3b1c4f, #12091f); }
 .art-sizes .a-huge { width: 220px; height: 220px; left: -112px; top: -56px; }
 .art-sizes .a-tiny { width: 26px; height: 26px; right: 34px; top: 40px; }
+.art-machine .art { background: radial-gradient(70% 120% at 30% 30%, #4a3816 0%, #1a1408 55%, #07060a 100%); }
+.art-machine .a-arm { left: 18%; right: 10%; top: 104px; height: 7px; border-radius: 4px; background: linear-gradient(180deg, #e8cf8e, #8a6a2c); transform: rotate(-4deg); }
+.art-machine .a-post { left: calc(26% + 26px); top: 70px; width: 8px; height: 38px; border-radius: 3px; background: linear-gradient(90deg, #8a6a2c, #e8cf8e, #8a6a2c); }
+.art-machine .a-sun { width: 86px; height: 86px; left: calc(26% - 13px); top: 0; filter: drop-shadow(0 0 22px rgba(255, 200, 90, 0.55)); }
+.art-machine .a-earth { width: 58px; height: 58px; right: 17%; top: 30px; transform: rotate(-23deg); }
+.art-machine .a-moon { width: 22px; height: 22px; right: calc(17% + 64px); top: 66px; }
 .art-tides .art { background: linear-gradient(180deg, #1d2a62 0%, #4a6fc0 100%); }
 .art-tides .a-small { width: 52px; height: 52px; right: 20px; top: 16px; }
 .art-tides .a-sea { left: -20%; right: -20%; bottom: -34px; height: 108px; border-radius: 45% 55% 0 0 / 60% 45% 0 0; background: linear-gradient(180deg, #52d6e8, #0f5f9e); }
@@ -1887,3 +1893,9 @@ button.module { cursor: pointer; transition: transform 0.12s; }
   .moonview .mv-body .mv-stage { width: min(48vw, calc(100vh - 82px)) !important; }
   .planetview .mv-body .mv-stage { width: min(48vw, calc(100vh - 118px)) !important; }
 }
+
+/* The space machine: the tellurion figure (anatomy/tellurion.html) in a full-screen overlay */
+.machineview .mc-wrap { height: 100%; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: calc(var(--safe-top) + 10px) 12px calc(var(--safe-bottom) + 10px); }
+.machineview .mc-wrap > * { width: 100%; max-width: 700px; }
+.machineview #mc-frame { flex: 1; min-height: 0; border: 0; border-radius: 18px; background: #111; }
+@media (orientation: landscape) and (min-width: 560px) { .machineview .mc-wrap > * { max-width: 900px; } }

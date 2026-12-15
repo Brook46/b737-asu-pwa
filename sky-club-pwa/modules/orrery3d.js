@@ -19,12 +19,12 @@
 //     and each spins about its real pole (Uranus on its side, Venus backwards).
 //   • The Sun is alive (sunfx.js).
 
-import { helioEcliptic, moonEcliptic, moonOrbitSamples, moonPhase, moonDistanceKm, orbitPath, eqjVecToEcl, raDecToVec } from './astro.js?v=33';
-import { SUN, MOON, PLANETS } from './catalog.js?v=33';
-import { Globe, loadTexture, makeNoiseMap, v3, frameFromPole, saturnRingTexture, drawRingHalf, RING_OUTER } from './globe.js?v=33';
-import { SunFX } from './sunfx.js?v=33';
-import { isSpotted } from './badges.js?v=33';
-import { describePhase } from './moonphase.js?v=33';
+import { helioEcliptic, moonEcliptic, moonOrbitSamples, moonPhase, moonDistanceKm, orbitPath, eqjVecToEcl, raDecToVec } from './astro.js?v=34';
+import { SUN, MOON, PLANETS } from './catalog.js?v=34';
+import { Globe, loadTexture, makeNoiseMap, v3, frameFromPole, saturnRingTexture, drawRingHalf, RING_OUTER } from './globe.js?v=34';
+import { SunFX } from './sunfx.js?v=34';
+import { isSpotted } from './badges.js?v=34';
+import { describePhase } from './moonphase.js?v=34';
 
 const DEG = Math.PI / 180;
 
