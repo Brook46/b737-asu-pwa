@@ -577,6 +577,12 @@ $('scenarios').addEventListener('click', (e) => { if (e.target.closest('.scen-gr
 addEventListener('pointerdown', (e) => { if (!$('scenarios').hidden && !e.target.closest('#scenarios, #b-scen')) toggleScen(false); });
 function toggleFull() { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => {}); }
 function toggleHelp(force) { const h = $('help'); h.hidden = force != null ? !force : !h.hidden; }
+// "How the start works": the Anatomy figure of the start system, loaded on first open (it runs its own start; the 3D sleeps behind it)
+function toggleFig(force) {
+  const f = $('fig'), open = force != null ? force : f.hidden; f.hidden = !open;
+  const fr = f.querySelector('iframe'); if (open && !fr.src) fr.src = fr.dataset.src;
+  if (open) setTimeout(() => { try { fr.contentWindow?.focus(); fr.contentDocument?.querySelector('.iso-stage')?.focus(); } catch {} }, 60);
+}
 $('b-explode').onclick = () => setExploded(!S.exploded);
 $('b-cut').onclick = () => setCut(!S.cut);
 $('b-reset').onclick = () => resetAll();
@@ -585,6 +591,9 @@ $('b-start').onclick = startEngine;
 $('b-sound').onclick = toggleSound;
 $('b-full').onclick = toggleFull;
 $('b-help').onclick = () => toggleHelp();
+$('b-fig').onclick = () => toggleFig();
+$('fig-close').onclick = () => toggleFig(false);
+$('fig').addEventListener('click', (e) => { if (e.target.id === 'fig') toggleFig(false); });
 $('help-close').onclick = () => toggleHelp(false);
 $('b-hot').onchange = (e) => features.setHotGas(e.target.checked);
 const scrub = $('scrub');
@@ -609,10 +618,11 @@ addEventListener('keydown', (e) => {
   if (e.target.closest?.('input[type=range]') && (e.key.startsWith('Arrow') || e.key === 'Home' || e.key === 'End')) return;
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (!$('fig').hidden && k !== 'Escape' && k !== 'g') return;   // the figure has the keys while it is open
   const act = {
     Backspace: () => resetAll(),
-    Escape: () => { if (!$('help').hidden) toggleHelp(false); else if (!$('scenarios').hidden) toggleScen(false); else closeInfo(); },
-    s: () => toggleScen(),
+    Escape: () => { if (!$('fig').hidden) toggleFig(false); else if (!$('help').hidden) toggleHelp(false); else if (!$('scenarios').hidden) toggleScen(false); else closeInfo(); },
+    s: () => toggleScen(), g: () => toggleFig(),
     '?': () => toggleHelp(), '/': () => toggleHelp(),
     ' ': () => startEngine(), e: () => setExploded(!S.exploded), c: () => setCut(!S.cut), y: () => toggleSystems(),
     r: () => features.cycleRev(), h: () => { const b = $('b-hot'); b.checked = !b.checked; features.setHotGas(b.checked); },

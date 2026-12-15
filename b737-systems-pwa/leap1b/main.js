@@ -5,7 +5,7 @@ function hasWebGL2() {
 }
 function showFallback(why) {
   document.body.classList.add('fb');
-  for (const id of ['stage', 'title', 'loading', 'topbar', 'dock', 'lcol', 'rcol', 'alert', 'timeline', 'thr', 'scenarios', 'hovertag', 'help', 'notice', 'srcnote']) document.getElementById(id)?.remove();
+  for (const id of ['stage', 'title', 'loading', 'topbar', 'dock', 'lcol', 'rcol', 'alert', 'timeline', 'thr', 'scenarios', 'hovertag', 'help', 'fig', 'notice', 'srcnote']) document.getElementById(id)?.remove();
   const fb = document.getElementById('fallback');
   fb.hidden = false;
   const v = document.getElementById('fb-video');
@@ -33,7 +33,7 @@ document.getElementById('fb-3d')?.addEventListener('click', () => {
   location.hash = 'live-3d'; location.reload();
 });
 if (why) showFallback(why);
-else import('./engine.js?v=8').catch((e) => { console.error(e); showFallback('engine failed to start'); });
+else import('./engine.js?v=9').catch((e) => { console.error(e); showFallback('engine failed to start'); });
 
 // Use 737 NG Inside's offline cache even when this page is opened straight from a link (from WhatsApp, say),
 // so the model is downloaded once, not on every visit.

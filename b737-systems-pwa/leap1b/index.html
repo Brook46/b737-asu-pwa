@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>LEAP-1B · 737 NG Inside</title>
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 <script type="importmap">
 {"imports":{
  "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -38,7 +38,7 @@
       <button data-cam="front" title="Front (5)">Front</button><button data-cam="side" title="Side (6)">Side</button><button data-cam="rear" title="Rear (7)">Rear</button><button data-cam="top" title="Top (8)">Top</button><button data-cam="reset" title="Reset view (0)" aria-label="Reset view" class="ico i-home"></button>
     </div>
     <div class="seg tools">
-      <button id="b-sound" class="ico i-snd" aria-pressed="false" title="Sound (M)" aria-label="Sound"></button><button id="b-full" class="ico i-full" title="Fullscreen (F)" aria-label="Fullscreen"></button><button id="b-help" class="ico i-help" title="Keys and controls (?)" aria-label="Help"></button>
+      <button id="b-fig" class="ico i-fig" title="How the start works (G)" aria-label="How the start works"></button><button id="b-sound" class="ico i-snd" aria-pressed="false" title="Sound (M)" aria-label="Sound"></button><button id="b-full" class="ico i-full" title="Fullscreen (F)" aria-label="Fullscreen"></button><button id="b-help" class="ico i-help" title="Keys and controls (?)" aria-label="Help"></button>
     </div>
   </div>
 </div>
@@ -120,6 +120,13 @@
 
 <div id="hovertag" hidden></div>
 
+<div id="fig" hidden>
+  <div class="panel">
+    <header><b>How the start works</b><button id="fig-close" class="x" aria-label="Close">&times;</button></header>
+    <iframe title="LEAP-1B start system, interactive figure" data-src="figs/start-system.html"></iframe>
+  </div>
+</div>
+
 <div id="help" hidden>
   <div class="panel">
     <header><b>Keyboard</b><button id="help-close" class="x" aria-label="Close">&times;</button></header>
@@ -139,6 +146,7 @@
       <dt>0</dt><dd>Reset view</dd>
       <dt>F</dt><dd>Fullscreen</dd>
       <dt>M</dt><dd>Sound</dd>
+      <dt>G</dt><dd>How the start works (figure)</dd>
       <dt>Esc</dt><dd>Close the info card</dd>
     </dl>
     <p class="fine">Drag to orbit, right-drag to pan, scroll to zoom. Hover a section to name it; click it for details. Times in the scenarios are shortened.</p>
@@ -156,6 +164,6 @@
   <img id="fb-cut" alt="LEAP-1B, side cut" data-src="media/final_cut.jpg">
 </section>
 
-<script type="module" src="main.js?v=11"></script>
+<script type="module" src="main.js?v=12"></script>
 </body>
 </html>
