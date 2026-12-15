@@ -7,7 +7,7 @@
 // The output is a suggested line + a distance estimate, clearly labelled as
 // day-potential guidance, never a flight plan.
 
-import { sampleAt } from './grid.js?v=24';
+import { sampleAt } from './grid.js?v=25';
 
 const R = 6371;
 const toRad = (d) => d * Math.PI / 180;
@@ -35,9 +35,17 @@ function haversineKm(a, b) {
  * @param hours  ascending list of local hours to fly (e.g. 10..17)
  * @returns {path:[{lat,lon}], km, bearing, hoursFlown} | null
  */
+/** Over the sea? The nearest weather-grid point sits at exactly 0 m there. */
+function overSea(p, dayKey, hr) {
+  const wx = sampleAt(p.lat, p.lon, dayKey, hr);
+  return !!wx && wx.elev === 0;
+}
+
 export function recommendRoute(start, dayKey, hours, opts = {}) {
   const factor = opts.factor || 1;         // distance scaling (risk appetite)
   const spread = opts.spread || 35;        // how far off downwind we'll chase lift
+  const keepIn = opts.keepIn || null;      // (lat, lon) → bool: stay inside the chosen country/region
+  const out = (p) => keepIn && !keepIn(p.lat, p.lon);
   let pos = { lat: start.lat, lon: start.lon };
   const path = [pos];
   const times = [hours.length ? hours[0] : 12];
@@ -48,19 +56,26 @@ export function recommendRoute(start, dayKey, hours, opts = {}) {
     if (!here || here.climb < 0.4) continue;              // can't climb ⇒ day's done
 
     const downwind = ((here.windDir ?? 0) + 180) % 360;   // where the air is going
-    let bestBr = downwind, bestScore = -1;
-    for (const off of [-spread, -spread / 2, 0, spread / 2, spread]) {
-      const br = (downwind + off + 360) % 360;
-      const probe = advance(pos, br, 12);
-      const wx = sampleAt(probe.lat, probe.lon, dayKey, hr);
-      const climb = wx ? wx.climb : 0;
-      const score = climb * (0.6 + 0.4 * Math.cos(toRad(off)));
-      if (score > bestScore) { bestScore = score; bestBr = br; }
-    }
-
     const vStill = 11 + here.climb * 5;                   // km/h still-air pace
     const push = (here.wind || 0) * 0.35;                 // tailwind help
     const legKm = Math.min(30, Math.max(5, (vStill + push) * 0.7)) * factor;
+
+    // Pick the heading with the best lift ahead, nearest downwind — and never
+    // out over the sea (checked at the probe, half way and the end of the leg).
+    let bestBr = null, bestScore = -Infinity;
+    for (const off of [-spread, -spread / 2, 0, spread / 2, spread, -75, 75]) {
+      const br = (downwind + off + 360) % 360;
+      const probe = advance(pos, br, 12);
+      const half = advance(pos, br, legKm / 2), end = advance(pos, br, legKm);
+      if (overSea(probe, dayKey, hr) || overSea(half, dayKey, hr) || overSea(end, dayKey, hr)) continue;
+      if (out(half) || out(end)) continue;                // don't cross the border
+      const wx = sampleAt(probe.lat, probe.lon, dayKey, hr);
+      const climb = wx ? wx.climb : 0;
+      // the wide ±75° options only win when nothing nearer downwind is over land
+      const score = climb * (0.6 + 0.4 * Math.cos(toRad(off))) - (Math.abs(off) > spread ? 0.5 : 0);
+      if (score > bestScore) { bestScore = score; bestBr = br; }
+    }
+    if (bestBr == null) break;                            // coast ahead every way: land here
 
     pos = advance(pos, bestBr, legKm);
     path.push(pos);

@@ -5,10 +5,10 @@
 // KK7 (thermal.kk7.ch) publishes thermal-hotspot and skyways tiles for free
 // hotlinking with a `src=` attribution parameter, CORS `*`, TMS tile scheme.
 
-import { fetchPilots, typeColor, TYPE_NAMES, SOARING_TYPES, ageLabel } from './pilots.js?v=24';
-import { fetchStations, windColor, ageMin } from './stations.js?v=24';
-import { fetchWebcams, hasKey as hasWindyKey } from './webcams.js?v=24';
-import { alt as fmtAlt, wind as fmtWind, climb as fmtClimb } from './units.js?v=24';
+import { fetchPilots, typeColor, TYPE_NAMES, SOARING_TYPES, ageLabel } from './pilots.js?v=25';
+import { fetchStations, windColor, ageMin } from './stations.js?v=25';
+import { fetchWebcams, hasKey as hasWindyKey } from './webcams.js?v=25';
+import { alt as fmtAlt, wind as fmtWind, climb as fmtClimb } from './units.js?v=25';
 
 const OPENAIP_KEY_LS = 'xcsky.openaipKey';
 export function hasOpenaipKey() { return !!localStorage.getItem(OPENAIP_KEY_LS); }

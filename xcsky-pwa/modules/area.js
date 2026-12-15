@@ -55,6 +55,11 @@ export function contains(lat, lon) {
   return true;
 }
 
+/** Inside the chosen country/region (ignores the drawn part) — routes stay in it. */
+export function inRegion(lat, lon) {
+  return !area.region || inRings(lat, lon, area.region.rings);
+}
+
 /** [[s,w],[n,e]] around the chosen area — the drawn part when there is one. */
 export function bounds() {
   const rings = area.drawn ? area.drawn.rings : area.region ? area.region.rings : null;

@@ -3,35 +3,36 @@
 // and map tiles are network-only (fresh + huge). Leaflet CDN is cached after
 // first load.
 
-const CACHE_VERSION = 'skymonkeys-v24';
+const CACHE_VERSION = 'skymonkeys-v25';
 const APP_SHELL = [
   './',
   './index.html',
-  './app.css?v=24',
-  './app.js?v=24',
+  './app.css?v=25',
+  './app.js?v=25',
+  './data/takeoffs-osm.json?d=20261215',
   './manifest.json',
   './icon.svg',
-  './modules/meteo.js?v=24',
-  './modules/soaring.js?v=24',
-  './modules/units.js?v=24',
-  './modules/chart.js?v=24',
-  './modules/location.js?v=24',
-  './modules/map.js?v=24',
-  './modules/grid.js?v=24',
-  './modules/pilots.js?v=24',
-  './modules/takeoffs.js?v=24',
-  './modules/planning.js?v=24',
-  './modules/recommend.js?v=24',
-  './modules/stations.js?v=24',
-  './modules/webcams.js?v=24',
-  './modules/windflow.js?v=24',
-  './modules/store.js?v=24',
-  './modules/airspace.js?v=24',
-  './modules/profile.js?v=24',
-  './modules/compare.js?v=24',
-  './modules/week.js?v=24',
-  './modules/area.js?v=24',
-  './modules/resume.js?v=24',
+  './modules/meteo.js?v=25',
+  './modules/soaring.js?v=25',
+  './modules/units.js?v=25',
+  './modules/chart.js?v=25',
+  './modules/location.js?v=25',
+  './modules/map.js?v=25',
+  './modules/grid.js?v=25',
+  './modules/pilots.js?v=25',
+  './modules/takeoffs.js?v=25',
+  './modules/planning.js?v=25',
+  './modules/recommend.js?v=25',
+  './modules/stations.js?v=25',
+  './modules/webcams.js?v=25',
+  './modules/windflow.js?v=25',
+  './modules/store.js?v=25',
+  './modules/airspace.js?v=25',
+  './modules/profile.js?v=25',
+  './modules/compare.js?v=25',
+  './modules/week.js?v=25',
+  './modules/area.js?v=25',
+  './modules/resume.js?v=25',
   './icons/icon-192.png',
   './icons/icon-512.png',
 ];
@@ -62,7 +63,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
 
   // Never cache the weather API, geocoding, live pilots, or map tiles.
-  if (/open-meteo\.com|bigdatacloud\.net|arcgisonline\.com|opentopomap\.org|kk7\.ch|glidernet\.org|paraglidingearth|pioupiou\.fr|windy\.com|openaip\.net|openstreetmap\.org|tiles?/i.test(url.href)) return;
+  if (/open-meteo\.com|bigdatacloud\.net|arcgisonline\.com|opentopomap\.org|kk7\.ch|glidernet\.org|paraglidingearth|pioupiou\.fr|windy\.com|openaip\.net|openstreetmap\.org|overpass|nominatim|tiles?/i.test(url.href)) return;
 
   // Leaflet CDN library + CSS: cache-first after first fetch.
   if (/unpkg\.com\/leaflet/i.test(url.href)) {

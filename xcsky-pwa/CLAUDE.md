@@ -30,6 +30,24 @@ and where for XC flight." The bottom card IS that answer — keep it first.
 - The forecast sheet states facts for one place (best climb in the ring), it
   does not give a second verdict that could contradict the day card.
 
+## Takeoffs, launch side, sea and borders (v25)
+- Takeoffs = ParaglidingEarth (worker `/pge`) + OpenStreetMap
+  (`free_flying:site=takeoff`, directions from `free_flying:site_orientation`
+  or `direction` ranges like "NE-SE"; a range wider than 180° was written the
+  other way round) + a bundled OSM snapshot `data/takeoffs-osm.json`, built by
+  `scripts/build-takeoffs.py` (`--bbox`, or whole world; `--from-file`). Bump
+  its `?d=` date in takeoffs.js and sw.js when rebuilt. Sites without launch
+  directions are dropped — we can't tell the right side from the wrong one.
+  Live Overpass tries 3 mirrors, 6 s budget (servers are often "at capacity").
+- The suggested launch hour must have the wind ON the launch (facing weight
+  ≥ 0.6) or be near calm (< 6 km/h); no such hour → site not used that day.
+- No known takeoff in the area → "Best air near X — no known takeoff", and the
+  day card says which way a slope must face. Never presented as a launch.
+- Routes never go over the sea (grid point elev exactly 0 at probe, half-way
+  and end of each leg; wide ±75° headings tried before giving up) and, with
+  a country/region chosen, never leave it (`Area.inRegion`). The drawn part
+  only limits where you launch.
+
 ## Flying area (v24) — country/region AND/OR drawn
 - Area chip on the week card → Area sheet: search a country or region
   (Nominatim with `polygon_geojson`, keyless; only the typed text is sent),

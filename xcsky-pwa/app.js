@@ -6,25 +6,25 @@
 // forecast (time-height chart, wind profile, detail cards) opens as a bottom
 // sheet. Vanilla ES modules, no framework.
 
-import { fetchForecast, cachedForecast, groupByDay, MODELS, reverseLabel } from './modules/meteo.js?v=24';
-import { deriveHour, summariseDay } from './modules/soaring.js?v=24';
-import { drawTimeHeight, drawWindProfile, drawSounding, soundingAt, drawTaskProfile, liftColor } from './modules/chart.js?v=24';
-import * as U from './modules/units.js?v=24';
-import * as Loc from './modules/location.js?v=24';
-import * as XMap from './modules/map.js?v=24';
-import * as Grid from './modules/grid.js?v=24';
-import * as Takeoffs from './modules/takeoffs.js?v=24';
-import * as Plan from './modules/planning.js?v=24';
-import * as Recommend from './modules/recommend.js?v=24';
-import * as Webcams from './modules/webcams.js?v=24';
-import * as Flow from './modules/windflow.js?v=24';
-import * as Store from './modules/store.js?v=24';
-import * as Airspace from './modules/airspace.js?v=24';
-import * as Profile from './modules/profile.js?v=24';
-import * as Compare from './modules/compare.js?v=24';
-import * as Week from './modules/week.js?v=24';
-import * as Area from './modules/area.js?v=24';
-import { installResumeHardening } from './modules/resume.js?v=24';
+import { fetchForecast, cachedForecast, groupByDay, MODELS, reverseLabel } from './modules/meteo.js?v=25';
+import { deriveHour, summariseDay } from './modules/soaring.js?v=25';
+import { drawTimeHeight, drawWindProfile, drawSounding, soundingAt, drawTaskProfile, liftColor } from './modules/chart.js?v=25';
+import * as U from './modules/units.js?v=25';
+import * as Loc from './modules/location.js?v=25';
+import * as XMap from './modules/map.js?v=25';
+import * as Grid from './modules/grid.js?v=25';
+import * as Takeoffs from './modules/takeoffs.js?v=25';
+import * as Plan from './modules/planning.js?v=25';
+import * as Recommend from './modules/recommend.js?v=25';
+import * as Webcams from './modules/webcams.js?v=25';
+import * as Flow from './modules/windflow.js?v=25';
+import * as Store from './modules/store.js?v=25';
+import * as Airspace from './modules/airspace.js?v=25';
+import * as Profile from './modules/profile.js?v=25';
+import * as Compare from './modules/compare.js?v=25';
+import * as Week from './modules/week.js?v=25';
+import * as Area from './modules/area.js?v=25';
+import { installResumeHardening } from './modules/resume.js?v=25';
 
 // Default point if we have no saved location and GPS is unavailable:
 // Ölüdeniz / Babadağ — an easy-to-recognise flying site.
@@ -452,7 +452,8 @@ async function computeWeek() {
   const sites = await Takeoffs.fetchTakeoffs(takeoffBounds()).catch(() => []);
   if (seq !== weekSeq) return;                       // a newer request superseded us
   const inside = Area.isSet() ? Area.contains : null;
-  week = Week.planWeek(sites, state.days.map((d) => ({ dayKey: d.dayKey, date: d.date })), inside);
+  week = Week.planWeek(sites, state.days.map((d) => ({ dayKey: d.dayKey, date: d.date })), inside,
+    Area.get().region ? Area.inRegion : null);
   if (!sites.length) nameSpots(seq);
   renderAreaChip();
   if (weekView) renderWeek();
@@ -486,7 +487,9 @@ function renderWeek() {
     const isBest = i === best;
     const pct = Math.round(((d.km || 0) / maxKm) * 100);
     const where = !d.launch ? '<span class="wr-none">no XC</span>'
-      : `<span class="wr-where">${d.launch.name || 'Best spot'}</span><span class="wr-when">launch ${hh(d.launchHour)} → fly ${d.heading || '—'}</span>`;
+      : d.launch.real
+        ? `<span class="wr-where">${d.launch.name || 'Takeoff'}</span><span class="wr-when">launch ${hh(d.launchHour)} → fly ${d.heading || '—'}</span>`
+        : `<span class="wr-where">${d.launch.name || 'Best air'} <i class="wr-nt">no known takeoff</i></span><span class="wr-when">from ${hh(d.launchHour)} → fly ${d.heading || '—'}</span>`;
     return `<button class="week-row${isBest ? ' best' : ''}" data-i="${i}"
         style="--pct:${pct}%;--fly:${xcColor(d.score)}">
       <span class="wr-day">${dayName(d, i)}${isBest ? ' <i class="wr-badge">★</i>' : ''}</span>
@@ -529,10 +532,21 @@ function showDay(i, { refit = true } = {}) {
     $('dc-alts').innerHTML = '';
   } else {
     const name = d.launch.name || 'the marked spot';
-    const at = /^Near /.test(name) ? `near <b>${name.slice(5)}</b>` : `at <b>${name}</b>`;
-    $('dc-plan').innerHTML =
-      `Launch ${at} at <b>${hh(d.launchHour)}</b>, fly <b>${d.heading}</b>` +
-      (d.km ? ` — about <b>${d.km} km</b>` : '');
+    const into = d.launchWindDir != null ? U.compass(d.launchWindDir) : null;
+    if (d.launch.real) {
+      $('dc-plan').innerHTML =
+        `Launch at <b>${name}</b> at <b>${hh(d.launchHour)}</b>, fly <b>${d.heading}</b>` +
+        (d.km ? ` — about <b>${d.km} km</b>` : '') +
+        (into && d.launchWind >= 6 ? `<div class="dc-note">Wind on launch: ${into} ${U.wind(d.launchWind)} ✓</div>` : '');
+    } else {
+      // A grid cell isn't a takeoff — say where the air is, and which way a slope must face.
+      const where = /^Near /.test(name) ? `near <b>${name.slice(5)}</b>` : `at <b>${name}</b>`;
+      $('dc-plan').innerHTML =
+        `Best air ${where} from <b>${hh(d.launchHour)}</b>, fly <b>${d.heading}</b>` +
+        (d.km ? ` — about <b>${d.km} km</b>` : '') +
+        `<div class="dc-note">No known takeoff here in our data.` +
+        (into && d.launchWind >= 6 ? ` Launch from a slope facing <b>${into}</b> (into the wind).` : '') + `</div>`;
+    }
     $('dc-why').textContent =
       `Thermals ${d.peakClimb < 1 ? 'weak, ' : ''}up to ${U.climb(d.peakClimb)}, to ${U.alt(d.top)}. ` +
       `Flyable ${hh(d.window[0])}–${hh(d.window[1])}` +
@@ -557,7 +571,8 @@ function showDay(i, { refit = true } = {}) {
   renderOverlay();
 }
 const stripAlts = (e) => ({ launch: e.launch, window: e.window, launchHour: e.launchHour, route: e.route,
-  km: e.km, heading: e.heading, peakClimb: e.peakClimb, top: e.top, wind: e.wind, windDir: e.windDir });
+  km: e.km, heading: e.heading, peakClimb: e.peakClimb, top: e.top, wind: e.wind, windDir: e.windDir,
+  launchWind: e.launchWind, launchWindDir: e.launchWindDir });
 
 function drawDayPlan(d, refit) {
   const map = XMap.getMap();

@@ -708,3 +708,6 @@ body.planning .alt-bar, body.drawing .alt-bar { display: none; }
 body.drawing .dock, body.drawing .actions, body.drawing .alt-bar { display: none !important; }
 .leaflet-container.drawing { cursor: crosshair; }
 #draw-done:disabled { opacity: .45; }
+.wr-nt { font-style: normal; font-weight: 500; font-size: .66rem; color: var(--muted); }
+.dc-note { margin-top: 4px; font-size: .8rem; color: var(--muted); }
+.dc-note b { color: var(--ink) !important; }

@@ -11,9 +11,9 @@
 //
 // Pure computation over the loaded weather grid — no network here.
 
-import { sampleAt, gridReady, bestCells } from './grid.js?v=24';
-import { rankSitesForDay } from './takeoffs.js?v=24';
-import { recommendRoute, xcScore5, bearingLabel } from './recommend.js?v=24';
+import { sampleAt, gridReady, bestCells } from './grid.js?v=25';
+import { rankSitesForDay, facingWeight } from './takeoffs.js?v=25';
+import { recommendRoute, xcScore5, bearingLabel } from './recommend.js?v=25';
 
 const HOURS = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19];
 const MAX_LAUNCH_WIND = 28;   // km/h — above this a paraglider launch isn't sensible
@@ -37,13 +37,28 @@ function longestRun(hours) {
   return best;
 }
 
+const CALM = 6;   // km/h — below this the wind direction doesn't decide the launch
+
+/** Can you launch here at this hour — is the wind coming onto the slope? */
+function launchable(start, dayKey, h) {
+  if (!start.dirs) return true;                      // grid spot: no slope known (labelled as such)
+  const wx = sampleAt(start.lat, start.lon, dayKey, h);
+  if (!wx) return false;
+  if ((wx.wind ?? 0) < CALM) return true;
+  return facingWeight(start.dirs, wx.windDir ?? 0) >= 0.6;
+}
+
 /** Plan one day from one launch candidate. */
-function planFrom(start, dayKey) {
+function planFrom(start, dayKey, keepIn) {
   const window = longestRun(soarableHours(start.lat, start.lon, dayKey));
   if (!window.length) return null;
-  // Launch once it has switched on (an hour in), unless the window is short.
-  const launchHour = window.length >= 4 ? window[1] : window[0];
-  const route = recommendRoute(start, dayKey, window.filter((h) => h >= launchHour));
+  // Launch once it has switched on (an hour in), unless the window is short —
+  // and only at an hour when the wind is on the launch, never off the back.
+  const prefer = window.length >= 4 ? window.slice(1).concat(window[0]) : window;
+  const launchHour = prefer.find((h) => launchable(start, dayKey, h));
+  if (launchHour == null) return null;
+  const lw = sampleAt(start.lat, start.lon, dayKey, launchHour);
+  const route = recommendRoute(start, dayKey, window.filter((h) => h >= launchHour), { keepIn });
   let peakClimb = 0, top = 0, wind = 0, windDir = null;
   for (const h of window) {
     const wx = sampleAt(start.lat, start.lon, dayKey, h);
@@ -57,6 +72,7 @@ function planFrom(start, dayKey) {
     launchHour, route, km,
     heading: route ? bearingLabel(route.bearing) : null,
     peakClimb, top, wind, windDir,
+    launchWind: lw ? lw.wind : null, launchWindDir: lw ? lw.windDir : null,
   };
 }
 
@@ -67,13 +83,13 @@ function planFrom(start, dayKey) {
  * @returns [{dayKey, date, score, label, launch:{name,lat,lon,link?}, alternatives,
  *            window:[from,to], launchHour, km, heading, peakClimb, top, wind, route}]
  */
-export function planWeek(sites, days, inside = null) {
+export function planWeek(sites, days, inside = null, keepIn = null) {
   if (!gridReady()) return [];
   const here = inside ? sites.filter((s) => inside(s.lat, s.lon)) : sites;
-  return days.map((day) => planDay(here, day, inside));
+  return days.map((day) => planDay(here, day, inside, keepIn));
 }
 
-function planDay(sites, day, inside) {
+function planDay(sites, day, inside, keepIn) {
   const { dayKey, date } = day;
   let candidates;
   if (sites.length) {
@@ -82,7 +98,7 @@ function planDay(sites, day, inside) {
     const ranked = rankSitesForDay(sites, dayKey).filter((r) => r.score >= 35);
     candidates = ranked.slice(0, 4).map((r) => ({
       name: r.site.name, lat: r.site.lat, lon: r.site.lon, link: r.site.link,
-      launchScore: r.score, reason: r.reason, real: true,
+      dirs: r.site.dirs, launchScore: r.score, reason: r.reason, real: true,
     }));
   } else {
     candidates = bestCells(dayKey, 3, inside).map((c) => ({
@@ -93,7 +109,7 @@ function planDay(sites, day, inside) {
   let best = null;
   const alts = [];
   for (const c of candidates) {
-    const plan = planFrom(c, dayKey);
+    const plan = planFrom(c, dayKey, keepIn);
     if (!plan) continue;
     const entry = { launch: c, ...plan };
     alts.push(entry);
