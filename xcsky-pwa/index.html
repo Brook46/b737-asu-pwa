@@ -18,7 +18,7 @@
   <link href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" rel="stylesheet">
   <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
-  <link rel="stylesheet" href="app.css?v=25">
+  <link rel="stylesheet" href="app.css?v=26">
 </head>
 <body>
   <!-- The map IS the app -->
@@ -148,6 +148,7 @@
       <div id="dc-plan" class="dc-plan"></div>
       <div id="dc-why" class="dc-why"></div>
       <div id="dc-alts" class="dc-alts"></div>
+      <button id="dc-coach" class="coach-btn">🧭 Flight plan — strategy for this day</button>
       <div class="time-row">
         <span id="hour-label" class="hour-label">—</span>
         <input id="hour-slider" type="range" min="0" max="23" value="13" step="1" aria-label="Time of day">
@@ -275,6 +276,48 @@
     </div>
   </div>
 
+  <!-- ── Flight coach (AI with the pilot's own key) ───────────────────── -->
+  <div id="coach-sheet" class="sheet hidden" role="dialog" aria-label="Flight plan">
+    <div class="sheet-panel">
+      <div class="sheet-head">
+        <h2 id="coach-title">Flight plan</h2>
+        <button class="icon-btn sheet-x" aria-label="Close">✕</button>
+      </div>
+
+      <div id="coach-setup" class="hidden">
+        <p class="key-note">The flight coach is an AI that turns this day's forecast into a
+          leg-by-leg strategy. It runs on <b>your own key</b> from an AI provider.
+          The key stays on this phone. When you ask for a plan, the day's forecast numbers
+          for the launch and route — nothing personal — go straight from your phone to that provider.</p>
+        <div class="set-row"><span>Provider</span>
+          <select id="coach-provider" class="select"></select></div>
+        <a id="coach-keylink" class="key-link" target="_blank" rel="noopener">Get a key ›</a>
+        <p id="coach-provnote" class="key-note"></p>
+        <div class="key-row"><input id="coach-key" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your API key"></div>
+        <div class="set-row"><span>Your wing</span>
+          <select id="coach-wing" class="select">
+            <option value="">—</option><option>EN-A</option><option>EN-B</option><option>EN-B high-end</option>
+            <option>EN-C</option><option>EN-C 2-liner</option><option>EN-D</option><option>CCC</option>
+          </select></div>
+        <button id="coach-save" class="wide-btn">Check key and save</button>
+        <p id="coach-setup-msg" class="key-note"></p>
+      </div>
+
+      <div id="coach-main" class="hidden">
+        <div id="coach-out" class="coach-out"></div>
+        <div class="coach-ask">
+          <input id="coach-q" type="text" placeholder="Ask about this plan… (e.g. what if I launch at 12?)" enterkeyhint="send">
+          <button id="coach-send" class="chip-btn primary">Ask</button>
+        </div>
+        <div class="coach-foot">
+          <button id="coach-redo" class="chip-btn">New plan</button>
+          <button id="coach-settings" class="chip-btn">AI settings</button>
+          <span id="coach-who" class="coach-who"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- ── Area sheet: where do you want to fly ─────────────────────────── -->
   <div id="area-sheet" class="sheet hidden" role="dialog" aria-label="Flying area">
     <div class="sheet-panel">
@@ -307,6 +350,9 @@
         <h2>Settings</h2>
         <button class="icon-btn sheet-x" aria-label="Close">✕</button>
       </div>
+
+      <h3 class="group-head">Flight coach</h3>
+      <button id="set-coach" class="wide-btn ghost">🧭 AI flight coach — key and wing</button>
 
       <h3 class="group-head">Display</h3>
       <div class="switch-list">
@@ -348,6 +394,6 @@
     </div>
   </div>
 
-  <script type="module" src="app.js?v=25"></script>
+  <script type="module" src="app.js?v=26"></script>
 </body>
 </html>

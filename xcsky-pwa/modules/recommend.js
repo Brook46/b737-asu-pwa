@@ -7,7 +7,7 @@
 // The output is a suggested line + a distance estimate, clearly labelled as
 // day-potential guidance, never a flight plan.
 
-import { sampleAt } from './grid.js?v=25';
+import { sampleAt, sampleLand } from './grid.js?v=26';
 
 const R = 6371;
 const toRad = (d) => d * Math.PI / 180;
@@ -49,10 +49,10 @@ export function recommendRoute(start, dayKey, hours, opts = {}) {
   let pos = { lat: start.lat, lon: start.lon };
   const path = [pos];
   const times = [hours.length ? hours[0] : 12];
-  let bearingSum = 0, flown = 0;
+  let sx = 0, sy = 0, flown = 0, lastBr = null;   // headings averaged as vectors (350° and 10° → N, not S)
 
   for (const hr of hours) {
-    const here = sampleAt(pos.lat, pos.lon, dayKey, hr);
+    const here = sampleLand(pos.lat, pos.lon, dayKey, hr);   // the hill, not the sea beside it
     if (!here || here.climb < 0.4) continue;              // can't climb ⇒ day's done
 
     const downwind = ((here.windDir ?? 0) + 180) % 360;   // where the air is going
@@ -68,24 +68,29 @@ export function recommendRoute(start, dayKey, hours, opts = {}) {
       const probe = advance(pos, br, 12);
       const half = advance(pos, br, legKm / 2), end = advance(pos, br, legKm);
       if (overSea(probe, dayKey, hr) || overSea(half, dayKey, hr) || overSea(end, dayKey, hr)) continue;
-      if (out(half) || out(end)) continue;                // don't cross the border
+      if (keepIn && [0.25, 0.5, 0.75, 1].some((f) => out(advance(pos, br, legKm * f)))) continue;   // don't cross the border
       const wx = sampleAt(probe.lat, probe.lon, dayKey, hr);
       const climb = wx ? wx.climb : 0;
       // the wide ±75° options only win when nothing nearer downwind is over land
-      const score = climb * (0.6 + 0.4 * Math.cos(toRad(off))) - (Math.abs(off) > spread ? 0.5 : 0);
+      // …and an XC line doesn't double back: a sharp turn from the last leg costs.
+      const turn = lastBr == null ? 0 : Math.abs(((br - lastBr + 540) % 360) - 180);
+      const score = climb * (0.6 + 0.4 * Math.cos(toRad(off))) - (Math.abs(off) > spread ? 0.5 : 0)
+        - (turn > 100 ? 1.5 : turn > 60 ? 0.3 : 0);
       if (score > bestScore) { bestScore = score; bestBr = br; }
     }
     if (bestBr == null) break;                            // coast ahead every way: land here
+    lastBr = bestBr;
 
     pos = advance(pos, bestBr, legKm);
     path.push(pos);
     times.push(Math.min(23, hr + 1));
-    bearingSum += bestBr; flown++;
+    sx += Math.sin(toRad(bestBr)); sy += Math.cos(toRad(bestBr)); flown++;
   }
 
   if (flown === 0) return null;
   const km = path.slice(1).reduce((s, p, i) => s + haversineKm(path[i], p), 0);
-  return { path, times, km, bearing: Math.round(bearingSum / flown), hoursFlown: flown };
+  const mean = (Math.atan2(sx, sy) * 180 / Math.PI + 360) % 360;
+  return { path, times, km, bearing: Math.round(mean), hoursFlown: flown };
 }
 
 /**

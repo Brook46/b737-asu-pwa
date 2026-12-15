@@ -6,25 +6,27 @@
 // forecast (time-height chart, wind profile, detail cards) opens as a bottom
 // sheet. Vanilla ES modules, no framework.
 
-import { fetchForecast, cachedForecast, groupByDay, MODELS, reverseLabel } from './modules/meteo.js?v=25';
-import { deriveHour, summariseDay } from './modules/soaring.js?v=25';
-import { drawTimeHeight, drawWindProfile, drawSounding, soundingAt, drawTaskProfile, liftColor } from './modules/chart.js?v=25';
-import * as U from './modules/units.js?v=25';
-import * as Loc from './modules/location.js?v=25';
-import * as XMap from './modules/map.js?v=25';
-import * as Grid from './modules/grid.js?v=25';
-import * as Takeoffs from './modules/takeoffs.js?v=25';
-import * as Plan from './modules/planning.js?v=25';
-import * as Recommend from './modules/recommend.js?v=25';
-import * as Webcams from './modules/webcams.js?v=25';
-import * as Flow from './modules/windflow.js?v=25';
-import * as Store from './modules/store.js?v=25';
-import * as Airspace from './modules/airspace.js?v=25';
-import * as Profile from './modules/profile.js?v=25';
-import * as Compare from './modules/compare.js?v=25';
-import * as Week from './modules/week.js?v=25';
-import * as Area from './modules/area.js?v=25';
-import { installResumeHardening } from './modules/resume.js?v=25';
+import { fetchForecast, cachedForecast, groupByDay, MODELS, reverseLabel } from './modules/meteo.js?v=26';
+import { deriveHour, summariseDay } from './modules/soaring.js?v=26';
+import { drawTimeHeight, drawWindProfile, drawSounding, soundingAt, drawTaskProfile, liftColor } from './modules/chart.js?v=26';
+import * as U from './modules/units.js?v=26';
+import * as Loc from './modules/location.js?v=26';
+import * as XMap from './modules/map.js?v=26';
+import * as Grid from './modules/grid.js?v=26';
+import * as Takeoffs from './modules/takeoffs.js?v=26';
+import * as Plan from './modules/planning.js?v=26';
+import * as Recommend from './modules/recommend.js?v=26';
+import * as Webcams from './modules/webcams.js?v=26';
+import * as Flow from './modules/windflow.js?v=26';
+import * as Store from './modules/store.js?v=26';
+import * as Airspace from './modules/airspace.js?v=26';
+import * as Profile from './modules/profile.js?v=26';
+import * as Compare from './modules/compare.js?v=26';
+import * as Week from './modules/week.js?v=26';
+import * as Area from './modules/area.js?v=26';
+import * as AI from './modules/ai.js?v=26';
+import * as Brief from './modules/brief.js?v=26';
+import { installResumeHardening } from './modules/resume.js?v=26';
 
 // Default point if we have no saved location and GPS is unavailable:
 // Ölüdeniz / Babadağ — an easy-to-recognise flying site.
@@ -67,6 +69,7 @@ function boot() {
   renderLayerChips();
   wireEvents();
   wireArea();
+  wireCoach();
   document.body.classList.add('weekview');
   // Floating panels sit just above the dock, whatever its height.
   const dock = document.querySelector('.dock');
@@ -626,6 +629,132 @@ function showWeek() {
   $('week').classList.remove('hidden');
   renderWeek();
   scheduleWeek();                         // the map may have moved while viewing a day
+}
+
+// ── flight coach: an AI strategy for the day, on the pilot's own key ─────────
+let coach = { day: null, history: [], busy: null };
+
+const esc = (t) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+/** Small, safe markdown: headings, **bold**, bullets, numbered lines. */
+function md(text) {
+  const lines = esc(text).split('\n');
+  let html = '', inList = false;
+  for (let ln of lines) {
+    ln = ln.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+    const head = ln.match(/^\s*(#{1,4}\s+|\d+\.\s+(?=<b>))(.*)$/);
+    const item = ln.match(/^\s*[-*•]\s+(.*)$/);
+    if (item) { if (!inList) { html += '<ul>'; inList = true; } html += `<li dir="auto">${item[1]}</li>`; continue; }
+    if (inList) { html += '</ul>'; inList = false; }
+    if (head) {
+      // "1. **Launch** — be set up by 10:30…" → heading "Launch", then the text
+      const m = head[2].match(/^<b>(.*?)<\/b>\s*[—:-]?\s*(.*)$/);
+      html += m ? `<h4 dir="auto">${m[1]}</h4>${m[2] ? `<p dir="auto">${m[2]}</p>` : ''}` : `<h4 dir="auto">${head[2]}</h4>`;
+    } else if (ln.trim()) html += `<p dir="auto">${ln}</p>`;
+  }
+  return html + (inList ? '</ul>' : '');
+}
+
+function coachSetupView(msg = '') {
+  const c = AI.settings();
+  $('coach-setup').classList.remove('hidden');
+  $('coach-main').classList.add('hidden');
+  const sel = $('coach-provider');
+  sel.innerHTML = Object.entries(AI.PROVIDERS).map(([id, p]) => `<option value="${id}">${p.name}</option>`).join('');
+  sel.value = c.provider || 'gemini';
+  const syncProv = () => {
+    const p = AI.PROVIDERS[sel.value];
+    $('coach-keylink').href = p.keyUrl;
+    $('coach-provnote').textContent = p.note;
+  };
+  sel.onchange = syncProv; syncProv();
+  $('coach-key').value = c.key || '';
+  $('coach-wing').value = c.wing || '';
+  $('coach-setup-msg').textContent = msg;
+}
+
+async function saveCoachSetup() {
+  const provider = $('coach-provider').value, key = $('coach-key').value.trim();
+  if (!key) { $('coach-setup-msg').textContent = 'Paste your key first.'; return; }
+  $('coach-save').disabled = true;
+  $('coach-setup-msg').textContent = 'Checking the key…';
+  try {
+    const models = await AI.listModels(provider, key);
+    if (!models.length) throw new Error('this key has no models it can use');
+    AI.setSettings({ on: true, provider, key, model: models[0], models, wing: $('coach-wing').value });
+    await AI.test();
+    $('coach-setup-msg').textContent = '';
+    if (coach.day) runCoach(); else closeSheets();
+  } catch (e) {
+    $('coach-setup-msg').textContent = `Not working: ${e.message}`;
+  } finally { $('coach-save').disabled = false; }
+}
+
+function openCoach() {
+  const d = week[state.dayIndex];
+  coach.day = d && d.launch ? d : null;
+  $('coach-title').textContent = coach.day
+    ? `Flight plan — ${dayName(d, state.dayIndex)}, ${d.launch.name || 'best air'}` : 'AI flight coach';
+  openSheetEl('coach-sheet');
+  if (!AI.ready()) { coachSetupView(); return; }
+  if (!coach.day) { coachSetupView(); return; }
+  if (coach.history.length && coach.history.key === coach.day.dayKey + coach.day.launch.name) { showCoachMain(); return; }
+  runCoach();
+}
+
+function showCoachMain() {
+  $('coach-setup').classList.add('hidden');
+  $('coach-main').classList.remove('hidden');
+  const c = AI.settings();
+  $('coach-who').textContent = `${AI.label()} · ${c.model}${c.wing ? ' · ' + c.wing : ''}`;
+}
+
+/** Ask the coach: a fresh plan (no question) or a follow-up. Streams the answer in. */
+async function runCoach(question = '') {
+  if (!coach.day || coach.busy) return;
+  showCoachMain();
+  const out = $('coach-out');
+  const brief = Brief.buildBrief(coach.day, {
+    area: Area.isSet() ? Area.label() : 'map view',
+    wing: AI.settings().wing || '',
+  });
+  if (!question) {
+    coach.history = []; coach.history.key = coach.day.dayKey + coach.day.launch.name;
+    out.innerHTML = '';
+  }
+  const prev = out.innerHTML;
+  const qHtml = question ? `<div class="q" dir="auto">${esc(question)}</div>` : '';
+  const slot = `${prev}${qHtml}`;
+  out.innerHTML = slot + '<p class="wait">Thinking about your day…</p>';
+  const ac = new AbortController();
+  coach.busy = ac;
+  try {
+    const text = await AI.chat(Brief.messages(brief, coach.history, question), (t) => {
+      out.innerHTML = slot + md(t);
+    }, { signal: ac.signal, onRetry: (m) => { out.innerHTML = slot + `<p class="wait">Busy — trying ${esc(m)}…</p>`; } });
+    out.innerHTML = slot + md(text);
+    if (!question) coach.history.push({ role: 'user', content: 'Build my flight strategy for this day.' });
+    else coach.history.push({ role: 'user', content: question });
+    coach.history.push({ role: 'assistant', content: text });
+  } catch (e) {
+    out.innerHTML = slot + `<p class="err">${esc(e.message || 'The coach could not answer.')}</p>` +
+      (e.status === 401 ? '<p>Check the key in AI settings.</p>' : '');
+  } finally { coach.busy = null; }
+}
+
+function wireCoach() {
+  $('dc-coach').onclick = openCoach;
+  $('set-coach').onclick = () => { closeSheets(); coach.day = null; $('coach-title').textContent = 'AI flight coach'; openSheetEl('coach-sheet'); coachSetupView(); };
+  $('coach-save').onclick = saveCoachSetup;
+  $('coach-settings').onclick = () => coachSetupView();
+  $('coach-redo').onclick = () => runCoach();
+  const ask = () => {
+    const q = $('coach-q').value.trim();
+    if (!q) return;
+    $('coach-q').value = '';
+    runCoach(q);
+  };
+  $('coach-send').onclick = ask;
+  $('coach-q').addEventListener('keydown', (e) => { if (e.key === 'Enter') ask(); });
 }
 
 // ── flying area: country / region and/or a drawn shape ───────────────────────

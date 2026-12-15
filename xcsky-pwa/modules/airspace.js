@@ -18,7 +18,7 @@
 //
 // Everything is pure functions + one Leaflet layer, no dependencies.
 
-import * as Store from './store.js?v=25';
+import * as Store from './store.js?v=26';
 
 const NM = 1852;          // metres
 const FT = 0.3048;

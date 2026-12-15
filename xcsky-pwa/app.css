@@ -711,3 +711,22 @@ body.drawing .dock, body.drawing .actions, body.drawing .alt-bar { display: none
 .wr-nt { font-style: normal; font-weight: 500; font-size: .66rem; color: var(--muted); }
 .dc-note { margin-top: 4px; font-size: .8rem; color: var(--muted); }
 .dc-note b { color: var(--ink) !important; }
+
+/* ── Flight coach ─────────────────────────────────────────────────── */
+.coach-btn {
+  width: 100%; min-height: 46px; border-radius: 12px; font-weight: 800; font-size: .9rem;
+  border: 1px solid #f2c14e; background: rgba(242,193,78,.14); color: var(--ink);
+}
+#coach-setup.hidden, #coach-main.hidden { display: none; }
+.key-link { display: inline-block; margin: 4px 0; color: var(--accent); font-weight: 700; font-size: .88rem; }
+.coach-out { font-size: .92rem; line-height: 1.5; min-height: 80px; }
+.coach-out h4 { margin: 14px 0 4px; font-size: .95rem; }
+.coach-out p { margin: 4px 0; }
+.coach-out ul { margin: 4px 0; padding-left: 18px; }
+.coach-out .q { margin: 14px 0 6px; padding: 8px 10px; border-radius: 10px; background: var(--card-2); font-weight: 600; }
+.coach-out .err { color: #e0453f; }
+.coach-out .wait { color: var(--muted); }
+.coach-ask { display: flex; gap: 6px; margin-top: 12px; }
+.coach-ask input { flex: 1; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--card-2); color: var(--ink); font-size: 16px; }
+.coach-foot { display: flex; align-items: center; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+.coach-who { font-size: .7rem; color: var(--muted); margin-left: auto; }

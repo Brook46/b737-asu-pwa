@@ -30,6 +30,24 @@ and where for XC flight." The bottom card IS that answer — keep it first.
 - The forecast sheet states facts for one place (best climb in the ring), it
   does not give a second verdict that could contradict the day card.
 
+## Flight coach (v26) — AI strategy on the pilot's OWN key
+- Day card → "🧭 Flight plan". `modules/ai.js` is Ask the manuals' online.js
+  (Gemini / OpenAI / Claude / Groq, streamed, retries on the next model) with
+  its own key `localStorage['xcsky.ai']` = {provider, key, model, models, wing}.
+  Phone → provider directly; never through the worker; never a shared key.
+- `modules/brief.js` builds the data brief (~1.9k tokens): launch (faces,
+  launch time, wind on launch), hourly at launch 08–19 (climb, thermal top,
+  cloud base, low cloud, wind sfc/800/1500/3000), route points with the
+  conditions at that time, other launches, airspace on route (or "no file"),
+  and a `not_in_data` list. System prompt forbids inventing places, landing
+  fields or numbers; fixed headings; adapts to wing class; Hebrew → Hebrew.
+- The ranking (which day/where/when) is NOT the AI's — it stays the app's
+  rules. The AI only explains and plans the flight from those numbers.
+- Launch weather comes from the nearest LAND grid point (`Grid.sampleLand`):
+  a coastal launch's nearest point is often at sea.
+- Routes: no doubling back (turn > 100° from the last leg costs), border
+  checked at ¼ points, route heading = circular mean (350° + 10° = N).
+
 ## Takeoffs, launch side, sea and borders (v25)
 - Takeoffs = ParaglidingEarth (worker `/pge`) + OpenStreetMap
   (`free_flying:site=takeoff`, directions from `free_flying:site_orientation`

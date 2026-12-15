@@ -13,9 +13,9 @@
 // Scrubbing time re-renders all three from the cached grid — no refetch.
 // timezone=auto is per-point, so rendering looks hours up by local ISO string.
 
-import { lclAgl, wStar, climbRate, dryThermalTopMSL, STD_HEIGHT } from './soaring.js?v=25';
-import { fetchRetry } from './meteo.js?v=25';
-import * as Store from './store.js?v=25';
+import { lclAgl, wStar, climbRate, dryThermalTopMSL, STD_HEIGHT } from './soaring.js?v=26';
+import { fetchRetry } from './meteo.js?v=26';
+import * as Store from './store.js?v=26';
 
 const COLS = 9, ROWS = 7;
 const PAD = 0.16;            // fetch this fraction beyond the viewport each side
@@ -225,6 +225,25 @@ export function windField(dayKey, hour, levelId) {
     any = true;
   });
   return any ? { bounds: cache.bounds, cols: COLS, rows: ROWS, u, v } : null;
+}
+
+/**
+ * Like sampleAt, but from the nearest LAND grid point (within ~0.35°): a
+ * coastal launch's nearest point is often out at sea, where the model's
+ * thermals, cloud base and wind say nothing about the hill.
+ */
+export function sampleLand(lat, lon, dayKey, hour) {
+  if (!cache || !cache.points.length) return null;
+  const timeKey = `${dayKey}T${String(hour).padStart(2, '0')}:00`;
+  let best = null, bestD = Infinity;
+  for (const p of cache.points) {
+    if (p.elev === 0) continue;
+    const d = (p.lat - lat) ** 2 + (p.lon - lon) ** 2;
+    if (d < bestD) { bestD = d; best = p; }
+  }
+  if (!best || bestD > 0.35 ** 2) return sampleAt(lat, lon, dayKey, hour);
+  const d = derive(best, timeKey);
+  return d ? { ...d, elev: best.elev } : null;
 }
 
 /** Sample the derived forecast at an arbitrary lat/lon (nearest grid point). */
