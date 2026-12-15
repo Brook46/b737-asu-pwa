@@ -577,7 +577,7 @@ $('scenarios').addEventListener('click', (e) => { if (e.target.closest('.scen-gr
 addEventListener('pointerdown', (e) => { if (!$('scenarios').hidden && !e.target.closest('#scenarios, #b-scen')) toggleScen(false); });
 function toggleFull() { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => {}); }
 function toggleHelp(force) { const h = $('help'); h.hidden = force != null ? !force : !h.hidden; }
-// "How the start works": the Anatomy figure of the start system, loaded on first open (it runs its own start; the 3D sleeps behind it)
+// "How the start works" (not linked from the page for now, owner's call 2026-12-15; figs/start-system.html opens on its own): the Anatomy figure of the start system, loaded on first open (it runs its own start; the 3D sleeps behind it)
 function toggleFig(force) {
   const f = $('fig'), open = force != null ? force : f.hidden; f.hidden = !open;
   const fr = f.querySelector('iframe'); if (open && !fr.src) fr.src = fr.dataset.src;
@@ -591,7 +591,6 @@ $('b-start').onclick = startEngine;
 $('b-sound').onclick = toggleSound;
 $('b-full').onclick = toggleFull;
 $('b-help').onclick = () => toggleHelp();
-$('b-fig').onclick = () => toggleFig();
 $('fig-close').onclick = () => toggleFig(false);
 $('fig').addEventListener('click', (e) => { if (e.target.id === 'fig') toggleFig(false); });
 $('help-close').onclick = () => toggleHelp(false);
@@ -622,7 +621,7 @@ addEventListener('keydown', (e) => {
   const act = {
     Backspace: () => resetAll(),
     Escape: () => { if (!$('fig').hidden) toggleFig(false); else if (!$('help').hidden) toggleHelp(false); else if (!$('scenarios').hidden) toggleScen(false); else closeInfo(); },
-    s: () => toggleScen(), g: () => toggleFig(),
+    s: () => toggleScen(),
     '?': () => toggleHelp(), '/': () => toggleHelp(),
     ' ': () => startEngine(), e: () => setExploded(!S.exploded), c: () => setCut(!S.cut), y: () => toggleSystems(),
     r: () => features.cycleRev(), h: () => { const b = $('b-hot'); b.checked = !b.checked; features.setHotGas(b.checked); },
