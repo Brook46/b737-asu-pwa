@@ -3879,10 +3879,8 @@ body[data-phase="air"] #glance { display: none; }
 .dl-seg em { font-style: normal; color: var(--fg-mute); font-size: 11px; }
 .dl-pre { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .dl-gnd { background: repeating-linear-gradient(135deg, transparent 0 5px, color-mix(in srgb, var(--fg) 7%, transparent) 5px 10px); }
-/* Spare: a thin red line from the last on-blocks to the limit, labelled. */
+/* Spare: written between the last on-blocks and the limit line (no line). */
 .dl-spare, .dl-over { overflow: visible; }
-.dl-spare::before, .dl-over::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 1.5px dashed var(--danger); opacity: .7; }
-.dl-over::before { border-top: 3px solid var(--danger); opacity: 1; }
 .dl-spare em, .dl-over em {
   position: relative; z-index: 1; padding: 0 6px; border-radius: 6px; background: var(--bg-sunk);
   color: var(--danger); font-size: 11px; font-weight: 700; white-space: nowrap;

@@ -51,8 +51,8 @@ export function todayHtml({ fdp, lim, spare, now = Date.now() }) {
   const last = legs[legs.length - 1];
   const over = limT != null && limT < last.end;
   if (limT != null) {
-    // A thin red line from the last on-blocks to the limit, the spare
-    // written on it (or, past the limit, the time over).
+    // The spare written between the last on-blocks and the limit line (or,
+    // past the limit, the time over).
     bar += over
       ? seg(limT, last.end, 'dl-over', `<em>${hDur((last.end - limT) / H)} over</em>`)
       : seg(last.end, limT, 'dl-spare', `<em>${hDur((limT - last.end) / H)} spare</em>`);
