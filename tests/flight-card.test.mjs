@@ -779,3 +779,39 @@ test('duty timeline: today labels and month rows', async () => {
   assert.match(strip, /Report <b>10:00<\/b>/); assert.match(strip, /dls-now/); assert.match(strip, /23:00/);
   assert.match(dl.stripHtml({ fdp, near: false, next: fdp }), /Next duty <b>Wed 16 Dec<\/b> · TLV–LCA–TLV/);
 });
+
+// Access-request push: the worker's Web Push encryption decrypts the way a
+// phone does (RFC 8291), and its VAPID token verifies with its public key.
+test('access push: aes128gcm payload decrypts, VAPID JWT verifies', async () => {
+  const a = await import('../flight-card-pwa/cloudflare-worker/access.js');
+  const S = crypto.subtle, te = new TextEncoder();
+  const ua = await S.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+  const uaPub = new Uint8Array(await S.exportKey('raw', ua.publicKey));
+  const auth = crypto.getRandomValues(new Uint8Array(16));
+  const sub = { endpoint: 'https://web.push.apple.com/x', keys: { p256dh: a.b64u(uaPub), auth: a.b64u(auth) } };
+  const msg = JSON.stringify({ title: 'Google Calendar access', body: 'Dana asked' });
+  const body = await a.encryptPayload(sub, msg);
+  // Receiver side.
+  const salt = body.slice(0, 16), idlen = body[20], asPub = body.slice(21, 21 + idlen), ct = body.slice(21 + idlen);
+  const hm = async (k, d) => new Uint8Array(await S.sign('HMAC', await S.importKey('raw', k, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']), d));
+  const cat = (...x) => { const o = new Uint8Array(x.reduce((s, y) => s + y.length, 0)); let i = 0; for (const y of x) { o.set(y, i); i += y.length; } return o; };
+  const asKey = await S.importKey('raw', asPub, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+  const shared = new Uint8Array(await S.deriveBits({ name: 'ECDH', public: asKey }, ua.privateKey, 256));
+  const ikm = await hm(await hm(auth, shared), cat(te.encode('WebPush: info\0'), uaPub, asPub, new Uint8Array([1])));
+  const prk = await hm(salt, ikm);
+  const cek = (await hm(prk, cat(te.encode('Content-Encoding: aes128gcm\0'), new Uint8Array([1])))).slice(0, 16);
+  const nonce = (await hm(prk, cat(te.encode('Content-Encoding: nonce\0'), new Uint8Array([1])))).slice(0, 12);
+  const pt = new Uint8Array(await S.decrypt({ name: 'AES-GCM', iv: nonce }, await S.importKey('raw', cek, 'AES-GCM', false, ['decrypt']), ct));
+  assert.equal(pt[pt.length - 1], 2);
+  assert.equal(new TextDecoder().decode(pt.slice(0, -1)), msg);
+  // VAPID.
+  const kp = await S.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  const v = { priv: await S.exportKey('jwk', kp.privateKey), pub: a.b64u(await S.exportKey('raw', kp.publicKey)) };
+  const h = await a.vapidAuth(sub.endpoint, v);
+  const [, jwt, k] = /^vapid t=([^,]+), k=(.+)$/.exec(h);
+  assert.equal(k, v.pub);
+  const [hd, cl, sg] = jwt.split('.');
+  assert.equal(JSON.parse(new TextDecoder().decode(a.unb64u(cl))).aud, 'https://web.push.apple.com');
+  const pk = await S.importKey('raw', a.unb64u(v.pub), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+  assert.ok(await S.verify({ name: 'ECDSA', hash: 'SHA-256' }, pk, a.unb64u(sg), te.encode(`${hd}.${cl}`)));
+});

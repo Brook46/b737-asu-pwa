@@ -1,12 +1,12 @@
 // Flight Card service worker.
 // App shell is cache-first. Tesseract.js is fetched on demand and then cached.
 
-const CACHE_VERSION = 'fcbeta-v393';
+const CACHE_VERSION = 'fcbeta-v394';
 const APP_SHELL = [
   './',
   './index.html',
-  './app.css?v=393',
-  './app.js?v=393',
+  './app.css?v=394',
+  './app.js?v=394',
   './manifest.json',
   './icon.svg',
   './menu.html',
@@ -14,25 +14,25 @@ const APP_SHELL = [
   './print.html',
   // Route info's airport database — precached so diversions work offline in flight.
   './data/divdb.json',
-  './modules/storage.js?v=393',
-  './modules/dates.js?v=393',
-  './modules/data-card.js?v=393',
-  './modules/checklist.js?v=393',
-  './modules/print.js?v=393',
-  './modules/print-pdf.js?v=393',
-  './modules/crew.js?v=393',
-  './modules/duties.js?v=393',
-  './modules/tlv-board.js?v=393',
-  './modules/cpdlc.js?v=393',
-  './modules/backup.js?v=393',
-  './modules/share-file.js?v=393',
-  './modules/ftl.js?v=393',
-  './modules/flight-strip.js?v=393',
-  './modules/avoid.js?v=393',
-  './modules/altn.js?v=393',
-  './modules/tabbar.js?v=393',
-  './modules/launcher.js?v=393',
-  './modules/whatsnew.js?v=393',
+  './modules/storage.js?v=394',
+  './modules/dates.js?v=394',
+  './modules/data-card.js?v=394',
+  './modules/checklist.js?v=394',
+  './modules/print.js?v=394',
+  './modules/print-pdf.js?v=394',
+  './modules/crew.js?v=394',
+  './modules/duties.js?v=394',
+  './modules/tlv-board.js?v=394',
+  './modules/cpdlc.js?v=394',
+  './modules/backup.js?v=394',
+  './modules/share-file.js?v=394',
+  './modules/ftl.js?v=394',
+  './modules/flight-strip.js?v=394',
+  './modules/avoid.js?v=394',
+  './modules/altn.js?v=394',
+  './modules/tabbar.js?v=394',
+  './modules/launcher.js?v=394',
+  './modules/whatsnew.js?v=394',
   './icons/apps/foreflight.png',
   './icons/apps/flitedeck.png',
   './icons/apps/flitedeck-blue.png',
@@ -42,47 +42,48 @@ const APP_SHELL = [
   './icons/apps/navigraph.png',
   './icons/apps/opt.png',
   './icons/apps/update.svg',
-  './modules/seen.js?v=393',
-  './modules/report.js?v=393',
-  './modules/media.js?v=393',
+  './modules/seen.js?v=394',
+  './modules/report.js?v=394',
+  './modules/media.js?v=394',
   './data/msadb.json',
   './data/aptinfo.json',
   './data/approaches.json',
-  './modules/pay.js?v=393',
-  './modules/duty-plan.js?v=393',
-  './modules/crew-pay-details.js?v=393',
-  './modules/duty-kinds.js?v=393',
-  './modules/plan-route.js?v=393',
-  './modules/ely-traffic.js?v=393',
-  './modules/atis-diagram.js?v=393',
-  './modules/notam-brief.js?v=393',
-  './modules/crew-notes.js?v=393',
-  './modules/export.js?v=393',
-  './modules/social-changes.js?v=393',
-  './modules/route-info.js?v=393',
-  './modules/apt-info.js?v=393',
-  './modules/route-ui.js?v=393',
-  './modules/ui.js?v=393',
-  './modules/phase.js?v=393',
-  './modules/ocr.js?v=393',
-  './modules/speeches.js?v=393',
-  './modules/airports.js?v=393',
-  './modules/worldmap.js?v=393',
-  './modules/mapdata.js?v=393',
-  './modules/roster.js?v=393',
-  './modules/ly-routes.js?v=393',
-  './modules/wx.js?v=393',
-  './modules/logbook.js?v=393',
-  './modules/logbook-push.js?v=393',
-  './modules/gps.js?v=393',
-  './modules/g.js?v=393',
-  './modules/analytics.js?v=393',
-  './modules/sectors-csv.js?v=393',
-  './modules/ical.js?v=393',
-  './modules/calendar.js?v=393',
-  './modules/gcal-api.js?v=393',
-  './modules/duty-line.js?v=393',
-  './modules/proxy.js?v=393',
+  './modules/pay.js?v=394',
+  './modules/duty-plan.js?v=394',
+  './modules/crew-pay-details.js?v=394',
+  './modules/duty-kinds.js?v=394',
+  './modules/plan-route.js?v=394',
+  './modules/ely-traffic.js?v=394',
+  './modules/atis-diagram.js?v=394',
+  './modules/notam-brief.js?v=394',
+  './modules/crew-notes.js?v=394',
+  './modules/export.js?v=394',
+  './modules/social-changes.js?v=394',
+  './modules/route-info.js?v=394',
+  './modules/apt-info.js?v=394',
+  './modules/route-ui.js?v=394',
+  './modules/ui.js?v=394',
+  './modules/phase.js?v=394',
+  './modules/ocr.js?v=394',
+  './modules/speeches.js?v=394',
+  './modules/airports.js?v=394',
+  './modules/worldmap.js?v=394',
+  './modules/mapdata.js?v=394',
+  './modules/roster.js?v=394',
+  './modules/ly-routes.js?v=394',
+  './modules/wx.js?v=394',
+  './modules/logbook.js?v=394',
+  './modules/logbook-push.js?v=394',
+  './modules/gps.js?v=394',
+  './modules/g.js?v=394',
+  './modules/analytics.js?v=394',
+  './modules/sectors-csv.js?v=394',
+  './modules/ical.js?v=394',
+  './modules/calendar.js?v=394',
+  './modules/gcal-api.js?v=394',
+  './modules/access.js?v=394',
+  './modules/duty-line.js?v=394',
+  './modules/proxy.js?v=394',
   './share-roster.html',
   './icons/icon-152.png',
   './icons/icon-167.png',
@@ -122,6 +123,28 @@ self.addEventListener('activate', (event) => {
       Promise.all(keys.filter((k) => k.startsWith('fcbeta-') && k !== CACHE_VERSION).map((k) => caches.delete(k)))
     ).then(() => self.clients.claim())
   );
+});
+
+// Google Calendar access requests: the worker pushes to the owner's device
+// (cloudflare-worker/access.js); tapping the notification opens Settings on
+// the list of requests.
+self.addEventListener('push', (event) => {
+  let d = {};
+  try { d = event.data ? event.data.json() : {}; } catch {}
+  event.waitUntil(self.registration.showNotification(d.title || 'Flight Card', {
+    body: d.body || '', tag: d.tag || 'fc', data: { url: d.url || './' }, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png',
+  }));
+});
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = new URL((event.notification.data && event.notification.data.url) || './', self.registration.scope).href;
+  event.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const c of wins) {
+      if ('focus' in c) { await c.focus(); c.postMessage({ type: 'access-open' }); return; }
+    }
+    await self.clients.openWindow(url);
+  })());
 });
 
 self.addEventListener('fetch', (event) => {

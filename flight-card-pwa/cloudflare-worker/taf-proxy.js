@@ -100,6 +100,8 @@ const ADSB_FRESH_MS = 8 * 1000;
 // one failure that makes it look broken rather than degraded.
 const ADSB_STALE_MS = 5 * 60 * 1000;
 
+import { handleAccess } from './access.js';
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -120,6 +122,11 @@ export default {
 
     if (url.pathname === '/' || url.pathname === '/healthz') {
       return text('Flight Card proxy OK', 200);
+    }
+
+    // Google Calendar access requests + the owner's push (access.js).
+    if (url.pathname.startsWith('/access/')) {
+      return handleAccess(request, env, url, { json });
     }
 
     if (url.pathname === '/taf') {
