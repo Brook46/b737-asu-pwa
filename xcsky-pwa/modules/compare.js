@@ -9,9 +9,9 @@
 // plan around. A day where they disagree by 1000 m is a day to stay flexible —
 // that judgement is the whole point of showing this.
 
-import { fetchRetry } from './meteo.js?v=27';
-import { deriveHour } from './soaring.js?v=27';
-import * as Store from './store.js?v=27';
+import { fetchRetry } from './meteo.js?v=28';
+import { deriveHour } from './soaring.js?v=28';
+import * as Store from './store.js?v=28';
 
 const FORECAST_API = 'https://api.open-meteo.com/v1/forecast';
 

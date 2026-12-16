@@ -6,27 +6,27 @@
 // forecast (time-height chart, wind profile, detail cards) opens as a bottom
 // sheet. Vanilla ES modules, no framework.
 
-import { fetchForecast, cachedForecast, groupByDay, MODELS, reverseLabel } from './modules/meteo.js?v=27';
-import { deriveHour, summariseDay } from './modules/soaring.js?v=27';
-import { drawTimeHeight, drawWindProfile, drawSounding, soundingAt, drawTaskProfile, liftColor } from './modules/chart.js?v=27';
-import * as U from './modules/units.js?v=27';
-import * as Loc from './modules/location.js?v=27';
-import * as XMap from './modules/map.js?v=27';
-import * as Grid from './modules/grid.js?v=27';
-import * as Takeoffs from './modules/takeoffs.js?v=27';
-import * as Plan from './modules/planning.js?v=27';
-import * as Recommend from './modules/recommend.js?v=27';
-import * as Webcams from './modules/webcams.js?v=27';
-import * as Flow from './modules/windflow.js?v=27';
-import * as Store from './modules/store.js?v=27';
-import * as Airspace from './modules/airspace.js?v=27';
-import * as Profile from './modules/profile.js?v=27';
-import * as Compare from './modules/compare.js?v=27';
-import * as Week from './modules/week.js?v=27';
-import * as Area from './modules/area.js?v=27';
-import * as AI from './modules/ai.js?v=27';
-import * as Brief from './modules/brief.js?v=27';
-import { installResumeHardening } from './modules/resume.js?v=27';
+import { fetchForecast, cachedForecast, groupByDay, MODELS, reverseLabel } from './modules/meteo.js?v=28';
+import { deriveHour, summariseDay } from './modules/soaring.js?v=28';
+import { drawTimeHeight, drawWindProfile, drawSounding, soundingAt, drawTaskProfile, liftColor } from './modules/chart.js?v=28';
+import * as U from './modules/units.js?v=28';
+import * as Loc from './modules/location.js?v=28';
+import * as XMap from './modules/map.js?v=28';
+import * as Grid from './modules/grid.js?v=28';
+import * as Takeoffs from './modules/takeoffs.js?v=28';
+import * as Plan from './modules/planning.js?v=28';
+import * as Recommend from './modules/recommend.js?v=28';
+import * as Webcams from './modules/webcams.js?v=28';
+import * as Flow from './modules/windflow.js?v=28';
+import * as Store from './modules/store.js?v=28';
+import * as Airspace from './modules/airspace.js?v=28';
+import * as Profile from './modules/profile.js?v=28';
+import * as Compare from './modules/compare.js?v=28';
+import * as Week from './modules/week.js?v=28';
+import * as Area from './modules/area.js?v=28';
+import * as AI from './modules/ai.js?v=28';
+import * as Brief from './modules/brief.js?v=28';
+import { installResumeHardening } from './modules/resume.js?v=28';
 
 // Default point if we have no saved location and GPS is unavailable:
 // Ölüdeniz / Babadağ — an easy-to-recognise flying site.
