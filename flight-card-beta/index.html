@@ -21,7 +21,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./app.css?v=391" />
+  <link rel="stylesheet" href="./app.css?v=392" />
 </head>
 <body>
   <!-- Pinned as one block, so the flight strip never slides behind the bar. -->
@@ -147,6 +147,22 @@
       <input id="hdr-tail"   class="hdr-input" type="text" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="TAIL" aria-label="Tail" />
       <label class="hdr-block"><span class="hdr-block-lbl" aria-hidden="true">BLOCK</span><input id="hdr-fltime" class="hdr-input" type="text" inputmode="numeric" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="—" aria-label="Block time (HH:MM)" /></label>
     </div>
+    <!-- The duty as a slim strip under the header row: report, the legs,
+         now, the FDP limit. Tap to open Today (report → limit) or Month (a
+         row a day; Earlier goes back). modules/duty-line.js, painted with
+         the FDP chip (paintDutyLine in app.js). -->
+    <section id="duty-line" class="duty-line" aria-label="Duty timeline" hidden>
+      <button id="dl-strip" class="dl-strip" type="button" aria-expanded="false"></button>
+      <div id="dl-full" class="dl-full" hidden>
+        <div class="dl-head">
+          <div class="view-switch dl-switch" role="tablist">
+            <button type="button" class="vs-btn" data-dl-view="today" role="tab">Today</button>
+            <button type="button" class="vs-btn" data-dl-view="month" role="tab">Month</button>
+          </div>
+        </div>
+        <div id="duty-line-body"></div>
+      </div>
+    </section>
   </div>
 
   </div>
@@ -168,18 +184,6 @@
     <div id="ready-line" class="ready-line" role="group" aria-label="Ready for flight" hidden></div>
     <!-- At a glance: DEP / ARR / ALT rated, with what's worth a look (paintGlance). -->
     <div id="glance" class="glance" role="group" aria-label="Flight at a glance" hidden></div>
-    <!-- The duty as a timeline: Today (report → FDP limit) or Month (a row a
-         day, today on; Earlier goes back). modules/duty-line.js, painted
-         with the FDP chip (paintDutyLine in app.js). Tap a leg to open it. -->
-    <section id="duty-line" class="duty-line" aria-label="Duty timeline" hidden>
-      <div class="dl-head">
-        <div class="view-switch dl-switch" role="tablist">
-          <button type="button" class="vs-btn" data-dl-view="today" role="tab">Today</button>
-          <button type="button" class="vs-btn" data-dl-view="month" role="tab">Month</button>
-        </div>
-      </div>
-      <div id="duty-line-body"></div>
-    </section>
     <!-- After landing: confirm the block times for the logbook and FTL (paintLanded). -->
     <section id="landed" class="landed" aria-label="Confirm block times" hidden></section>
 
@@ -1195,7 +1199,7 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./app.js?v=391"></script>
-  <div class="beta-badge" aria-label="Beta version 391" style="position:fixed;top:calc(env(safe-area-inset-top,0px) + 2px);left:50%;transform:translateX(-50%);z-index:9999;padding:1px 8px;border-radius:999px;background:#c2410c;color:#fff;font:700 11px/16px -apple-system,system-ui,sans-serif;pointer-events:none;opacity:.9">β v391</div>
+  <script type="module" src="./app.js?v=392"></script>
+  <div class="beta-badge" aria-label="Beta version 392" style="position:fixed;top:calc(env(safe-area-inset-top,0px) + 2px);left:50%;transform:translateX(-50%);z-index:9999;padding:1px 8px;border-radius:999px;background:#c2410c;color:#fff;font:700 11px/16px -apple-system,system-ui,sans-serif;pointer-events:none;opacity:.9">β v392</div>
 </body>
 </html>

@@ -775,4 +775,7 @@ test('duty timeline: today labels and month rows', async () => {
   assert.match(m, /dl-row is-today[^"]*" data-dl-leg="1\|16\.12\|2026\|TLV\|LCA"/);
   const back = dl.monthHtml({ fdps: [fdp], now: t0, back: 1 });
   assert.match(back, /Tue <b>1<\/b>/);
+  const strip = dl.stripHtml({ fdp, lim: { limit: t0 + 13 * H }, now: t0 + 0.5 * H });
+  assert.match(strip, /Report <b>10:00<\/b>/); assert.match(strip, /dls-now/); assert.match(strip, /23:00/);
+  assert.match(dl.stripHtml({ fdp, near: false, next: fdp }), /Next duty <b>Wed 16 Dec<\/b> · TLV–LCA–TLV/);
 });

@@ -99,3 +99,21 @@ export function monthHtml({ fdps, now = Date.now(), back = 0 }) {
     <div class="dl-axis"><span></span><span class="dl-ticks"><i>00</i><i>06</i><i>12</i><i>18</i><i>24Z</i></span><span></span></div>
     <div class="dl-month">${html}</div>`;
 }
+
+// The folded strip: report · a thin bar with the legs and now · limit.
+// With no duty near, the next one in words (tapping opens Month).
+export function stripHtml({ fdp, lim, now = Date.now(), near = true, next = null }) {
+  if (!near || !fdp) {
+    if (!next) return '';
+    const d = new Date(next.report);
+    const route = [next.legs[0].leg.dep, ...next.legs.map(t => t.leg.arr)].filter(Boolean).join('–');
+    return `<span class="dls-lbl">Next duty <b>${WD[d.getUTCDay()]} ${d.getUTCDate()} ${MON[d.getUTCMonth()].slice(0, 3)}</b> · ${esc(route)} · report ${hm(next.report)}Z</span><span class="dls-chev" aria-hidden="true">▾</span>`;
+  }
+  const a = fdp.report, b = Math.max(fdp.release, Number.isFinite(lim?.limit) ? lim.limit : fdp.release) + 15 * 60000;
+  const blks = fdp.legs.map(t => `<i class="dls-blk${t.flown ? ' is-flown' : ''}" style="left:${pct(t.start, a, b)};width:calc(${pct(t.end, a, b)} - ${pct(t.start, a, b)})"></i>`).join('');
+  const nowMk = now >= a && now <= b ? `<i class="dls-now" style="left:${pct(now, a, b)}"></i>` : '';
+  const limMk = Number.isFinite(lim?.limit) ? `<i class="dls-lim" style="left:${pct(lim.limit, a, b)}"></i>` : '';
+  return `<span class="dls-lbl">Report <b>${hm(a)}</b></span><span class="dls-bar">${blks}${limMk}${nowMk}</span>`
+    + (Number.isFinite(lim?.limit) ? `<span class="dls-lbl">Limit <b class="dls-red">${hm(lim.limit)}</b></span>` : '')
+    + `<span class="dls-chev" aria-hidden="true">▾</span>`;
+}
