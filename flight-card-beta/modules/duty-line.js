@@ -15,7 +15,7 @@ const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'Au
 export const legKey = (l) => [l.flight, l.dep_date, l.dep_year, l.dep, l.arr].join('|');
 const pct = (t, a, b) => `${Math.max(0, Math.min(100, ((t - a) / (b - a)) * 100)).toFixed(2)}%`;
 
-// One duty: report → max(limit, release).
+// One duty: report → max(limit, release). Labelled Today, or its date.
 export function todayHtml({ fdp, lim, spare, now = Date.now() }) {
   if (!fdp) return '';
   const a = fdp.report, b = Math.max(fdp.release, Number.isFinite(lim?.limit) ? lim.limit : fdp.release) + 15 * 60000;
@@ -61,16 +61,24 @@ export function todayHtml({ fdp, lim, spare, now = Date.now() }) {
     <div class="dl-times">${times}</div>`;
 }
 
-// Every day from the 1st of the month `back` months ago (0 = from today) to
-// the last duty, each a 00–24Z bar.
-export function monthHtml({ fdps, now = Date.now(), back = 0 }) {
+// Every day as a row with a 00–24Z bar, from the first month there's a duty
+// in (up to two years back) to the last duty ahead — one list to scroll up
+// and down as far as you like; app.js opens it on today.
+const MONTHS_BACK = 24;
+export function monthRange(fdps, now = Date.now()) {
   const d0 = new Date(now);
   const today = Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth(), d0.getUTCDate());
-  const from = back > 0 ? Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth() - back + 1, 1) : today;
-  const legs = (fdps || []).flatMap(f => f.legs.map(t => ({ ...t, fdp: f })));
-  const monthEnd = Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth() + 1, 1) - DAY;   // at least to the month's last day
-  const lastEnd = Math.max(monthEnd, ...legs.map(t => t.end).filter(Number.isFinite));
-  const to = Math.min(lastEnd, today + 75 * DAY);
+  const floor = Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth() - MONTHS_BACK, 1);
+  const first = Math.min(today, ...(fdps || []).map(f => f.report).filter(t => Number.isFinite(t) && t >= floor));
+  const f0 = new Date(first);
+  const from = Date.UTC(f0.getUTCFullYear(), f0.getUTCMonth(), 1);
+  const monthEnd = Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth() + 1, 1) - DAY;
+  const to = Math.min(today + 400 * DAY, Math.max(monthEnd, ...(fdps || []).map(f => f.release).filter(Number.isFinite)));
+  return { from, to, today };
+}
+export function monthHtml({ fdps, now = Date.now() }) {
+  const { from, to, today } = monthRange(fdps, now);
+  const legs = (fdps || []).filter(f => f.release >= from).flatMap(f => f.legs.map(t => ({ ...t, fdp: f })));
   let html = '', month = -1;
   for (let d = from; d <= to; d += DAY) {
     const dt = new Date(d);
@@ -95,9 +103,15 @@ export function monthHtml({ fdps, now = Date.now(), back = 0 }) {
       <span class="dl-mbar">${spans}${blks}${nowMk}</span>
       <span class="dl-route">${route}</span></button>`;
   }
-  return `<button type="button" class="dl-back" data-dl-back>Earlier ↑</button>
-    <div class="dl-axis"><span></span><span class="dl-ticks"><i>00</i><i>06</i><i>12</i><i>18</i><i>24Z</i></span><span></span></div>
+  return `<div class="dl-axis"><span></span><span class="dl-ticks"><i>00</i><i>06</i><i>12</i><i>18</i><i>24Z</i></span><span></span></div>
     <div class="dl-month">${html}</div>`;
+}
+
+// Day: one duty a page, side by side — swipe (or ‹ ›) to the one before or
+// after. `items` = [{ fdp, lim, spare }], oldest first.
+export function dayDeckHtml({ items, now = Date.now() }) {
+  return `<div class="dl-deck">${(items || []).map((x, i) =>
+    `<div class="dl-card" data-dl-card="${i}">${todayHtml({ fdp: x.fdp, lim: x.lim, spare: x.spare, now })}</div>`).join('')}</div>`;
 }
 
 // The folded strip: report · a thin bar with the legs and now · limit.

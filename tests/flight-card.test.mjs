@@ -771,10 +771,18 @@ test('duty timeline: today labels and month rows', async () => {
   assert.match(html, /Limit 23:00/);
   assert.match(html, /9:00 spare/);
   const m = dl.monthHtml({ fdps: [fdp], now: t0 });
-  assert.equal((m.match(/class="dl-row/g) || []).length, 16);          // 16 → 31 Dec
+  assert.equal((m.match(/class="dl-row/g) || []).length, 31);          // 1 → 31 Dec
   assert.match(m, /dl-row is-today[^"]*" data-dl-leg="1\|16\.12\|2026\|TLV\|LCA"/);
-  const back = dl.monthHtml({ fdps: [fdp], now: t0, back: 1 });
-  assert.match(back, /Tue <b>1<\/b>/);
+  // One list from the first month with a duty: a duty in October makes the
+  // list start on 1 Oct, still reaching to 31 Dec.
+  const oct = { report: Date.UTC(2026, 9, 5, 6), release: Date.UTC(2026, 9, 5, 12), legs: [leg('TLV', 'ATH', -1704, -1702)] };
+  const all = dl.monthHtml({ fdps: [oct, fdp], now: t0 });
+  assert.match(all, /October 2026[\s\S]*November 2026[\s\S]*December 2026/);
+  assert.equal((all.match(/class="dl-row/g) || []).length, 31 + 30 + 31);
+  assert.doesNotMatch(all, /data-dl-back/);
+  // Day: a page per duty.
+  const deck = dl.dayDeckHtml({ items: [{ fdp: oct, lim: { limit: oct.report + 13 * H } }, { fdp, lim: { limit: t0 + 13 * H } }], now: t0 });
+  assert.equal((deck.match(/data-dl-card=/g) || []).length, 2);
   const strip = dl.stripHtml({ fdp, lim: { limit: t0 + 13 * H }, now: t0 + 0.5 * H });
   assert.match(strip, /Report <b>10:00<\/b>/); assert.match(strip, /dls-now/); assert.match(strip, /23:00/);
   assert.match(dl.stripHtml({ fdp, near: false, next: fdp }), /Next duty <b>Wed 16 Dec<\/b> · TLV–LCA–TLV/);

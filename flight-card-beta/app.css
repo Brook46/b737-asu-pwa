@@ -3841,9 +3841,21 @@ body[data-phase="air"] #glance { display: none; }
 .duty-line.is-open .dls-chev { transform: rotate(180deg); }
 .dl-full { margin: 0 8px 8px; padding: 8px 12px 10px; border-radius: var(--radius-card); background: var(--bg-elev); color: var(--fg); }
 .dl-full[hidden] { display: none; }
-.dl-head { display: flex; justify-content: flex-end; margin-bottom: 4px; }
+.dl-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.dl-head .dl-switch { margin-left: auto; }
+.dl-fold, .dl-step {
+  -webkit-appearance: none; appearance: none; cursor: pointer; border: 0; border-radius: 8px;
+  min-width: 34px; height: 30px; padding: 0 10px; background: var(--bg-sunk); color: var(--accent);
+  font: inherit; font-size: 17px; font-weight: 600; line-height: 1;
+}
+.dl-steps { display: inline-flex; gap: 4px; }
+.duty-line[data-view="month"] .dl-steps { display: none; }
+/* Day: a duty a page; swipe sideways to the one before or after. */
+.dl-deck { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; scrollbar-width: none; overscroll-behavior-x: contain; }
+.dl-deck::-webkit-scrollbar { display: none; }
+.dl-card { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; padding: 2px 2px 0; box-sizing: border-box; }
 .dl-switch .vs-btn { min-width: 0; padding: 4px 12px; font-size: 13px; }
-.dl-sum { font-size: 13px; color: var(--fg-mute); margin: -26px 0 10px; min-height: 22px; padding-right: 150px; }
+.dl-sum { font-size: 13px; color: var(--fg-mute); margin: 0 0 10px; }
 .dl-sum b { color: var(--fg); }
 .dl-good { color: var(--good); } .dl-warn { color: var(--warn); } .dl-bad { color: var(--danger); }
 .dl-bar { position: relative; height: 26px; border-radius: 7px; background: var(--bg-sunk); }
@@ -3864,11 +3876,6 @@ body[data-phase="air"] #glance { display: none; }
 .dl-t.is-start { transform: none; }
 .dl-t.is-end { transform: translateX(-100%); color: var(--danger); }
 /* Month: a row a day. */
-.duty-line[data-view="month"] .dl-head { margin-bottom: 0; }
-.dl-back {
-  -webkit-appearance: none; appearance: none; border: 0; background: transparent; cursor: pointer;
-  color: var(--accent); font: inherit; font-size: 13px; font-weight: 600; padding: 0 0 6px; margin-top: -24px;
-}
 .dl-axis, .dl-row { display: grid; grid-template-columns: 64px minmax(0, 1fr) minmax(120px, 34%); gap: 10px; align-items: center; }
 .dl-ticks { display: flex; justify-content: space-between; font-size: 10px; color: var(--fg-mute); font-style: normal; }
 .dl-ticks i { font-style: normal; }
