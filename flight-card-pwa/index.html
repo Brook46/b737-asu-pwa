@@ -20,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./app.css?v=393" />
+  <link rel="stylesheet" href="./app.css?v=394" />
 </head>
 <body>
   <!-- Pinned as one block, so the flight strip never slides behind the bar. -->
@@ -588,6 +588,22 @@
           <div class="settings-row-btns">
             <button id="gcal-signin" class="btn primary" type="button">Sign in to Google</button>
             <button id="gcal-off" class="btn" type="button" hidden>Disconnect</button>
+          </div>
+          <!-- Not on the Google test-user list: ask the owner (modules/access.js). -->
+          <details id="gcal-ask" class="gcal-ask">
+            <summary>Not on the list? Ask for access</summary>
+            <p class="muted small">Google lets only people the app's owner has added sign in. Send your name and the Google address you'll sign in with; this page shows when you can.</p>
+            <input id="gcal-ask-name" class="cal-url" type="text" autocomplete="name" placeholder="Your name" aria-label="Your name" />
+            <input id="gcal-ask-email" class="cal-url" type="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="you@gmail.com" aria-label="Google address" />
+            <div class="settings-row-btns"><button id="gcal-ask-send" class="btn primary" type="button">Send request</button></div>
+          </details>
+          <p id="gcal-ask-state" class="muted small" hidden></p>
+          <!-- The owner's device: requests, and push for new ones. -->
+          <div id="gcal-owner" class="gcal-owner" hidden>
+            <span class="cal-row-label">Access requests</span>
+            <p id="gcal-owner-state" class="muted small"></p>
+            <div class="settings-row-btns"><button id="gcal-push-on" class="btn" type="button">Notify me of requests</button></div>
+            <ul id="gcal-req-list" class="gcal-req-list"></ul>
           </div>
         </div>
         <div class="cal-row">
@@ -1207,6 +1223,6 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./app.js?v=393"></script>
+  <script type="module" src="./app.js?v=394"></script>
 </body>
 </html>
