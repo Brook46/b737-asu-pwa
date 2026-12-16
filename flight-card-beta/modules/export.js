@@ -4,8 +4,8 @@
 // Settings → Backup → Restore, which only ever adds (storage.mergeExport).
 // Unlike the backup, no settings or links (calendar, feeds) go in a file.
 
-import * as storage from './storage.js?v=390';
-import { legTs } from './dates.js?v=390';
+import * as storage from './storage.js?v=391';
+import { legTs } from './dates.js?v=391';
 
 export const TAG = 'flightcard-export';
 

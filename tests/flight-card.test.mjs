@@ -757,3 +757,22 @@ test('google calendar: API events as iCal events; sign-in answer checked', async
   assert.equal(g.token(), 'tok1');
   assert.equal(g.redirectUri({ origin: 'https://brook46.github.io', pathname: '/b737-asu-pwa/flight-card-beta/index.html' }), 'https://brook46.github.io/b737-asu-pwa/flight-card-beta/');
 });
+
+// Duty timeline: Today keeps the limit label and folds a crowded first
+// departure into the report label; Month runs to the month's end at least,
+// marks today, and Earlier starts on the 1st of a month back.
+test('duty timeline: today labels and month rows', async () => {
+  const dl = await import(M + 'duty-line.js');
+  const H = 3600000, t0 = Date.UTC(2026, 11, 16, 10);
+  const leg = (dep, arr, s, e) => ({ leg: { flight: '1', dep, arr, dep_date: '16.12', dep_year: '2026' }, start: t0 + s * H, end: t0 + e * H, flown: false });
+  const fdp = { report: t0, release: t0 + 4.5 * H, legs: [leg('TLV', 'LCA', 1, 2), leg('LCA', 'TLV', 3, 4)] };
+  const html = dl.todayHtml({ fdp, lim: { limit: t0 + 13 * H }, spare: 9, now: t0 + 0.5 * H });
+  assert.match(html, /Report 10:00 · off 11:00/);
+  assert.match(html, /Limit 23:00/);
+  assert.match(html, /9:00 spare/);
+  const m = dl.monthHtml({ fdps: [fdp], now: t0 });
+  assert.equal((m.match(/class="dl-row/g) || []).length, 16);          // 16 → 31 Dec
+  assert.match(m, /dl-row is-today[^"]*" data-dl-leg="1\|16\.12\|2026\|TLV\|LCA"/);
+  const back = dl.monthHtml({ fdps: [fdp], now: t0, back: 1 });
+  assert.match(back, /Tue <b>1<\/b>/);
+});
