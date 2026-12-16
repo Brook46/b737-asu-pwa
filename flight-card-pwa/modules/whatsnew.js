@@ -7,6 +7,17 @@
 
 export const TOURS = [
   {
+    id: 'duty-strip-1',
+    steps: [
+      { sel: '#dl-strip', title: 'Your duty, one line',
+        text: 'Under the header: report, your legs, now (red) and the FDP limit. Tap it for Today, or Month for every day ahead; Earlier goes back.' },
+      { sel: '#ready-line', title: 'Ready ticks',
+        text: 'Weather, NOTAMs, diagrams and backup, each ✓ or ○ with what\'s missing. Tap one to fix it.' },
+      { sel: '#more-menu > summary', title: 'A tidier ••• menu',
+        text: 'Settings and help at the top, then This flight, Library and My records. An orange dot here means a backup is due.' },
+    ],
+  },
+  {
     id: 'split-info-1',
     steps: [
       { sel: '#apt-split', title: 'Notes side by side',
@@ -51,10 +62,12 @@ function targetOf(sel) {
   return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight ? r : null;
 }
 
-export function show(tour, { onDone } = {}) {
+export function show(tour, { onDone, all = false } = {}) {
   if (!tour || document.getElementById('wn')) return;
-  // Only the steps whose thing is on screen (e.g. no flight strip when it's off).
-  const steps = tour.steps.filter(st => !st.sel || targetOf(st.sel));
+  // Only the steps whose thing is on screen (e.g. no flight strip when it's
+  // off). Opened from ••• (all), every step: one not on screen is a card in
+  // the middle — so the menu's What's new never does nothing.
+  const steps = all ? tour.steps : tour.steps.filter(st => !st.sel || targetOf(st.sel));
   if (!steps.length) { markSeen(tour.id); return; }
   tour = { ...tour, steps };
   let i = 0;

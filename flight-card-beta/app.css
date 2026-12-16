@@ -3635,7 +3635,15 @@ body {
   padding: 10px 12px 3px; font-size: 11.5px; font-weight: 600; letter-spacing: .04em;
   text-transform: uppercase; color: var(--fg-mute);
 }
-.more-grp:not(:first-child) { margin-top: 4px; border-top: 0.5px solid var(--line); padding-top: 12px; }
+.more-sec { display: flex; flex-direction: column; min-width: 0; }
+.more-sec + .more-sec { margin-top: 4px; border-top: 0.5px solid var(--line); padding-top: 2px; }
+/* iPad: two columns (App | This flight, Library | My records), so the whole
+   menu fits on one screen without scrolling. */
+@media (min-width: 700px) {
+  .more-pop { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; width: min(620px, calc(100vw - 24px)); align-items: start; }
+  .more-sec + .more-sec { margin-top: 0; border-top: 0; padding-top: 0; }
+  .more-sec:nth-child(n+3) { margin-top: 6px; border-top: 0.5px solid var(--line); padding-top: 2px; }
+}
 .more-pop .more-item { padding-top: 9px; padding-bottom: 9px; }
 /* A backup is due: an orange dot on ••• and on Settings inside it. */
 .more-menu > summary, .more-item.has-dot { position: relative; }

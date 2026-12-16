@@ -1,22 +1,22 @@
 // app.js — bootstrap: theme, header (clocks + tail/flt), sections, overlays, SW.
 
-import { DUTY_KINDS } from './modules/duties.js?v=384';
-import { CREW_KEYS, crewShort, crewLabel, slotsToShow } from './modules/crew.js?v=384';
-import * as storage from './modules/storage.js?v=384';
-import { shareFile } from './modules/share-file.js?v=384';
-import * as socialChanges from './modules/social-changes.js?v=384';
-import * as dataCard from './modules/data-card.js?v=384';
-import * as checklist from './modules/checklist.js?v=384';
-import * as speeches from './modules/speeches.js?v=384';
-import { lookupRoute, normaliseFlightNumber, displayFlight } from './modules/ly-routes.js?v=384';
-import * as strip from './modules/flight-strip.js?v=384';
-import * as al from './modules/altn.js?v=384';
-import * as tabbar from './modules/tabbar.js?v=384';
-import * as launcher from './modules/launcher.js?v=384';
-import * as whatsnew from './modules/whatsnew.js?v=384';
-import { autoPhase } from './modules/phase.js?v=384';
-import { initTheme, cycleTheme, setTheme, toast, showOverlay, hideOverlay, raiseOverlay } from './modules/ui.js?v=384';
-import { rollingTs, dateTs, yearOf, yearPast, legTs, legPlanActual } from './modules/dates.js?v=384';
+import { DUTY_KINDS } from './modules/duties.js?v=393';
+import { CREW_KEYS, crewShort, crewLabel, slotsToShow } from './modules/crew.js?v=393';
+import * as storage from './modules/storage.js?v=393';
+import { shareFile } from './modules/share-file.js?v=393';
+import * as socialChanges from './modules/social-changes.js?v=393';
+import * as dataCard from './modules/data-card.js?v=393';
+import * as checklist from './modules/checklist.js?v=393';
+import * as speeches from './modules/speeches.js?v=393';
+import { lookupRoute, normaliseFlightNumber, displayFlight } from './modules/ly-routes.js?v=393';
+import * as strip from './modules/flight-strip.js?v=393';
+import * as al from './modules/altn.js?v=393';
+import * as tabbar from './modules/tabbar.js?v=393';
+import * as launcher from './modules/launcher.js?v=393';
+import * as whatsnew from './modules/whatsnew.js?v=393';
+import { autoPhase } from './modules/phase.js?v=393';
+import { initTheme, cycleTheme, setTheme, toast, showOverlay, hideOverlay, raiseOverlay } from './modules/ui.js?v=393';
+import { rollingTs, dateTs, yearOf, yearPast, legTs, legPlanActual } from './modules/dates.js?v=393';
 
 const $ = (id) => document.getElementById(id);
 
@@ -29,7 +29,7 @@ window.fcToast = toast;  // expose for modules that don't import ui
 // silently in the console and the tapped button just does nothing.
 // Throttled: an offline burst shows ONE toast, not ten.
 // Errors kept for "Report an issue" (modules/report.js), from the first moment.
-import('./modules/report.js?v=384').then(m => m.watch()).catch(() => {});
+import('./modules/report.js?v=393').then(m => m.watch()).catch(() => {});
 let lastRejToastAt = 0;
 window.addEventListener('unhandledrejection', (e) => {
   console.warn('[fc] unhandled rejection', e.reason);
@@ -338,7 +338,7 @@ queueMicrotask(() => { try {
 // Logbook auto-push (hosted .ics the calendar apps subscribe to) — wired
 // off the critical path; the module further defers its first push by 8s
 // and only hits the network when the calendar content actually changed.
-import('./modules/logbook-push.js?v=384').then(m => m.init())
+import('./modules/logbook-push.js?v=393').then(m => m.init())
   .catch(err => console.warn('logbook-push init failed', err));
 // If this load came from tapping the header ↻, refresh every remote source
 // too. Deferred so it never competes with first paint (and so the functions
@@ -355,7 +355,7 @@ async function consumeRosterFromUrl() {
   const raw = q.get('roster');
   if (!raw) return;
   try {
-    const { parseRoster } = await import('./modules/roster.js?v=384');
+    const { parseRoster } = await import('./modules/roster.js?v=393');
     const parsed = parseRoster(raw);
     if (parsed) {
       await applyRoster(parsed);
@@ -496,7 +496,7 @@ async function syncRouteDock(key, focus) {
   const was = dockedKey;
   dockedKey = key;
   try {
-    const ru = await import('./modules/route-ui.js?v=384');
+    const ru = await import('./modules/route-ui.js?v=393');
     ru.wire();
     if (key && key === was) ru.focusAirport(focus);
     else if (key) await ru.dock({ focus });
@@ -552,7 +552,7 @@ async function wxTimeFor(end, leg = storage.getLegs()[storage.getLegIndex()] || 
   const alt = code || altnFor(arr);
   if (!Number.isFinite(base) || !alt) return { ms: NaN };
   try {
-    const [ri, pr] = await Promise.all([import('./modules/route-info.js?v=384'), import('./modules/plan-route.js?v=384')]);
+    const [ri, pr] = await Promise.all([import('./modules/route-info.js?v=393'), import('./modules/plan-route.js?v=393')]);
     const db = await ri.loadDb();
     const a = ri.findAirport(db, arr), b = ri.findAirport(db, alt);
     if (!a || !b) return { ms: NaN };
@@ -581,9 +581,9 @@ async function paintBeforeWx(leg, force = false) {
     .map(([src, name, code]) => [src, name, String(code || '').toUpperCase()]).filter(e => e[2]);
   let wx, ru;
   try {
-    wx = await import('./modules/wx.js?v=384');
-    ru = await import('./modules/route-ui.js?v=384');
-    seenMod ||= await import('./modules/seen.js?v=384');
+    wx = await import('./modules/wx.js?v=393');
+    ru = await import('./modules/route-ui.js?v=393');
+    seenMod ||= await import('./modules/seen.js?v=393');
     await wx.codesReady();
   } catch { return; }
   // Coloured by the Route card's own rules, so the two always agree.
@@ -671,7 +671,7 @@ function atisAirports() {
 async function refreshAtisAll(force = false) {
   if (navigator.onLine === false || document.visibilityState === 'hidden') return;
   let wx;
-  try { wx = await import('./modules/wx.js?v=384'); await wx.codesReady(); } catch { return; }
+  try { wx = await import('./modules/wx.js?v=393'); await wx.codesReady(); } catch { return; }
   await Promise.all(atisAirports().map(c => wx.fetchWx(c, { force }).catch(() => null)));
   syncCardAtis(wx);
   try { window.dispatchEvent(new CustomEvent('fc:atis-updated')); } catch {}
@@ -732,7 +732,7 @@ $('before-wx').addEventListener('submit', async (e) => {
   if (code) {
     // An airport the app knows (either code), or any four letters.
     let known = /^[A-Z]{4}$/.test(code);
-    try { const ri = await import('./modules/route-info.js?v=384'); known = known || !!ri.findAirport(await ri.loadDb(), code); } catch {}
+    try { const ri = await import('./modules/route-info.js?v=393'); known = known || !!ri.findAirport(await ri.loadDb(), code); } catch {}
     if (!known) { toast(`${code} isn't an airport the app knows`); return; }
   }
   if (!code) { altnEditing = false; paintBeforeWx(leg); return; }
@@ -844,7 +844,7 @@ async function paintTlvBoard(force = false) {
   const seq = (paintTlvBoard.seq = (paintTlvBoard.seq || 0) + 1);
   const leg = storage.getLegs()[storage.getLegIndex()] || null;
   let tb = null;
-  try { tb = await import('./modules/tlv-board.js?v=384'); } catch {}
+  try { tb = await import('./modules/tlv-board.js?v=393'); } catch {}
   if (!leg || !tb || !tb.applies(leg)) { el.hidden = true; return; }
   const b = await tb.boardFor(leg, { force });
   if (seq !== paintTlvBoard.seq) return;          // the leg changed meanwhile
@@ -880,11 +880,12 @@ async function paintFdpChip() {
   if (!el) return;
   const seq = (paintFdpChip.seq = (paintFdpChip.seq || 0) + 1);
   try {
-    const ftl = await import('./modules/ftl.js?v=384');
+    const ftl = await import('./modules/ftl.js?v=393');
     if (seq !== paintFdpChip.seq) return;
     const now = Date.now();
     const r = ftl.evaluate({ legs: storage.everyLeg(), duties: [], activeLeg: storage.getLegs()[storage.getLegIndex()], opts: { extOf: ftlExtOf, etaOf: ftlEtaOf }, taxiOf: taxiMinutes, now });
     const H = 3600000;
+    paintDutyLine(r, now);
     if (r.empty || now < r.fdp.report - 24 * H || now > r.fdp.release + 3 * H) { el.hidden = true; return; }
     const sp = r.fdp.flown ? r.lim.maxFdp - r.lim.actualFdp : r.proj.spare;
     const tone = sp < 0 ? 'is-bad' : sp < 1 ? 'is-warn' : 'is-good';
@@ -897,6 +898,68 @@ async function paintFdpChip() {
     el.hidden = false;
   } catch (err) { console.warn('fdp chip failed', err); el.hidden = true; }
 }
+
+// ---------- Duty timeline (Brief) ----------
+// Today: this duty, report → FDP limit. Month: a row a day, from today on;
+// Earlier adds a month back each tap. The choice is kept on the device.
+let dutyLineBack = 0, dutyLineLast = null;
+async function paintDutyLine(r, now = Date.now()) {
+  const el = $('duty-line'), body = $('duty-line-body'), strip = $('dl-strip'), full = $('dl-full');
+  if (!el || !body || !strip || !full) return;
+  dutyLineLast = r;
+  if (!r || r.empty) { el.hidden = true; return; }
+  let view = 'today', open = false;
+  try { view = localStorage.getItem('fc.dutyLine') || 'today'; open = localStorage.getItem('fc.dutyLine.open') === '1'; } catch {}
+  const H = 3600000;
+  const near = now >= r.fdp.report - 36 * H && now <= r.fdp.release + 3 * H;
+  const next = r.fdps.find(f => f.release > now) || null;
+  if (!near && !next) { el.hidden = true; return; }
+  if (!near) view = 'month';
+  try {
+    const dl = await import('./modules/duty-line.js?v=393');
+    strip.innerHTML = dl.stripHtml({ fdp: r.fdp, lim: r.lim, now, near, next });
+    strip.setAttribute('aria-expanded', String(open));
+    full.hidden = !open;
+    el.classList.toggle('is-open', open);
+    if (open) {
+      if (view === 'month') body.innerHTML = dl.monthHtml({ fdps: r.fdps, now, back: dutyLineBack });
+      else {
+        const sp = r.fdp.flown ? r.lim.maxFdp - r.lim.actualFdp : r.proj?.spare;
+        body.innerHTML = dl.todayHtml({ fdp: r.fdp, lim: r.lim, spare: sp, now });
+      }
+      el.querySelectorAll('[data-dl-view]').forEach(b => b.classList.toggle('is-on', b.dataset.dlView === view));
+      el.dataset.view = view;
+    }
+    el.hidden = false;
+    if (open && view === 'month' && !dutyLineBack) {
+      const m = body.querySelector('.dl-month'), t = body.querySelector('.dl-row.is-today');
+      if (m && t) m.scrollTop = t.offsetTop - m.offsetTop - 30;
+    }
+  } catch (err) { console.warn('duty line skipped', err); el.hidden = true; }
+}
+$('duty-line')?.addEventListener('click', async (e) => {
+  if (e.target.closest('#dl-strip')) {
+    const open = $('dl-full').hidden;
+    try { localStorage.setItem('fc.dutyLine.open', open ? '1' : '0'); } catch {}
+    dutyLineBack = 0;
+    paintDutyLine(dutyLineLast);
+    return;
+  }
+  const v = e.target.closest('[data-dl-view]');
+  if (v) {
+    try { localStorage.setItem('fc.dutyLine', v.dataset.dlView); } catch {}
+    dutyLineBack = 0;
+    paintDutyLine(dutyLineLast);
+    return;
+  }
+  if (e.target.closest('[data-dl-back]')) { dutyLineBack++; paintDutyLine(dutyLineLast); return; }
+  const b = e.target.closest('[data-dl-leg]');
+  if (!b) return;
+  const dl = await import('./modules/duty-line.js?v=393');
+  const i = storage.getLegs().findIndex(l => dl.legKey(l) === b.dataset.dlLeg);
+  if (i >= 0) { pickLeg(i); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+  else toast('That flight is in the logbook — ••• → Logbook');
+});
 
 // Paint the T/O & LDG pills from the active leg's dataCard. Called from
 // renderLegSwitcher and after every role-cycle tap so the colour follows
@@ -1683,7 +1746,7 @@ const TOP_ACTIONS = {
   'mynotes':         () => openMyNotes(),
   'leg-next':        () => pickLeg(storage.getLegIndex() + 1),
   'report':          () => reportIssue(),
-  'whatsnew':        () => { const t = whatsnew.TOURS[0]; if (t) whatsnew.show(t); },
+  'whatsnew':        () => { const t = whatsnew.TOURS[0]; if (t) setTimeout(() => whatsnew.show(t, { all: true }), 250); },
   'apps':            (e, btn) => (btn?.closest('.tabbar') ? ($('app-pop').hidden ? openAppPop(btn) : closeAppPop()) : openApps()),
   'open-app':        (e, btn) => openAppById(btn.dataset.app),
   'ctot-bell':       () => { try { onBellTap(); } catch (err) { console.warn('bell tap failed', err); } },
@@ -2021,7 +2084,7 @@ async function reportIssue() {
   $('report-share').disabled = true;
   box.hidden = false;
   try {
-    const rp = await import('./modules/report.js?v=384');
+    const rp = await import('./modules/report.js?v=393');
     reportPack = await rp.build('');
     $('report-status').textContent = `Ready: ${reportPack.name} (${Math.round(reportPack.json.length / 1024)} KB)`;
     $('report-share').disabled = false;
@@ -2139,7 +2202,7 @@ $('clear-overlay').addEventListener('click', (e) => {
 let printMod = null;
 async function openPrintSheet() {
   try {
-    printMod = printMod || await import('./modules/print.js?v=384');
+    printMod = printMod || await import('./modules/print.js?v=393');
   } catch (err) {
     console.warn('print module failed to load', err);
     toast('Print unavailable — check connection');
@@ -2731,7 +2794,7 @@ $('print-pdf').addEventListener('click', async () => {
   btn.textContent = 'Preparing PDF\u2026';
   let pdfMod;
   try {
-    pdfMod = pdfModule = pdfModule || await import('./modules/print-pdf.js?v=384');
+    pdfMod = pdfModule = pdfModule || await import('./modules/print-pdf.js?v=393');
   } catch {
     resetPdfButton();
     toast('PDF unavailable \u2014 check connection');
@@ -2903,7 +2966,7 @@ let calPromptShown = false;
 async function maybeCalPrompt(lookingForFlights = false) {
   if (calPromptShown) return false;
   try {
-    const { isConfigured } = await import('./modules/calendar.js?v=384');
+    const { isConfigured } = await import('./modules/calendar.js?v=393');
     if (isConfigured()) return false;
   } catch { return false; }
   const hasFlights = storage.everyLeg().some(l => l && l.dep_date);
@@ -2997,7 +3060,7 @@ function buildTabbar() {
       if (src?.dataset.action) m.dataset.action = src.dataset.action;
       if (src?.dataset.phaseSet) m.dataset.phaseSet = src.dataset.phaseSet;
       m.innerHTML = tbIcon(it) + `<span>${escapeHtml(it.title || it.label)}</span>`;
-      pop.insertBefore(m, $('new-flight'));
+      $('new-flight').parentNode.insertBefore(m, $('new-flight'));
     }
   }
   for (const it of tabbar.items()) {
@@ -3288,15 +3351,15 @@ async function paintSettingsStatus() {
     const m = Math.round((Date.now() - ms) / 60000);
     return m < 2 ? 'just now' : m < 90 ? `${m} min ago` : m < 2160 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`;
   };
-  const cal = await import('./modules/calendar.js?v=384');
+  const cal = await import('./modules/calendar.js?v=393');
   const at = cal.getLastSyncAt();
-  put('calendar', !cal.isConfigured() ? 'Not set up' : at ? `Synced ${ago(at)}` : 'Not synced yet');
+  put('calendar', !cal.isConfigured() ? 'Not set up' : (cal.viaGoogle() ? 'Google · ' : '') + (at ? `Synced ${ago(at)}` : 'Not synced yet'));
   await paintSensorsPanel();
   const sensor = (name) => document.querySelector(`[data-sensor="${name}"] .sensor-state`)?.textContent.trim() || '';
   put('sensors', `GPS ${sensor('geolocation')} · Motion ${sensor('motion')}`);
   // A count, not the whole list — it's all inside.
   try {
-    const r = (await import('./modules/route-info.js?v=384')).getCountryRules();
+    const r = (await import('./modules/route-info.js?v=393')).getCountryRules();
     const n = r.exclude.length, f = Object.keys(r.penalty).length;
     put('route', `${n} excluded · ${f} factor${f === 1 ? '' : 's'}`);
   } catch { put('route', ''); }
@@ -3371,11 +3434,11 @@ $('roster-parse').addEventListener('click', async () => {
   const text = $('roster-text').value || '';
   if (!text.trim()) { toast('Paste your roster first'); return; }
   try {
-    const { parseRoster } = await import('./modules/roster.js?v=384');
+    const { parseRoster } = await import('./modules/roster.js?v=393');
     const parsed = parseRoster(text);
     if (!parsed || !parsed.flights?.length) {
       // Not a roster — maybe the slot message (ACARS SAM, dispatch text).
-      const { parseFmcText } = await import('./modules/ocr.js?v=384');
+      const { parseFmcText } = await import('./modules/ocr.js?v=393');
       const ctot = parseFmcText(text).ctot;
       if (ctot) {
         storage.setDataField('ctot', ctot);
@@ -3424,8 +3487,60 @@ $('settings-overlay').addEventListener('click', (e) => {
 // Calendar URL field — autosave to localStorage on every keystroke via
 // the calendar module's setCalendarUrl helper. paintCalendarSection
 // loads any previously-saved URL back into the field when the sheet opens.
+// Google directly (gcal-api.js): sign in on Google's own page, pick the
+// duty calendar once; the sync then reads it read-only, no secret address.
+async function paintGoogleCal(list) {
+  const g = await import('./modules/gcal-api.js?v=393');
+  const st = $('gcal-state'), pick = $('gcal-pick'), inBtn = $('gcal-signin'), off = $('gcal-off');
+  if (!st) return;
+  const cal = g.calendar(), tok = g.token();
+  off.hidden = !cal && !tok;
+  inBtn.textContent = tok ? 'Signed in' : (cal ? 'Sign in again' : 'Sign in to Google');
+  inBtn.disabled = !!tok;
+  inBtn.classList.toggle('primary', !tok);
+  if (tok && (list || !cal)) {
+    try {
+      const cals = list || await g.listCalendars();
+      pick.innerHTML = '<option value="">Choose the duty calendar…</option>' + cals.map(c => `<option value="${escapeHtml(c.id)}"${cal && cal.id === c.id ? ' selected' : ''}>${escapeHtml(c.name)}${c.primary ? ' (main)' : ''}</option>`).join('');
+      pick.hidden = false;
+      pick._cals = cals;
+    } catch (err) { st.textContent = String(err.message || err); return; }
+  } else pick.hidden = true;
+  st.textContent = cal
+    ? `Reading “${cal.name}” straight from Google.${tok ? '' : ' Google’s sign-in lasts an hour — sign in again to sync' + (getCalUrlSafe() ? ' (until then the secret address is used).' : '.')}`
+    : tok ? 'Signed in. Choose the calendar your roster is in.' : 'Sign in once and the roster is read straight from Google — read-only, no secret address.';
+}
+function getCalUrlSafe() { try { return localStorage.getItem('fc.gcal.url') || ''; } catch { return ''; } }
+$('gcal-signin')?.addEventListener('click', async () => { (await import('./modules/gcal-api.js?v=393')).signIn(); });
+$('gcal-off')?.addEventListener('click', async () => {
+  if (!confirm('Disconnect Google? Your flights stay; the secret address (if set) is used again.')) return;
+  (await import('./modules/gcal-api.js?v=393')).signOut();
+  paintGoogleCal().catch(() => {}); paintSettingsStatus().catch(() => {});
+});
+$('gcal-pick')?.addEventListener('change', async (e) => {
+  const g = await import('./modules/gcal-api.js?v=393');
+  const c = (e.target._cals || []).find(x => x.id === e.target.value);
+  g.setCalendar(c || null);
+  await paintGoogleCal(e.target._cals);
+  if (c) runCalendarSync('manual');
+});
+// Back from Google's sign-in page: keep the token, open Settings on the
+// calendar so the pilot can choose it (first time) or see the sync.
+(async () => {
+  try {
+    const g = await import('./modules/gcal-api.js?v=393');
+    const r = g.readRedirect();
+    if (!r) return;
+    if (r.error) { toast('Google sign-in: ' + r.error); return; }
+    openSettingsSheet();
+    const row = $('set-st-calendar')?.closest('details'); if (row) row.open = true;
+    setTimeout(() => $('gcal-state')?.scrollIntoView({ block: 'center' }), 300);
+    if (g.calendar()) runCalendarSync('manual');
+  } catch (err) { console.warn('google sign-in return', err); }
+})();
 async function paintCalendarSection() {
-  const { getCalendarUrl, getLastSyncAt } = await import('./modules/calendar.js?v=384');
+  paintGoogleCal().catch(err => console.warn('google paint', err));
+  const { getCalendarUrl, getLastSyncAt } = await import('./modules/calendar.js?v=393');
   const input = $('cal-url');
   if (input && document.activeElement !== input) input.value = getCalendarUrl();
   const status = $('cal-status');
@@ -3438,7 +3553,7 @@ async function paintCalendarSection() {
   }
   // Logbook auto-push panel — URL + last-push status.
   try {
-    const lp = await import('./modules/logbook-push.js?v=384');
+    const lp = await import('./modules/logbook-push.js?v=393');
     const urlInput = $('lbpush-url');
     if (urlInput) urlInput.value = lp.subscribeUrls().https;
     paintLbPushStatus(lp.lastPushedAt());
@@ -3455,7 +3570,7 @@ function paintLbPushStatus(at, errText = '') {
 }
 $('lbpush-copy').addEventListener('click', async () => {
   try {
-    const lp = await import('./modules/logbook-push.js?v=384');
+    const lp = await import('./modules/logbook-push.js?v=393');
     // Copy the https form — iOS Settings' "Add Subscribed Calendar" wants
     // a URL it can paste; webcal:// only helps as a tappable link.
     await navigator.clipboard.writeText(lp.subscribeUrls().https);
@@ -3467,7 +3582,7 @@ $('lbpush-copy').addEventListener('click', async () => {
 });
 $('cal-url').addEventListener('input', async () => {
   try {
-    const { setCalendarUrl } = await import('./modules/calendar.js?v=384');
+    const { setCalendarUrl } = await import('./modules/calendar.js?v=393');
     setCalendarUrl($('cal-url').value);
   } catch (err) {
     console.warn('cal url save failed', err);
@@ -3490,7 +3605,7 @@ async function runCalendarSync(source) {
   }
   calSyncRunning = true;
   try {
-    const cal = await import('./modules/calendar.js?v=384');
+    const cal = await import('./modules/calendar.js?v=393');
     // Save current input first in case the user just edited but didn't blur.
     if (source === 'manual') cal.setCalendarUrl($('cal-url').value);
     // NOT `source` — this function's own parameter is called `source`, and a
@@ -3565,6 +3680,7 @@ async function runCalendarSync(source) {
         maybeAutoJumpToCurrentLeg();
       }
     } catch (err) { console.warn('post-sync jump skipped', err); }
+    paySavePlans();
     return true;
   } catch (err) {
     if (source === 'manual' && status) {
@@ -3608,14 +3724,14 @@ async function runFullSync({ quiet = false } = {}) {
   if (!quiet) toast('Refreshing…');
   const done = [];
   try {
-    const { isConfigured } = await import('./modules/calendar.js?v=384');
+    const { isConfigured } = await import('./modules/calendar.js?v=393');
     if (isConfigured() && await runCalendarSync('auto')) done.push('calendar');
   } catch (err) { console.warn('refresh: calendar sync failed', err); }
   try {
     if (await maybeSyncSocialNotes(true)) done.push('notes');
   } catch (err) { console.warn('refresh: social sync failed', err); }
   try {
-    const lp = await import('./modules/logbook-push.js?v=384');
+    const lp = await import('./modules/logbook-push.js?v=393');
     const res = await lp.pushNow({ force: true });
     if (res?.ok && !res.skipped) done.push('logbook');
   } catch (err) { console.warn('refresh: logbook push failed', err); }
@@ -3627,7 +3743,7 @@ async function runFullSync({ quiet = false } = {}) {
     const leg = storage.getLegs()[storage.getLegIndex()] || null;
     const std = leg ? legTs(leg.dep_date, leg.dep_time, leg.dep_year) : NaN;
     if (leg && leg.dep && leg.arr && Number.isFinite(std) && Date.now() < std + 20 * 3600000) {
-      const ru = await import('./modules/route-ui.js?v=384');
+      const ru = await import('./modules/route-ui.js?v=393');
       ru.wire();
       await ru.ensureSaved();
       if (await ru.refresh(false)) done.push('route weather');
@@ -3741,7 +3857,7 @@ const AUTO_SYNC_WINDOW_MS   = 3 * 60 * 60 * 1000;   // 3h pre-departure
 const AUTO_SYNC_COOLDOWN_MS = 60 * 60 * 1000;       // at most once / hr
 async function maybeAutoSyncCalendar() {
   try {
-    const { isConfigured, getLastSyncAt } = await import('./modules/calendar.js?v=384');
+    const { isConfigured, getLastSyncAt } = await import('./modules/calendar.js?v=393');
     if (!isConfigured()) return;
     const now = Date.now();
     if (now - getLastSyncAt() < AUTO_SYNC_COOLDOWN_MS) return;
@@ -3796,7 +3912,7 @@ $('airport-route')?.addEventListener('click', async () => {
   const code = airportNoteFor;
   const leg = routeReturnLeg;
   try {
-    const ru = await import('./modules/route-ui.js?v=384');
+    const ru = await import('./modules/route-ui.js?v=393');
     ru.wire();
     if (!$('route-overlay').classList.contains('hidden')) {
       flushAirportNotes();
@@ -3841,7 +3957,7 @@ async function updateNearChip() {
   nearPrevFix = fix;
   const g = { lat: fix.lat, lon: fix.lon, altFt: (fix.altM || 0) * 3.28084, gs: (fix.speedMps || 0) * 1.94384, trk: trk ?? 0, airborne: true };
   try {
-    const ru = await import('./modules/route-ui.js?v=384');
+    const ru = await import('./modules/route-ui.js?v=393');
     const leg = storage.getLegs()[storage.getLegIndex()] || null;
     const n = await ru.nearestNow(leg, g);
     if (!n) return hide();
@@ -3857,7 +3973,7 @@ async function routeAutoUpdate() {
   const leg = storage.getLegs()[storage.getLegIndex()] || null;
   const std = leg ? legTs(leg.dep_date, leg.dep_time, leg.dep_year) : NaN;
   if (!Number.isFinite(std) || Date.now() < std - 12 * 3600000 || Date.now() > std + 20 * 3600000) return;
-  const ru = await import('./modules/route-ui.js?v=384');
+  const ru = await import('./modules/route-ui.js?v=393');
   ru.wire();
   await ru.autoUpdate();
   paintReadyLine();
@@ -3884,7 +4000,7 @@ async function paintReadyLine() {
   }
   let r = null;
   try {
-    const ru = await import('./modules/route-ui.js?v=384');
+    const ru = await import('./modules/route-ui.js?v=393');
     r = await ru.readiness(leg);
   } catch (err) { console.warn('readiness skipped', err); }
   if (seq !== paintReadyLine.seq) return;
@@ -3896,20 +4012,35 @@ async function paintReadyLine() {
     r.noMap?.length ? `${r.noMap.join(', ')} diagram${r.noMap.length > 1 ? 's' : ''}` : ''].filter(Boolean);
   const wxOk = min <= 60;
   const ok = wxOk && !missing.length;
-  const head = ok ? 'Ready for flight'
-    : offline ? 'Offline'
-    : min === Infinity || missing.length ? 'Preparing…' : 'Updating…';
-  const parts = [
-    r.wxAt ? `route weather ${age}` : 'no route weather saved',
-    missing.length ? `${missing.join(', ')} not saved` : '',
-    r.notams === 'ok' ? 'NOTAMs checked' : 'NOTAMs not checked',
+  // One tick per thing, ✓ green when it's there, ○ orange when not; each one
+  // a button that goes where it's fixed. The detail says what's missing.
+  let bkDue = null;
+  try { bkDue = (await import('./modules/backup.js?v=393')).due({ ignoreSnooze: true }); } catch {}
+  if (seq !== paintReadyLine.seq) return;
+  const ticks = [
+    { k: 'wx', ok: !!r.wxAt && wxOk && !r.noWx.length, label: 'Weather',
+      why: r.wxAt ? (r.noWx.length ? `${r.noWx.join(', ')} missing` : age) : 'not saved' },
+    { k: 'notams', ok: r.notams === 'ok', label: 'NOTAMs', why: r.notams === 'ok' ? '' : 'not checked' },
+    { k: 'maps', ok: !r.noMap?.length, label: 'Diagrams', why: r.noMap?.length ? `${r.noMap.join(', ')} not saved` : '' },
+    (!r.db || !r.asu) && { k: 'db', ok: false, label: !r.db ? 'Airport data' : 'ASU', why: 'not saved' },
+    { k: 'backup', ok: !bkDue, label: 'Backup',
+      why: !bkDue ? '' : bkDue.why === 'never' ? 'never' : bkDue.why === 'days' ? `${bkDue.days} days old` : `${bkDue.legs} new legs` },
   ].filter(Boolean);
-  el.innerHTML = `<b>${head}</b> · ${escapeHtml(parts.join(' · '))}`;
+  const head = ok ? 'Ready' : offline ? 'Offline' : '';
+  el.innerHTML = (head ? `<b>${head}</b>` : '') + ticks.map(t =>
+    `<button type="button" class="rd-tick ${t.ok ? 'is-ok' : 'is-no'}" data-ready="${t.k}">
+      <span class="rd-mark" aria-hidden="true">${t.ok ? '✓' : '○'}</span>${t.label}${t.why ? `<small>${escapeHtml(t.why)}</small>` : ''}</button>`).join('');
   el.className = `ready-line ${ok ? 'is-ok' : offline ? 'is-bad' : 'is-warn'}`;
   el.hidden = false;
   paintGlance(leg, seq);
 }
 window.addEventListener('fc:ready-changed', () => { try { paintReadyLine(); } catch {} });
+$('ready-line')?.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-ready]');
+  if (!t) return;
+  if (t.dataset.ready === 'backup') { backupNow(); return; }
+  openRouteInfo('');
+});
 
 // ---------- After landing: confirm the times ----------
 // The flight just flown (landed by GPS, in-block on the calendar, or 15 min
@@ -4009,7 +4140,7 @@ async function paintGlance(leg, seq) {
   if (!el) return;
   let g = null;
   try {
-    const ru = await import('./modules/route-ui.js?v=384');
+    const ru = await import('./modules/route-ui.js?v=393');
     g = await ru.glance(leg);
   } catch (err) { console.warn('glance skipped', err); }
   if (seq !== paintReadyLine.seq) return;
@@ -4044,7 +4175,7 @@ setInterval(() => { try { paintReadyLine(); paintPhase(); paintFdpChip(); paintL
   if (!ex || !pen) return;
   let names = null;                              // code → country name
   const lib = async () => {
-    const ri = await import('./modules/route-info.js?v=384');
+    const ri = await import('./modules/route-info.js?v=393');
     if (!names) { try { names = (await ri.loadDb()).countries || {}; } catch { names = {}; } }
     return ri;
   };
@@ -4111,7 +4242,7 @@ function backupAgo(ms) {
   return d < 1 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago`;
 }
 async function paintBackupSection() {
-  const bk = await import('./modules/backup.js?v=384');
+  const bk = await import('./modules/backup.js?v=393');
   const l = bk.last();
   const txt = l ? `Last backup ${backupAgo(l.at)} · ${l.legs} legs` : 'Never backed up';
   $('backup-last').textContent = txt;
@@ -4124,12 +4255,12 @@ let backupPrep = null;
 function prepareBackup() {
   if (backupPrep && Date.now() - backupPrep.at < 60000) return backupPrep.p;
   const p = (async () => {
-    const bk = await import('./modules/backup.js?v=384');
+    const bk = await import('./modules/backup.js?v=393');
     const b = bk.snapshot();
     // The pictures the notes use go in the file too (they live in IndexedDB).
     try {
       const ids = [...new Set((b.keys['fc.state'] || '').match(/data-media=\\?"(m[a-z0-9]+)/g)?.map(x => x.match(/m[a-z0-9]+$/)[0]) || [])];
-      if (ids.length) { const media = await import('./modules/media.js?v=384'); b.media = await media.exportUsed(ids); }
+      if (ids.length) { const media = await import('./modules/media.js?v=393'); b.media = await media.exportUsed(ids); }
     } catch (err) { console.warn('backup pictures skipped', err); }
     return { bk, b, json: JSON.stringify(b), name: bk.filename(b) };
   })();
@@ -4150,13 +4281,14 @@ async function backupNow() {
   }
   paintBackupNudge();
   paintBackupSection();
+  try { paintReadyLine(); } catch {}
 }
 $('backup-now').addEventListener('click', backupNow);
 $('backup-pick').addEventListener('change', async (e) => {
   const f = e.target.files?.[0];
   e.target.value = '';
   if (!f) return;
-  const bk = await import('./modules/backup.js?v=384');
+  const bk = await import('./modules/backup.js?v=393');
   try { backupPicked = bk.parse((await f.text()).replace(/^\uFEFF/, '').trim()); }
   catch (err) { toast(err.message || 'Not a backup file'); return; }
   if (backupPicked.exp) { paintExportImport(f.name); return; }
@@ -4185,11 +4317,11 @@ $('backup-preview').addEventListener('click', async (e) => {
   const mode = b.dataset.restore;
   if (mode === 'cancel') { $('backup-preview').hidden = true; backupPicked = null; return; }
   if (mode === 'add-export') {
-    const bk = await import('./modules/backup.js?v=384');
+    const bk = await import('./modules/backup.js?v=393');
     try {
       await bk.saveSafety();
       const a = storage.mergeExport(backupPicked.parts);
-      const ex = await import('./modules/export.js?v=384');
+      const ex = await import('./modules/export.js?v=393');
       toast(`Added: ${ex.summary(a) || 'nothing new — all already here'} — reloading…`);
       hideOverlay('settings-overlay');
       setTimeout(() => location.reload(), 1200);
@@ -4197,10 +4329,10 @@ $('backup-preview').addEventListener('click', async (e) => {
     return;
   }
   if (mode === 'replace' && !confirm('Replace everything on this iPad with this backup?')) return;
-  const bk = await import('./modules/backup.js?v=384');
+  const bk = await import('./modules/backup.js?v=393');
   try {
     await bk.saveSafety();
-    if (backupPicked.media) { try { const media = await import('./modules/media.js?v=384'); await media.importAll(backupPicked.media); } catch {} }
+    if (backupPicked.media) { try { const media = await import('./modules/media.js?v=393'); await media.importAll(backupPicked.media); } catch {} }
     if (mode === 'replace') bk.restoreReplace(backupPicked);
     else {
       const a = bk.restoreMerge(backupPicked);
@@ -4215,7 +4347,7 @@ $('backup-preview').addEventListener('click', async (e) => {
 });
 // An Export file picked in Restore: what's in it, and one way in — added.
 async function paintExportImport(name) {
-  const ex = await import('./modules/export.js?v=384');
+  const ex = await import('./modules/export.js?v=393');
   const when = backupPicked.at ? new Date(backupPicked.at).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
   const box = $('backup-preview');
   box.innerHTML = `<b>${escapeHtml(name)}</b>
@@ -4232,7 +4364,7 @@ async function paintExportImport(name) {
 // ---------- Export: a file of just what's ticked ----------
 let exportSel = null, exportInv = null, exportQ = '', exportPickOpen = false;
 async function openExport() {
-  const ex = await import('./modules/export.js?v=384');
+  const ex = await import('./modules/export.js?v=393');
   exportInv = ex.inventory();
   exportSel = { notes: [], airportNotes: false, crew: false, phones: false, speeches: false, past: false, future: false, flights: [] };
   exportQ = ''; exportPickOpen = false;
@@ -4282,7 +4414,7 @@ function paintExport() {
   paintExportSum();
 }
 async function paintExportSum() {
-  const ex = await import('./modules/export.js?v=384');
+  const ex = await import('./modules/export.js?v=393');
   const x = ex.build(exportSel);
   const sum = ex.summary(x.counts);
   $('export-sum').textContent = sum || 'Tick what to export';
@@ -4314,7 +4446,7 @@ $('export-overlay')?.addEventListener('input', (e) => {
   if (e.target.id === 'export-q') { exportQ = e.target.value; $('export-flights').innerHTML = exportPickList(); }
 });
 $('export-go')?.addEventListener('click', async () => {
-  const ex = await import('./modules/export.js?v=384');
+  const ex = await import('./modules/export.js?v=393');
   const x = ex.build(exportSel);
   try {
     const how = await shareFile(JSON.stringify(x), ex.filename(x), { title: 'Flight Card export' });
@@ -4326,22 +4458,38 @@ $('export-go')?.addEventListener('click', async () => {
 });
 
 $('backup-undo').addEventListener('click', async () => {
-  const bk = await import('./modules/backup.js?v=384');
+  const bk = await import('./modules/backup.js?v=393');
   const s = await bk.safety();
   if (!s || !confirm(`Put this iPad back as it was before the last restore (${s.counts.legs} legs)?`)) return;
   bk.restoreReplace(s);
   toast('Back as it was — reloading…');
   setTimeout(() => location.reload(), 900);
 });
-// The reminder: on the Brief, never in the air or over a window.
+// The reminder, kept quiet: an orange dot on ••• (and Settings in it) and a
+// "Backup" tick in the ready strip whenever one is due. The bar itself asks
+// only once the month's flying is done — no leg left to fly this month — or
+// after 30 days; Later keeps it away a week. Never in the air or over a window.
+function monthFlown(now = Date.now()) {
+  const d = new Date(now), y = d.getUTCFullYear(), m = d.getUTCMonth();
+  return !storage.everyLeg().some(l => {
+    const t = legTs(l.dep_date, l.dep_time, l.dep_year);
+    if (!Number.isFinite(t) || t < now) return false;
+    const x = new Date(t);
+    return x.getUTCFullYear() === y && x.getUTCMonth() === m;
+  });
+}
 async function paintBackupNudge() {
   const el = $('backup-nudge');
   if (!el) return;
   try {
-    const bk = await import('./modules/backup.js?v=384');
+    const bk = await import('./modules/backup.js?v=393');
+    const owed = bk.due({ ignoreSnooze: true });
+    document.getElementById('more-menu')?.classList.toggle('has-dot', !!owed);
+    $('share-toggle')?.classList.toggle('has-dot', !!owed);
     const d = bk.due();
     const busy = document.querySelector('.overlay:not(.hidden)') || legPhase().phase === 'air';
-    if (!d || busy) { el.hidden = true; return; }
+    const askNow = d && (monthFlown() || (d.why === 'days' && d.days >= 30));
+    if (!askNow || busy) { el.hidden = true; return; }
     $('backup-nudge-txt').textContent = d.why === 'never' ? 'Never backed up'
       : d.why === 'days' ? `No backup for ${d.days} days` : `${d.legs} new legs since the last backup`;
     el.hidden = false;
@@ -4350,8 +4498,8 @@ async function paintBackupNudge() {
 $('backup-nudge').addEventListener('click', async (e) => {
   if (e.target.closest('[data-backup-now]')) { backupNow(); return; }
   if (e.target.closest('[data-backup-later]')) {
-    const bk = await import('./modules/backup.js?v=384');
-    bk.snooze(3);
+    const bk = await import('./modules/backup.js?v=393');
+    bk.snooze(7);
     $('backup-nudge').hidden = true;
   }
 });
@@ -4368,7 +4516,7 @@ $('logbook-export-btn').addEventListener('click', () => {
   $('logbook-export-btn').setAttribute('aria-expanded', String(!row.hidden));
 });
 async function exportLogbook(ext, type, build) {
-  const lb = await import('./modules/logbook.js?v=384');
+  const lb = await import('./modules/logbook.js?v=393');
   const legs = lb.allStoredLegs();
   if (!legs.length) { toast('No flights to export yet'); return; }
   const ymd = new Date().toISOString().slice(0, 10).replace(/-/g, '');
@@ -4410,9 +4558,9 @@ async function paintAnalytics() {
   const keepScroll = body.closest('.ocr-sheet')?.scrollTop || 0;
   body.innerHTML = '<p class="muted small" style="padding:18px 4px;">Crunching…</p>';
   try {
-    const an = await import('./modules/analytics.js?v=384');
-    const airports = await import('./modules/airports.js?v=384');
-    const world = await import('./modules/worldmap.js?v=384');
+    const an = await import('./modules/analytics.js?v=393');
+    const airports = await import('./modules/airports.js?v=393');
+    const world = await import('./modules/worldmap.js?v=393');
     const data = an.snapshot(anYear, anFilters);
     data.routeLegs = an.flownRoutes(data.pool);
     data.heatFrom = an.heatFrom;
@@ -4543,7 +4691,7 @@ async function openLogbook(focusKey = '') {
   const body = $('logbook-body');
   body.innerHTML = '<p class="lb-empty">Loading…</p>';
   try {
-    const lb = await import('./modules/logbook.js?v=384');
+    const lb = await import('./modules/logbook.js?v=393');
     const legs = (lb.allStoredLegs() || []).slice().reverse(); // newest first
     await ensureLbAirports();
     // Past duties only: the logbook is what happened.
@@ -4558,7 +4706,8 @@ async function openLogbook(focusKey = '') {
                              dep: r.dataset.dep, arr: r.dataset.arr,
                              dep_year: r.dataset.depYear }) === focusKey);
       if (row) {
-        row.parentElement.querySelector('.lb-detail')?.classList.remove('hidden');
+        const det = row.parentElement.querySelector('.lb-detail');
+        lbFillDetail(det); det?.classList.remove('hidden');
         row.setAttribute('aria-expanded', 'true');
         row.scrollIntoView({ block: 'center' });
       }
@@ -4598,6 +4747,36 @@ function payCard() {
     return c;
   } catch { return {}; }
 }
+// The month's published plan (saved before the 1st), the pilot's answers to
+// the questions and their own cases — all on this device only.
+const PAY_PLAN = 'fc.pay.plan', PAY_ANS = 'fc.pay.answers', PAY_MANUAL = 'fc.pay.manual', PAY_EXEC = 'fc.pay.exec';
+const payGet = (k) => { try { return JSON.parse(localStorage.getItem(k) || '{}') || {}; } catch { return {}; } };
+const paySet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const payYmKey = (y, m) => `${y}-${String(m).padStart(2, '0')}`;
+function payMonthArgs(y, m) {
+  const k = payYmKey(y, m);
+  return { plan: payGet(PAY_PLAN)[k] || null, answers: payGet(PAY_ANS), manual: payGet(PAY_MANUAL)[k] || [], exec: payGet(PAY_EXEC)[k] || null };
+}
+// Save the plan of every month that hasn't started yet and has flights:
+// the first one seen is kept (that's the published schedule).
+async function paySavePlans() {
+  const rules = payRules(); if (!rules || !rules.comp) return;
+  try {
+    const pay = await import('./modules/pay.js?v=393');
+    const plans = payGet(PAY_PLAN), now = Date.now();
+    const p = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem', year: 'numeric', month: 'numeric' }).formatToParts(new Date());
+    let y = +p.find(x => x.type === 'year').value, m = +p.find(x => x.type === 'month').value;
+    let changed = false;
+    for (let i = 0; i < 2; i++) {
+      m++; if (m > 12) { m = 1; y++; }
+      const k = payYmKey(y, m);
+      if (plans[k]) continue;
+      const r = pay.monthReport({ legs: storage.everyLeg(), duties: storage.getDuties(), rules, card: payCard(), year: y, month: m, now });
+      if (r.legs >= 3) { plans[k] = r.snapshot; changed = true; }
+    }
+    if (changed) paySet(PAY_PLAN, plans);
+  } catch (err) { console.warn('pay plan not saved', err); }
+}
 function payMoney(v) { return v == null ? '' : '₪' + Math.round(v).toLocaleString('en-US'); }
 async function openPay() {
   if (!payYm) {
@@ -4636,7 +4815,7 @@ function paySetupHtml(rules, card, pay) {
 async function paintPay() {
   const body = $('pay-body');
   const setupOpen = body.querySelector('.pay-setup')?.open;
-  const pay = await import('./modules/pay.js?v=384');
+  const pay = await import('./modules/pay.js?v=393');
   const rules = payRules(), card = payCard();
   if (!rules) {
     body.innerHTML = `<div class="pay-intro">
@@ -4645,8 +4824,9 @@ async function paintPay() {
     </div>` + paySetupHtml(null, card, pay);
     return;
   }
+  await paySavePlans();
   const { y, m } = payYm;
-  const r = pay.monthReport({ legs: storage.everyLeg(), duties: storage.getDuties(), rules, card, year: y, month: m });
+  const r = pay.monthReport({ legs: storage.everyLeg(), duties: storage.getDuties(), rules, card, year: y, month: m, ...payMonthArgs(y, m) });
   const chip = (label, val, bad) => `<div class="pay-chip${bad ? ' is-bad' : ''}"><span>${label}</span><b>${val}</b></div>`;
   const groups = PAY_KINDS.map(([k, label]) => {
     const list = r.items.filter(i => i.kind === k);
@@ -4660,20 +4840,86 @@ async function paintPay() {
       <b>${escapeHtml(pay.monthName(y, m))}</b>
       <button class="btn icon-btn" type="button" data-pay-month="1" aria-label="Next month">▶</button>
     </div>
+    ${rules.comp ? `<label class="pay-peak"><input type="checkbox" data-pay-peak${r.peak ? ' checked' : ''}> Peak month <span class="muted small">— ${r.limit ?? '—'} h, ${r.freeDue ?? '—'} free days due</span></label>` : ''}
+    ${r.extra ? payExtraHtml(pay, r.extra) : ''}
     <div class="pay-chips">
-      ${chip('Block hours', pay.hm(r.hours) + (r.limit != null ? ` / ${r.limit}` : ''), r.limit != null && r.hours > r.limit)}
+      ${r.extra ? `${chip('Credit hours', pay.hm(r.extra.credit.creditH) + (r.extra.overtime.fromH != null ? ` / ${r.extra.overtime.fromH}` : ''), r.extra.overtime.overH > 0)}
+      ${chip('Short rest', r.totals.rest, r.totals.rest)}
+      ${chip('Free days', r.freeDue != null ? `${r.freeDays} / ${r.freeDue}` : r.freeDays, r.freeDue != null && r.freeDays < r.freeDue)}` : `${chip('Block hours', pay.hm(r.hours) + (r.limit != null ? ` / ${r.limit}` : ''), r.limit != null && r.hours > r.limit)}
       ${chip('Late', r.totals.late, r.totals.late)}
       ${chip('Short rest', r.totals.rest, r.totals.rest)}
       ${chip('Call-outs', r.totals.callout, r.totals.callout)}
-      ${chip('Free days', r.freeDue != null ? `${r.freeDays} / ${r.freeDue}` : r.freeDays, r.freeDue != null && r.freeDays < r.freeDue)}
+      ${chip('Free days', r.freeDue != null ? `${r.freeDays} / ${r.freeDue}` : r.freeDays, r.freeDue != null && r.freeDays < r.freeDue)}`}
     </div>
     ${r.warnings.map(w => `<p class="ftl-note">${escapeHtml(w)}</p>`).join('')}
-    ${groups || `<p class="lb-empty">Nothing to claim found for ${escapeHtml(pay.monthName(y, m))}${r.legs ? '' : ' — no flights stored for this month'}.</p>`}
-    ${r.items.length ? `<div class="pay-total"><span>Known amounts${r.totals.unpriced ? ` <i class="muted small">· ${r.totals.unpriced} without a rate</i>` : ''}</span><b>${payMoney(r.totals.amount)}</b></div>` : ''}
+    ${groups || (r.extra ? '' : `<p class="lb-empty">Nothing to claim found for ${escapeHtml(pay.monthName(y, m))}${r.legs ? '' : ' — no flights stored for this month'}.</p>`)}
+    ${r.items.length && !r.extra ? `<div class="pay-total"><span>Known amounts${r.totals.unpriced ? ` <i class="muted small">· ${r.totals.unpriced} without a rate</i>` : ''}</span><b>${payMoney(r.totals.amount)}</b></div>` : ''}
     <div class="settings-row-btns"><button class="btn primary" type="button" data-pay-pdf>Share as PDF</button></div>
     <p class="ftl-note ftl-foot">A check against your roster as stored on this iPad, using ${escapeHtml(pay.rulesLabel(rules))}. The payslip and the agreement are the authority.</p>
     ${paySetupHtml(rules, card, pay)}`;
   if (setupOpen) { const d = body.querySelector('.pay-setup'); if (d) d.open = true; }
+}
+function payExtraHtml(pay, x) {
+  const e = escapeHtml;
+  const hrs = (h) => h == null ? '' : (Math.round(h * 100) / 100) + ' h';
+  const ans = payGet(PAY_ANS);
+  const row = (i) => `<div class="pay-x${i.counted ? ' is-on' : ''}${i.info ? ' is-info' : ''}">
+      <div class="pay-x-main"><span class="pay-x-t">${e(i.title)} <i class="muted small"><bdi dir="ltr">${e(i.sec)}</bdi></i></span>
+        <span class="pay-x-w">${e(i.what)}</span>
+        ${i.why ? `<span class="muted small">${e(i.why)}</span>` : ''}
+        ${i.ask ? `<span class="pay-x-q">${e(i.ask)} <span class="pay-yn"><button type="button" class="btn${ans[i.key] === true ? ' primary' : ''}" data-pay-ans="${e(i.key)}" data-v="1">Yes</button><button type="button" class="btn${ans[i.key] === false ? ' primary' : ''}" data-pay-ans="${e(i.key)}" data-v="0">No</button></span></span>` : ''}
+      </div>
+      <div class="pay-x-amt">${i.info ? '<i class="muted small">check</i>' : `<b>${hrs(i.h) || '<i class="muted small">hours?</i>'}</b>${i.counted && i.amount != null ? `<span>${payMoney(i.amount)}</span>` : ''}`}${i.manual ? `<button type="button" class="btn small" data-pay-manual-del="${e(i.at)}" aria-label="Remove">×</button>` : ''}</div>
+    </div>`;
+  const dayName = (k) => /^\d{4}-\d{2}-\d{2}$/.test(k) ? new Date(k + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: '2-digit', timeZone: 'UTC' }) : 'The month';
+  const days = Object.keys(x.byDay).sort((a, b) => (a.length === 7) - (b.length === 7) || a.localeCompare(b));
+  const dayHtml = days.map(k => {
+    const list = x.byDay[k], sum = list.filter(i => i.counted).reduce((s, i) => s + (i.amount || 0), 0);
+    return `<div class="pay-day"><div class="pay-day-h"><b>${e(dayName(k))}</b>${sum ? `<span>+${payMoney(sum)}</span>` : ''}</div>${list.map(row).join('')}</div>`;
+  }).join('');
+  const ot = x.overtime, c = x.credit;
+  const line = (label, val, sub = '') => `<div class="pay-sal-l"><span>${label}${sub ? ` <i class="muted small">${sub}</i>` : ''}</span><b>${val}</b></div>`;
+  const opts = x.manualKinds.map(k => `<option value="${e(k.id)}">${e(k.title)}${k.h != null ? ' · ' + k.h + ' h' : ''}</option>`).join('');
+  return `<div class="pay-extra">
+    <div class="pay-sal">
+      <div class="pay-sal-top"><span>Salary for the month</span><b>${x.salary != null ? payMoney(x.salary) : '—'}</b></div>
+      ${x.base == null ? '<p class="muted small">Enter your card one base salary below to see the amounts.</p>' : ''}
+      ${line('Base (card one)', x.base != null ? payMoney(x.base) : '—')}
+      ${line('Compensation', x.amount != null ? '+' + payMoney(x.amount) : hrs(x.hours), `${hrs(x.hours)}${x.hourly != null ? ' × ' + payMoney(x.hourly) : ''}`)}
+      ${ot.fromH != null ? line('Overtime', ot.amount != null ? '+' + payMoney(ot.amount) : hrs(ot.overH), `${pay.hm(c.creditH)} credit − ${ot.fromH} h = ${pay.hm(ot.overH)} × ${ot.factor}`) : ''}
+      <p class="muted small">Credit: flights ${pay.hm(c.blockH)} (scheduled block, deadhead included, at least 5 h a duty)${c.dayH ? ` + days ${pay.hm(c.dayH)}` : ''}${c.sbyLift ? ` + standby top-up ${pay.hm(c.sbyLift)}` : ''}${c.vacBalanceH ? ` + vacation balance ${pay.hm(c.vacBalanceH)}` : ''}${c.planCreditH != null ? ` · the duty plan had ${pay.hm(c.planCreditH)}` : ''}. Compensation hours aren't credit hours.</p>
+    </div>
+    ${x.open ? `<p class="ftl-note">${x.open} question${x.open === 1 ? '' : 's'} to answer — counted once you say Yes</p>` : ''}
+    <div class="pay-plan">${x.planSource === 'pdf' ? `<span>Published plan: duty plan printed ${new Date(x.planAt).toLocaleDateString('en-GB')}</span>` : `<span>${x.planAt ? 'Plan saved from the roster ' + new Date(x.planAt).toLocaleDateString('en-GB') : 'No published plan for this month'} — upload the duty plan PDF so the app knows what was planned</span>`}
+      <button type="button" class="btn${x.planSource === 'pdf' ? '' : ' primary'}" data-pay-plan>${x.planSource === 'pdf' ? 'Replace duty plan…' : 'Upload duty plan (PDF)…'}</button></div>
+    <div class="pay-plan"><span>${x.company ? `Company pay details${x.company.closed ? '' : ` — status ${e(x.company.status || '')}, not final yet`}` : 'What the company counted: upload the month’s pay details PDF from the crew portal (more: details)'}</span>
+      <button type="button" class="btn" data-pay-exec>${x.company ? 'Replace pay details…' : 'Upload pay details (PDF)…'}</button></div>
+    ${x.company ? `<div class="pay-sal">
+      <div class="pay-sal-top"><span>Company vs this check</span></div>
+      ${line('Credit hours', x.company.creditH != null ? pay.hm(x.company.creditH) : '—', `this check ${pay.hm(c.creditH)}${x.company.creditH != null && Math.abs(x.company.creditH - c.creditH) > 0.05 ? ` · company has ${pay.hm(Math.abs(c.creditH - x.company.creditH))} ${x.company.creditH < c.creditH ? 'less' : 'more'}` : ''}`)}
+      ${line('Compensation hours (COM + S/C)', pay.hm((x.company.comH || 0) + (x.company.scH || 0)), `this check ${pay.hm(x.hours)}`)}
+      ${x.company.diffs.length ? `<p class="muted small"><b>Days that differ</b></p>${x.company.diffs.map(d => `<p class="muted small">${e(dayName(d.day))}: ${e(d.what)}</p>`).join('')}` : '<p class="muted small">Every day matches.</p>'}
+    </div>` : ''}
+    ${x.perDiem ? `<div class="pay-sal">
+      <div class="pay-sal-top"><span>Per diem (estimate)</span><b>$${x.perDiem.usd.toFixed(2)}</b></div>
+      ${line('Away from base', pay.hm(x.perDiem.stayH), `× $${x.perDiem.stayRate} (${e(x.perDiem.pos)})`)}
+      ${line('Flight hours', pay.hm(x.perDiem.fltH), `× $${x.perDiem.fltRate}`)}
+      ${x.perDiem.hotelDays ? line('Hotel waived', x.perDiem.hotelDays + ' day' + (x.perDiem.hotelDays === 1 ? '' : 's')) : ''}
+      <p class="muted small">${x.perDiem.fromPdf ? `Hours from the pay details PDF (the roster gives ${pay.hm(x.perDiem.ownStayH)} away, ${pay.hm(x.perDiem.ownFltH)} flying).` : 'Hours from the roster: leaving base to landing home, and the block of each leg.'} Rates from ${e(x.perDiem.rateFrom)}, less a cent per hour away; paid separately in dollars.</p>
+    </div>` : ''}
+    ${x.stayRatio ? `<p class="${x.stayRatio.over ? 'ftl-note' : 'muted small'}">Time away vs flight time${x.stayRatio.fromPlan ? ' (published plan)' : ''}: ${pay.hm(x.stayRatio.stayH)} away for ${pay.hm(x.stayRatio.flightH)} flying${x.stayRatio.low ? ` — under 70 h flying the limit is ${pay.hm(x.stayRatio.limit)} away` : ` = ${x.stayRatio.ratio.toFixed(1)} : 1, the limit is 3 : 1`}${x.stayRatio.over ? ' — over the planning limit' : ''}. <bdi dir="ltr">${e(x.stayRatio.sec)}</bdi></p>` : ''}
+    <h4 class="pay-h">Day by day</h4>
+    <div class="pay-x-list">${dayHtml || '<p class="lb-empty">No extra payments found.</p>'}</div>
+    <details class="pay-add"><summary>Add a case yourself</summary>
+      <div class="pay-card">
+        <label>Kind <select data-pay-add-kind>${opts}</select></label>
+        <label>Day <input type="date" data-pay-add-day></label>
+        <label>What <input data-pay-add-note placeholder="e.g. LY343 cancelled at the gate"></label>
+        <label>Pay hours <input inputmode="decimal" data-pay-add-h placeholder="from the rules"></label>
+        <button type="button" class="btn primary" data-pay-add>Add</button>
+      </div>
+    </details>
+  </div>`;
 }
 function payReportHtml(pay, r, rules, card) {
   const e = escapeHtml;
@@ -4687,7 +4933,9 @@ function payReportHtml(pay, r, rules, card) {
     <h1 style="font-size:22px;margin:0">Pay check — ${e(pay.monthName(r.year, r.month))}</h1>
     <p style="color:#555;font-size:12px;margin:4px 0 14px">Rules: ${e(pay.rulesLabel(rules))} · made ${new Date().toISOString().slice(0, 10)}</p>
     <p style="font-size:13px">Block hours <b>${pay.hm(r.hours)}</b>${r.limit != null ? ` (limit ${r.limit})` : ''} · flights ${r.legs} · free days <b>${r.freeDays}</b>${r.freeDue != null ? ` of ${r.freeDue} due` : ''}</p>
-    ${rows || '<p>Nothing to claim found.</p>'}
+    ${r.extra ? `<h3 style="margin:18px 0 6px;font-size:15px">On top of base salary: ${r.extra.amount != null ? payMoney(r.extra.amount) : ''} (${Math.round(r.extra.hours * 100) / 100} pay hours)</h3><table style="width:100%;border-collapse:collapse;font-size:12px">${r.extra.items.filter(i => i.counted || i.info || i.ask).map(i =>
+      `<tr><td style="padding:5px 4px;border-bottom:1px solid #ddd">${e(i.title)} <span style="color:#888">${e(i.sec)}</span><div>${e(i.what)}</div><div style="color:#666;font-size:11px">${e(i.why || '')}${i.ask && !i.counted ? ' · not counted: ' + e(i.ask) : ''}</div></td><td style="padding:5px 4px;border-bottom:1px solid #ddd;text-align:right;white-space:nowrap">${i.counted ? (Math.round(i.h * 100) / 100) + ' h' + (i.amount != null ? '<br>' + payMoney(i.amount) : '') : '—'}</td></tr>`).join('')}</table>` : ''}
+    ${rows || (r.extra ? '' : '<p>Nothing to claim found.</p>')}
     ${r.items.length ? `<p style="font-size:14px;margin-top:16px"><b>Known amounts: ${payMoney(r.totals.amount)}</b>${r.totals.unpriced ? ` · ${r.totals.unpriced} item(s) without a rate` : ''}</p>` : ''}
     ${r.warnings.map(w => `<p style="color:#a60;font-size:11px">${e(w)}</p>`).join('')}
     <p style="color:#777;font-size:10px;margin-top:24px">From the roster stored in Flight Card. The payslip and the agreement are the authority.</p></div>`;
@@ -4701,6 +4949,39 @@ $('pay-overlay').addEventListener('click', async (e) => {
     if (m < 1) { m = 12; y--; } else if (m > 12) { m = 1; y++; }
     payYm = { y, m }; paintPay(); return;
   }
+  const ans = e.target.closest('[data-pay-ans]');
+  if (ans) {
+    const a = payGet(PAY_ANS), k = ans.dataset.payAns, v = ans.dataset.v === '1';
+    if (a[k] === v) delete a[k]; else a[k] = v;
+    paySet(PAY_ANS, a); paintPay(); return;
+  }
+  if (e.target.closest('[data-pay-add]') && payYm) {
+    const box = e.target.closest('.pay-add');
+    const id = box.querySelector('[data-pay-add-kind]').value, note = box.querySelector('[data-pay-add-note]').value.trim();
+    const h = box.querySelector('[data-pay-add-h]').value.trim(), day = box.querySelector('[data-pay-add-day]').value;
+    const all = payGet(PAY_MANUAL), k = payYmKey(payYm.y, payYm.m);
+    (all[k] = all[k] || []).push({ id, note, at: Date.now(), ...(day ? { day } : {}), ...(h && Number.isFinite(+h) ? { h: +h } : {}) });
+    paySet(PAY_MANUAL, all); paintPay(); return;
+  }
+  const del = e.target.closest('[data-pay-manual-del]');
+  if (del && payYm) {
+    const all = payGet(PAY_MANUAL), k = payYmKey(payYm.y, payYm.m);
+    all[k] = (all[k] || []).filter(x => String(x.at) !== del.dataset.payManualDel);
+    paySet(PAY_MANUAL, all); paintPay(); return;
+  }
+  const pk = e.target.closest('[data-pay-peak]');
+  if (pk && payYm) {
+    const card = payCard(), k = payYmKey(payYm.y, payYm.m);
+    let list = Array.isArray(card.peak) ? card.peak : [];
+    // First peak month set for a year: the rules file's months stop applying to it.
+    list = pk.checked ? [...new Set([...list, k])] : list.filter(x => x !== k);
+    if (!pk.checked && !list.some(x => x.startsWith(payYm.y + '-'))) list.push(payYm.y + '-00');
+    card.peak = list.sort();
+    try { localStorage.setItem(PAY_CARD, JSON.stringify(card)); } catch {}
+    paintPay(); return;
+  }
+  if (e.target.closest('[data-pay-plan]')) { $('pay-plan-pick').click(); return; }
+  if (e.target.closest('[data-pay-exec]')) { $('pay-exec-pick').click(); return; }
   if (e.target.closest('[data-pay-import]')) { $('pay-rules-pick').click(); return; }
   if (e.target.closest('[data-pay-remove]')) {
     if (!confirm('Remove the pay rules file from this iPad? Card one stays.')) return;
@@ -4712,10 +4993,10 @@ $('pay-overlay').addEventListener('click', async (e) => {
     const rules = payRules(); if (!rules || !payYm) return;
     pdf.disabled = true; const was = pdf.textContent; pdf.textContent = 'Making the PDF…';
     try {
-      const pay = await import('./modules/pay.js?v=384');
+      const pay = await import('./modules/pay.js?v=393');
       const card = payCard();
-      const r = pay.monthReport({ legs: storage.everyLeg(), duties: storage.getDuties(), rules, card, year: payYm.y, month: payYm.m });
-      const pp = await import('./modules/print-pdf.js?v=384');
+      const r = pay.monthReport({ legs: storage.everyLeg(), duties: storage.getDuties(), rules, card, year: payYm.y, month: payYm.m, ...payMonthArgs(payYm.y, payYm.m) });
+      const pp = await import('./modules/print-pdf.js?v=393');
       const bytes = await pp.buildReportPdf(payReportHtml(pay, r, rules, card));
       await pp.sharePdf(bytes, `pay-check-${payYm.y}-${String(payYm.m).padStart(2, '0')}.pdf`);
     } catch (err) {
@@ -4735,12 +5016,70 @@ $('pay-overlay').addEventListener('input', (e) => {
 // Totals follow card one once a field is left (not on every keystroke,
 // which would lose the cursor).
 $('pay-overlay').addEventListener('change', (e) => { if (e.target.closest('[data-pay-card],[data-pay-rate]')) paintPay(); });
+// The duty plan PDF ("Individual duty plan"): the month as published —
+// read on the iPad, kept on the iPad (the PDF itself isn't stored).
+$('pay-plan-pick').addEventListener('change', async (e) => {
+  const f = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  try {
+    const rules = payRules(); if (!rules) { toast('Import the pay rules file first'); return; }
+    const base = new URL('./vendor/pdfjs/', location.href).href;
+    const pdfjs = await import(base + 'pdf.min.mjs');
+    pdfjs.GlobalWorkerOptions.workerSrc = base + 'pdf.worker.min.mjs';
+    const doc = await pdfjs.getDocument({ data: new Uint8Array(await f.arrayBuffer()) }).promise;
+    let text = '';
+    for (let i = 1; i <= doc.numPages; i++) {
+      const c = await (await doc.getPage(i)).getTextContent();
+      let lastY = null;
+      for (const it of c.items) { const y = it.transform ? it.transform[5] : null; if (lastY !== null && y !== null && Math.abs(y - lastY) > 3) text += '\n'; text += it.str + ' '; lastY = y; }
+      text += '\n\n';
+    }
+    const [dp, pay] = await Promise.all([import('./modules/duty-plan.js?v=393'), import('./modules/pay.js?v=393')]);
+    const plan = pay.planFromDutyPlan({ parsed: dp.parseDutyPlan(text), totals: dp.planTotals(text), rules, card: payCard() });
+    const plans = payGet(PAY_PLAN), k = payYmKey(plan.year, plan.month);
+    plans[k] = plan; paySet(PAY_PLAN, plans);
+    payYm = { y: plan.year, m: plan.month };
+    toast(`Duty plan ${pay.monthName(plan.year, plan.month)}: ${plan.legsN} flights, ${plan.days} free days${plan.creditH != null ? ', ' + pay.hm(plan.creditH) + ' credit' : ''}`);
+    paintPay();
+  } catch (err) { console.warn(err); toast('Couldn’t read the duty plan — ' + (err.message || err)); }
+});
+// The crew portal's pay details PDF: what the company counted. Only the
+// numbers are kept (no name or employee number), on this iPad.
+$('pay-exec-pick').addEventListener('change', async (e) => {
+  const f = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  try {
+    const base = new URL('./vendor/pdfjs/', location.href).href;
+    const pdfjs = await import(base + 'pdf.min.mjs');
+    pdfjs.GlobalWorkerOptions.workerSrc = base + 'pdf.worker.min.mjs';
+    const doc = await pdfjs.getDocument({ data: new Uint8Array(await f.arrayBuffer()) }).promise;
+    const pages = [];
+    for (let i = 1; i <= doc.numPages; i++) {
+      const page = await doc.getPage(i), vp = page.getViewport({ scale: 1 });
+      const items = [];
+      for (const it of (await page.getTextContent()).items) {
+        if (!it.str || !it.str.trim()) continue;
+        const t = pdfjs.Util.transform(vp.transform, it.transform);
+        items.push({ s: it.str.trim(), x: t[4], y: t[5], w: it.width || 0 });
+      }
+      pages.push({ items });
+    }
+    const [cpd, pay] = await Promise.all([import('./modules/crew-pay-details.js?v=393'), import('./modules/pay.js?v=393')]);
+    const x = cpd.parsePayDetails(pages);
+    const all = payGet(PAY_EXEC); all[payYmKey(x.year, x.month)] = x; paySet(PAY_EXEC, all);
+    payYm = { y: x.year, m: x.month };
+    toast(`Pay details ${pay.monthName(x.year, x.month)}: credit ${x.totals.Credit != null ? pay.hm(x.totals.Credit / 60) : '—'}${x.closed ? '' : ' (not closed yet)'}`);
+    paintPay();
+  } catch (err) { console.warn(err); toast('Couldn’t read the pay details — ' + (err.message || err)); }
+});
 $('pay-rules-pick').addEventListener('change', async (e) => {
   const f = e.target.files && e.target.files[0];
   e.target.value = '';
   if (!f) return;
   try {
-    const pay = await import('./modules/pay.js?v=384');
+    const pay = await import('./modules/pay.js?v=393');
     const r = pay.parseRules(await f.text());
     localStorage.setItem(PAY_RULES, JSON.stringify(r));
     toast('Pay rules loaded: ' + pay.rulesLabel(r));
@@ -4761,11 +5100,11 @@ async function openFtl() {
 async function paintFtl() {
   const body = $('ftl-body');
   try {
-    const ftl = await import('./modules/ftl.js?v=384');
+    const ftl = await import('./modules/ftl.js?v=393');
     if (ftlMode === 'calc') { body.innerHTML = ftlModeSwitch() + renderFtlCalc(ftl); paintFtlCalcOut(ftl); return; }
     let lonOf = null;
     try {
-      const ri = await import('./modules/route-info.js?v=384');
+      const ri = await import('./modules/route-info.js?v=393');
       const db = await ri.loadDb();
       lonOf = (c) => ri.findAirport(db, c)?.lon;
     } catch {}
@@ -4799,7 +5138,7 @@ async function ftlEtaTick() {
   if (!st || st.phase !== 'airborne' || !fix || Date.now() - fix.ts > 90 * 1000) return;
   const leg = storage.getLeg();
   if (!leg || !leg.dep || !leg.arr) return;
-  const [ftl, ri, plan] = await Promise.all([import('./modules/ftl.js?v=384'), import('./modules/route-info.js?v=384'), import('./modules/plan-route.js?v=384')]);
+  const [ftl, ri, plan] = await Promise.all([import('./modules/ftl.js?v=393'), import('./modules/route-info.js?v=393'), import('./modules/plan-route.js?v=393')]);
   // Only a real GPS position — not a Wi-Fi guess kilometres out.
   if (!plan.goodFix(fix.accM)) return;
   const db = await ri.loadDb();
@@ -5195,7 +5534,7 @@ function ftlCalcInput(e) {
     } else if (dm) c.date = val('date');
   }
   ftlCalcSave(c);
-  import('./modules/ftl.js?v=384').then(paintFtlCalcOut).catch(() => {});
+  import('./modules/ftl.js?v=393').then(paintFtlCalcOut).catch(() => {});
   return true;
 }
 $('ftl-overlay').addEventListener('input', ftlCalcInput);
@@ -5335,7 +5674,28 @@ function renderLogbookList(legs, duties = []) {
         </span>
         <span class="lb-tags">${tags}</span>
       </button>
-      <div class="lb-detail hidden" ${ident}>
+      <div class="lb-detail hidden" ${ident} data-lb-key="${esc(key)}"></div>
+      </div>
+    `);
+  }
+  return parts.join('');
+}
+
+// A flight's open panel (route map, times, crew, SID / STAR) is built when
+// it's opened, not for every row up front: with years of flights the hidden
+// panels — a world map each — made the list so heavy that every letter typed
+// in the search froze the iPad.
+function lbFillDetail(detail) {
+  if (!detail || detail.dataset.filled) return;
+  const leg = lbLegIndex.get(detail.dataset.lbKey);
+  if (!leg) return;
+  const d = leg.dataCard || {};
+  const ident = `data-flight="${esc(leg.flight || '')}"
+              data-dep-date="${esc(leg.dep_date || '')}"
+              data-dep="${esc(leg.dep || '')}"
+              data-arr="${esc(leg.arr || '')}"
+              data-dep-year="${esc(leg.dep_year || '')}"`;
+  detail.innerHTML = `
         ${lbRouteMap(leg)}
         <div class="lb-detail-times">
           <span class="lb-time"><b>Aircraft</b>${leg.tail ? esc(leg.tail) : '—'}${d.ac_type ? `<small>${esc(d.ac_type)}</small>` : ''}</span>
@@ -5373,11 +5733,8 @@ function renderLogbookList(legs, duties = []) {
           <button type="button" class="btn lb-open" ${ident}>Open this leg</button>
           <button type="button" class="btn lb-routeinfo" ${ident}>Route info</button>
         </div>
-      </div>
-      </div>
-    `);
-  }
-  return parts.join('');
+`;
+  detail.dataset.filled = '1';
 }
 
 // Airport table for the logbook: city names and coordinates for the route map.
@@ -5399,8 +5756,8 @@ function lbKeyOf(o) {
 }
 async function ensureLbAirports() {
   try {
-    if (!lbAirports) lbAirports = await import('./modules/airports.js?v=384');
-    if (!lbWorld)    lbWorld    = await import('./modules/worldmap.js?v=384');
+    if (!lbAirports) lbAirports = await import('./modules/airports.js?v=393');
+    if (!lbWorld)    lbWorld    = await import('./modules/worldmap.js?v=393');
   } catch (err) { console.warn('map data unavailable', err); }
   return lbAirports;
 }
@@ -5446,7 +5803,7 @@ function lbApplySearch() {
     total++;
     const q = el.dataset.q || '';
     const ok = words.every(w => q.includes(w));
-    el.hidden = !ok;
+    if (el.hidden === ok) el.hidden = !ok;
     if (ok) { shown++; headHas = true; }
   }
   closeHead();
@@ -5459,7 +5816,10 @@ function lbApplySearch() {
     none.textContent = 'Nothing matches — try a flight number, date (05.11), tail, crew name or airport.';
   } else none?.remove();
 }
-$('logbook-search')?.addEventListener('input', lbApplySearch);
+// Waits for a short pause in typing, so a long logbook isn't refiltered on
+// every letter.
+let lbSearchTimer = 0;
+$('logbook-search')?.addEventListener('input', () => { clearTimeout(lbSearchTimer); lbSearchTimer = setTimeout(lbApplySearch, 180); });
 $('logbook-search-clear')?.addEventListener('click', () => { const i = $('logbook-search'); i.value = ''; lbApplySearch(); i.focus(); });
 
 function lbCities(leg) {
@@ -5729,7 +6089,7 @@ function wireLogbookRows(body) {
         (!id.dep_year || !l.dep_year || String(l.dep_year) === id.dep_year));
       if (!leg) { toast('Flight not found'); return; }
       hideOverlay('logbook-overlay');
-      import('./modules/route-ui.js?v=384').then(ru => { ru.wire(); return ru.open(leg); })
+      import('./modules/route-ui.js?v=393').then(ru => { ru.wire(); return ru.open(leg); })
         .catch(err => { console.warn('route info failed', err); toast('Route info failed to load'); });
       return;
     }
@@ -5741,6 +6101,7 @@ function wireLogbookRows(body) {
     const detail = row.parentElement?.querySelector('.lb-detail');
     if (!detail) return;
     const nowOpen = detail.classList.contains('hidden');
+    if (nowOpen) lbFillDetail(detail);
     detail.classList.toggle('hidden', !nowOpen);
     row.setAttribute('aria-expanded', nowOpen ? 'true' : 'false');
   }, { once: false });
@@ -6028,7 +6389,7 @@ async function repaintAnMap() {
   }
   const inRange = legs.filter(r => r.ts >= fromTs && r.ts <= toTs);
   try {
-    const an = await import('./modules/analytics.js?v=384');
+    const an = await import('./modules/analytics.js?v=393');
     const heat = an.heatFrom(inRange);
     $('an-map').innerHTML = heatSvgInner(heat, airports, world, W, H);
     $('an-map-key').textContent = heat.length
@@ -6245,7 +6606,7 @@ $('sectors-csv').addEventListener('change', async (e) => {
   if (status) status.textContent = `Reading ${f.name}…`;
   try {
     const text = await f.text();
-    const { parseSectors } = await import('./modules/sectors-csv.js?v=384');
+    const { parseSectors } = await import('./modules/sectors-csv.js?v=393');
     const res = parseSectors(text);
     const span = (res.from && res.to) ? `\n${fmtDay(res.from)} → ${fmtDay(res.to)}` : '';
     const dh = res.skippedDeadhead
@@ -6316,8 +6677,8 @@ let gpsMod = null;  // lazily imported gps module
 let gMod   = null;  // lazily imported g module
 let gpsActive = false;
 async function loadSensorMods() {
-  if (!gpsMod) gpsMod = await import('./modules/gps.js?v=384');
-  if (!gMod)   gMod   = await import('./modules/g.js?v=384');
+  if (!gpsMod) gpsMod = await import('./modules/gps.js?v=393');
+  if (!gMod)   gMod   = await import('./modules/g.js?v=393');
   return { gps: gpsMod, g: gMod };
 }
 
@@ -6699,7 +7060,7 @@ async function loadWx(opts) {
   refreshBtn.disabled = true;
   refreshBtn.textContent = '…';
   try {
-    const { fetchWx, extractLetter, extractText, pickAtis } = await import('./modules/wx.js?v=384');
+    const { fetchWx, extractLetter, extractText, pickAtis } = await import('./modules/wx.js?v=393');
     const res = await fetchWx(code, opts);
     // Moved on to another airport meanwhile: this answer is old news.
     if (resolveWxCode() !== code) return;
@@ -6827,7 +7188,7 @@ async function colourWxPopup(icao, metar, taf, atis, atisLetter = '') {
   if ($('wx-icao').textContent !== icao) return;
   $('wx-when').textContent = wxTimeText(when);
   const items = [];
-  try { c = await (await import('./modules/route-ui.js?v=384')).colouredWx(icao, { metar: metar || '', taf: taf || '', atis: atis || '', eta: when.ms, letter: atisLetter, items }); }
+  try { c = await (await import('./modules/route-ui.js?v=393')).colouredWx(icao, { metar: metar || '', taf: taf || '', atis: atis || '', eta: when.ms, letter: atisLetter, items }); }
   catch { return; }
   if ($('wx-icao').textContent !== icao) return;      // moved on meanwhile
   if (metar) $('wx-metar-text').innerHTML = c.metar;
@@ -6848,7 +7209,7 @@ async function paintAdWind() {
   if (!wrap || !wxRwArgs) return;
   const a = wxRwArgs;
   let info = null, ru = null;
-  try { ru = await import('./modules/route-ui.js?v=384'); info = await ru.atisWindInfo(a.icao, { ...a, notamOut: adState && adState.icao === a.icao ? adState.ilsOut || [] : [] }); } catch {}
+  try { ru = await import('./modules/route-ui.js?v=393'); info = await ru.atisWindInfo(a.icao, { ...a, notamOut: adState && adState.icao === a.icao ? adState.ilsOut || [] : [] }); } catch {}
   if (wxRwArgs !== a || !info) return;
   const sel = wxRwSel.get(a.icao) || '';
   // The drawing: chosen runway lit, the ATIS's runway in use outlined.
@@ -6905,7 +7266,7 @@ async function paintAtisDiagram(icao, items) {
   box.innerHTML = '<div class="wx-ad-note">Drawing the airport… the first time at an airport can take up to a minute</div>';
   let geo = null, ad, nlines = [], nall = [], ru = null, ts = Date.now(), apRwys = null, adIlsOut = [];
   try {
-    const [ri, ad0, nb, ru0] = await Promise.all([import('./modules/route-info.js?v=384'), import('./modules/atis-diagram.js?v=384'), import('./modules/notam-brief.js?v=384'), import('./modules/route-ui.js?v=384')]);
+    const [ri, ad0, nb, ru0] = await Promise.all([import('./modules/route-info.js?v=393'), import('./modules/atis-diagram.js?v=393'), import('./modules/notam-brief.js?v=393'), import('./modules/route-ui.js?v=393')]);
     ad = ad0; ru = ru0;
     const ap = ri.findAirport(await ri.loadDb(), icao);
     if (ap) {
@@ -6976,7 +7337,7 @@ async function adStartGps() {
   // Only when location is already allowed — never a prompt out of nowhere.
   let ok = false;
   try { ok = (await navigator.permissions.query({ name: 'geolocation' })).state === 'granted'; } catch {}
-  try { const g = await import('./modules/gps.js?v=384'); ok = ok || (await g.cachedPermission()) === 'granted'; } catch {}
+  try { const g = await import('./modules/gps.js?v=393'); ok = ok || (await g.cachedPermission()) === 'granted'; } catch {}
   if (!ok || adWatch != null) return;
   adWatch = navigator.geolocation.watchPosition((p) => {
     if (!(p.coords.accuracy <= 1000)) return;
@@ -7133,7 +7494,7 @@ $('wx-overlay').addEventListener('click', (e) => {
 // air — when the ATIS window is opened.
 async function prewarmAtisDiagrams(wx) {
   try {
-    const [ri, ad] = await Promise.all([import('./modules/route-info.js?v=384'), import('./modules/atis-diagram.js?v=384')]);
+    const [ri, ad] = await Promise.all([import('./modules/route-info.js?v=393'), import('./modules/atis-diagram.js?v=393')]);
     const db = await ri.loadDb();
     for (const code of atisAirports()) {
       const ap = ri.findAirport(db, code);
@@ -7334,7 +7695,7 @@ dataBody.addEventListener('click', (e) => {
   if (action === 'edit')        promptCrewEdit(name);
   else if (action === 'whatsapp') openWhatsApp(name);
   else if (action === 'lastflight') showLastFlightWith(name);
-  else if (action === 'note') import('./modules/crew-notes.js?v=384').then(m => m.open(name)).catch(err => console.warn('crew notes failed', err));
+  else if (action === 'note') import('./modules/crew-notes.js?v=393').then(m => m.open(name)).catch(err => console.warn('crew notes failed', err));
 });
 
 // A note or colour changed in the crew notes window: the Brief's names follow.
@@ -7444,7 +7805,7 @@ async function showAirportInfo(icao) {
   // Show BOTH codes — IATA · ICAO (e.g. "TLV · LLBG") — plus the city.
   let city = '', codes = k;
   try {
-    const { lookup } = await import('./modules/airports.js?v=384');
+    const { lookup } = await import('./modules/airports.js?v=393');
     const a = lookup(k);
     if (a) {
       city = a.city || '';
@@ -7633,7 +7994,7 @@ function setNoteHtml(stored) {
   linkifyNote(el);
   setNoteDir(el);
   paintNoteEmpty();
-  if (el.querySelector('img[data-media]')) import('./modules/media.js?v=384').then(m => m.hydrate(el)).catch(() => {});
+  if (el.querySelector('img[data-media]')) import('./modules/media.js?v=393').then(m => m.hydrate(el)).catch(() => {});
 }
 // An "empty" contenteditable still holds <br> or an empty <div>, so :empty
 // can't drive the placeholder — drive it off the text content instead.
@@ -8154,7 +8515,7 @@ async function paintAptInfo() {
   if (!code || aptActiveTab === 'social') { box.classList.add('hidden'); return; }
   box.dataset.for = code;
   try {
-    const m = await import('./modules/apt-info.js?v=384');
+    const m = await import('./modules/apt-info.js?v=393');
     const [html, peek] = await Promise.all([m.infoHtml(code), m.infoPeek(code)]);
     if (box.dataset.for !== code || airportNoteFor !== code) return;
     $('airport-info-body').innerHTML = html;
@@ -8494,7 +8855,7 @@ function setMyNoteBody(html) {
   linkifyNote(el);
   setNoteDir(el);
   el.classList.toggle('is-empty', !noteHasContent(el));
-  if (el.querySelector('img[data-media]')) import('./modules/media.js?v=384').then(m => m.hydrate(el)).catch(() => {});
+  if (el.querySelector('img[data-media]')) import('./modules/media.js?v=393').then(m => m.hydrate(el)).catch(() => {});
 }
 // ---- Pictures in notes: paste a screenshot, or 📎 a photo / PDF ----
 // Each goes in where the cursor is, on its own line; a PDF becomes one
@@ -8515,7 +8876,7 @@ async function addNotePictures(blobs, at = null) {
   const tgt = picNote(), el = tgt.el;
   if (!el || !blobs.length) return 0;
   if (!tgt.ok()) { toast('Open or make a note first'); return 0; }
-  const media = await import('./modules/media.js?v=384');
+  const media = await import('./modules/media.js?v=393');
   const ids = [];
   for (const b of blobs) { try { ids.push(await media.put(await media.shrink(b))); } catch (err) { console.warn('picture not kept', err); } }
   if (!ids.length) { toast('The picture couldn’t be saved on this iPad'); return 0; }
@@ -8547,7 +8908,7 @@ async function addNoteFiles(files, at = noteCaret()) {
   if (imgs.length) await addNotePictures(imgs, at);
   for (const f of pdfs) {
     try {
-      const media = await import('./modules/media.js?v=384');
+      const media = await import('./modules/media.js?v=393');
       toast('Reading the PDF…', 4000);
       const { pages, total } = await media.pdfPages(f, { onPage: (i, n) => toast(`PDF page ${i} of ${n}…`, 2000) });
       await addNotePictures(pages, at);
@@ -8883,7 +9244,7 @@ $('mynotes-file').addEventListener('change', async (e) => {
   const what = [notes.length ? `${notes.length} notes: ${notes.map(n => n.name).join(', ')}` : '',
     codes.length ? `${codes.length} airports' Personal notes: ${codes.join(', ')}` : ''].filter(Boolean).join('\n\n');
   if (!confirm(`Add from "${pack.title || f.name}"?\n\n${what}\n\nWhere there's already a note, the new text goes below yours; nothing is replaced.`)) return;
-  try { const bk = await import('./modules/backup.js?v=384'); await bk.saveSafety(); } catch {}
+  try { const bk = await import('./modules/backup.js?v=393'); await bk.saveSafety(); } catch {}
   if (myNoteId) storage.setMyNoteHtml(myNoteId, noteHtmlOf($('mynote-body')));
   if (airportNoteFor && !$('airport-overlay').classList.contains('hidden')) flushAirportNotes();
   const divider = pack.divider || `<b>— ${escapeHtml(pack.title || 'Imported')} —</b>`;
@@ -9038,7 +9399,7 @@ async function adoptPastedImages(el0 = null) {
   if (!loose.length || adopting) return;
   adopting = true;
   try {
-    const media = await import('./modules/media.js?v=384');
+    const media = await import('./modules/media.js?v=393');
     let failed = 0;
     for (const img of loose) {
       let blob = null;
@@ -9177,7 +9538,7 @@ async function applyCrop() {
   g.drawImage(img, Math.round(img.naturalWidth * c.x), Math.round(img.naturalHeight * c.y), sw, sh, 0, 0, cv.width, cv.height);
   const blob = await new Promise(res => cv.toBlob(res, 'image/jpeg', 0.85));
   if (!blob) { toast('Couldn’t crop the picture'); return; }
-  const media = await import('./modules/media.js?v=384');
+  const media = await import('./modules/media.js?v=393');
   const old = img.dataset.media, nid = await media.put(blob);
   const curPct = +(img.dataset.w || Math.round(img.getBoundingClientRect().width / (img.parentElement.clientWidth || 1) * 100));
   const pct = Math.max(10, Math.min(100, Math.round(curPct * c.w)));
@@ -9271,7 +9632,7 @@ document.addEventListener('pointerdown', (e) => {
       g.drawImage(img, 0, 0, cv.width, cv.height);
       const blob = await new Promise(res => cv.toBlob(res, 'image/jpeg', 0.82));
       if (blob) {
-        const media = await import('./modules/media.js?v=384');
+        const media = await import('./modules/media.js?v=393');
         const old = img.dataset.media, nid = await media.put(blob);
         img.dataset.media = nid; img.src = await media.urlOf(nid);
         media.del(old).catch(() => {});
@@ -9421,7 +9782,7 @@ async function maybeSyncSocialNotes(force = false) {
       data = Object.fromEntries(Object.entries(data).filter(([k]) => !k.startsWith('_')));
       let expanded = data, datesX = null;
       try {
-        const { lookup } = await import('./modules/airports.js?v=384');
+        const { lookup } = await import('./modules/airports.js?v=393');
         expanded = {}; datesX = dates ? {} : null;
         for (const [code, val] of Object.entries(data)) {
           const a = lookup(code);
@@ -9532,7 +9893,7 @@ async function handleOcrFile(file) {
   $('ocr-progress').classList.remove('hidden');
   $('ocr-progress-text').textContent = 'Preparing image…';
   try {
-    const { ocrImage } = await import('./modules/ocr.js?v=384');
+    const { ocrImage } = await import('./modules/ocr.js?v=393');
     // 90s timeout — if Tesseract or its language data refuses to load (offline
     // first run, blocked CDN, weirdly large image) we bail with a clean error
     // instead of sitting on a spinner forever.
@@ -9559,7 +9920,7 @@ async function handleOcrFile(file) {
 
 async function runParse(text) {
   // Roster first — if the pasted text is a duty roster, take that branch.
-  const { parseRoster } = await import('./modules/roster.js?v=384');
+  const { parseRoster } = await import('./modules/roster.js?v=393');
   const roster = parseRoster(text);
   if (roster) {
     await applyRoster(roster);
@@ -9569,7 +9930,7 @@ async function runParse(text) {
     if (details) details.open = true;
     return;
   }
-  const { parseFmcText, buildReviewFields } = await import('./modules/ocr.js?v=384');
+  const { parseFmcText, buildReviewFields } = await import('./modules/ocr.js?v=393');
   const parsed = parseFmcText(text);
   $('ocr-progress').classList.add('hidden');
   // dep / arr deliberately excluded — the roster already sets them and a

@@ -9,7 +9,7 @@
 // The file goes where the pilot sends it from the share sheet (Save to Files
 // → iCloud Drive, or Mail). Nothing is uploaded anywhere by the app.
 
-import * as storage from './storage.js?v=384';
+import * as storage from './storage.js?v=393';
 
 const TAG = 'flightcard-backup';
 // Caches and this module's own bookkeeping: never in a backup, never
@@ -133,8 +133,8 @@ export function snooze(days = 3) { try { localStorage.setItem(SNOOZE, String(Dat
 const DAY = 86400000;
 // Due: 14 days since the last backup, or 10 new legs — and there's something
 // worth keeping. Never more than once in a snooze.
-export function due() {
-  try { if (Date.now() < Number(localStorage.getItem(SNOOZE) || 0)) return null; } catch {}
+export function due({ ignoreSnooze = false } = {}) {
+  if (!ignoreSnooze) try { if (Date.now() < Number(localStorage.getItem(SNOOZE) || 0)) return null; } catch {}
   const legs = counts(localStorage.getItem('fc.state')).legs;
   if (!legs) return null;
   const l = last();

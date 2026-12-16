@@ -1,9 +1,9 @@
 // data-card.js — collapsible sub-groups with inline editable inputs.
 // Cells autosave on every keystroke (debounced inside storage).
 
-import * as storage from './storage.js?v=384';
-import * as wx from './wx.js?v=384';
-import { CREW_KEYS, PILOT_KEYS, CABIN_KEYS, crewLabel, slotsToShow, crewColor } from './crew.js?v=384';
+import * as storage from './storage.js?v=393';
+import * as wx from './wx.js?v=393';
+import { CREW_KEYS, PILOT_KEYS, CABIN_KEYS, crewLabel, slotsToShow, crewColor } from './crew.js?v=393';
 
 // kind: 'int' | 'dec' | 'text' | 'atis' | 'flaps' | 'fuel'
 // resettable: true → renders a ↻ button on the group head and lets the
@@ -173,7 +173,11 @@ export function render(root) {
   // Crew, Flight, weather, then the pilot's own order; while arranging, just
   // their order, so what's dragged is what's seen.
   const groups = orderedGroups();
-  const rank = (id) => CREW_GROUPS.includes(id) ? CREW_GROUPS.indexOf(id) : id === 'g-flt' ? 3 : 4;
+  // With deadheads on board they come right under the flight crew, above the
+  // cabin crew; with none, the empty Deadhead row stays last, as before.
+  const dhOn = String(data.dh || '').split(',').some(s => s.trim());
+  const crewOrder = dhOn ? ['g-crew', 'g-dh', 'g-cabin'] : CREW_GROUPS;
+  const rank = (id) => crewOrder.includes(id) ? crewOrder.indexOf(id) : id === 'g-flt' ? 3 : 4;
   const shown = editMode ? groups : [...groups].sort((a, b) => rank(a.id) - rank(b.id));
   const html = shown.map(group => {
     // Crew labels follow this flight: CPT 1 / CPT 2 only with two captains.
