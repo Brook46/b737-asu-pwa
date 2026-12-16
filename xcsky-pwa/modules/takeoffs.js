@@ -2,6 +2,8 @@
 // crowd DB that FlyXC also uses), ranked "which launch works right now".
 //
 // PGE sends no CORS header, so we read it through our own worker's /pge shim.
+// While PGE is down the worker answers with DHV flying-site data in the same
+// shape (properties.source 'dhv'), so the parsing below serves both.
 // Each site carries per-direction suitability weights (N/NE/E/…, 0=no, 1=ok,
 // 2=primary). We score a site at the selected day+hour by combining:
 //   • wind-direction match — does the forecast surface wind (the direction it
@@ -11,7 +13,7 @@
 // Only sites reachable inside the loaded grid can be scored (so the ranking is
 // always consistent with what's painted on the map).
 
-import { sampleLand as sampleAt, gridReady } from './grid.js?v=28';   // launches are on land
+import { sampleLand as sampleAt, gridReady } from './grid.js?v=29';   // launches are on land
 
 const WORKER_BASE = 'https://b737-asu-pwa.alonbrookstein.workers.dev';
 const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
@@ -69,6 +71,7 @@ const OVERPASS = [
   'https://overpass-api.de/api/interpreter',
   'https://overpass.private.coffee/api/interpreter',
   'https://overpass.kumi.systems/api/interpreter',
+  'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
 ];
 
 let snapshot = null;
@@ -149,6 +152,7 @@ function siteFromOsm(id, rawName, lat, lon, ele, orient, range) {
     paragliding: true,
     thermals: true,
     link: `https://www.openstreetmap.org/${type}/${num}`,
+    src: 'OpenStreetMap',
   };
 }
 
@@ -176,6 +180,7 @@ function parseSite(f) {
     paragliding: true,
     thermals: p.thermals === '1',
     link: p.pge_link || `https://www.paraglidingearth.com/?site=${p.pge_site_id}`,
+    src: p.source === 'dhv' ? 'DHV' : 'ParaglidingEarth',
   };
 }
 

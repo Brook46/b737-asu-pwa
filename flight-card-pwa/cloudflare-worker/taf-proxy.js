@@ -1209,11 +1209,19 @@ function text(body, status) {
 }
 
 // ---------- /pge ------------------------------------------------------------
-// CORS shim for ParaglidingEarth's launch-site database, used by the Sky
-// Monkeys (xcsky) PWA to rank takeoffs. PGE serves no Access-Control header,
-// so the browser can't read it directly. We only proxy the read-only
-// bounding-box endpoint, clamp the box so it can't be abused to pull the whole
-// planet, and cache hard (launch data changes on the order of days).
+// Launch sites for the Sky Monkeys (xcsky) PWA, which ranks takeoffs.
+//
+// First choice is ParaglidingEarth's read-only bounding-box endpoint (PGE sends
+// no Access-Control header, so the browser can't read it directly). When PGE
+// is down (the whole site has answered an Infomaniak "Site en maintenance" 503
+// since late Oct 2026) we fall back to the DHV flying-site database, as served
+// keyless by pg.vrana.cz (the backend of the Windy "pg-mapa" plugin): ~5,700
+// launches, each with its usable wind sectors in degrees. Fallback sites are
+// returned in PGE's own GeoJSON shape (N…NW weights 0/1/2), so the app parses
+// both the same way; `x-takeoffs-source` says which one answered.
+//
+// The box is clamped so it can't be used to pull the whole planet, and good
+// answers are cached hard (launch data changes on the order of days).
 //
 //   GET /pge?n=<lat>&s=<lat>&e=<lon>&w=<lon>[&limit=<n>]
 async function handlePge(url) {
@@ -1229,21 +1237,113 @@ async function handlePge(url) {
   const upstream = 'https://www.paraglidingearth.com/api/geojson/getBoundingBoxSites.php'
     + `?north=${n.toFixed(4)}&south=${s.toFixed(4)}&east=${e.toFixed(4)}&west=${w.toFixed(4)}`
     + `&style=detailled&limit=${limit}`;
+  let pgeErr;
   try {
     // Cache only good answers: an upstream outage must not stick for a day.
     const res = await fetch(upstream, {
       cf: { cacheEverything: true, cacheTtlByStatus: { '200-299': 86400, '400-599': 0 } },
+      signal: AbortSignal.timeout(8000),
     });
     const body = await res.text();
-    return new Response(body, {
-      status: res.status,
-      headers: {
-        'content-type': 'application/json; charset=utf-8',
-        'access-control-allow-origin': '*',
-        'cache-control': res.ok ? 'public, max-age=86400' : 'no-store',
-      },
-    });
+    // A maintenance page can come back as HTML; only real GeoJSON counts.
+    if (res.ok && body.trimStart().startsWith('{')) {
+      return pgeJson(body, 'paraglidingearth', 86400);
+    }
+    pgeErr = `PGE HTTP ${res.status}`;
   } catch (err) {
-    return text('Upstream unreachable: ' + err.message, 502);
+    pgeErr = 'PGE unreachable: ' + err.message;
   }
+
+  try {
+    const sites = await dhvSites();
+    const features = [];
+    for (const st of sites) {
+      if (st.lat < s || st.lat > n || st.lon < w || st.lon > e) continue;
+      features.push(st.feature);
+      if (features.length >= limit) break;
+    }
+    return pgeJson(JSON.stringify({ type: 'FeatureCollection', source: 'dhv', features }), 'dhv', 21600);
+  } catch (err) {
+    return new Response(JSON.stringify({ error: `${pgeErr}; DHV fallback: ${err.message}` }), {
+      status: 503,
+      headers: { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*', 'cache-control': 'no-store' },
+    });
+  }
+}
+
+function pgeJson(body, source, maxAge) {
+  return new Response(body, {
+    status: 200,
+    headers: {
+      'content-type': 'application/json; charset=utf-8',
+      'access-control-allow-origin': '*',
+      'access-control-expose-headers': 'x-takeoffs-source',
+      'x-takeoffs-source': source,
+      'cache-control': `public, max-age=${maxAge}`,
+    },
+  });
+}
+
+// The DHV list is one ~1.7 MB file for the whole world: fetch it at most every
+// 12 h per isolate (plus the edge cache), never per request.
+const DHV_URL = 'https://pg.vrana.cz/xcontest/dhv.php';
+const PGE_DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+let dhvCache = null;   // { at, sites: [{lat, lon, feature}] }
+
+async function dhvSites() {
+  if (dhvCache && Date.now() - dhvCache.at < 12 * 3600e3) return dhvCache.sites;
+  const res = await fetch(DHV_URL, {
+    headers: { 'user-agent': 'SkyMonkeys-PWA takeoff proxy' },
+    cf: { cacheEverything: true, cacheTtlByStatus: { '200-299': 43200, '400-599': 0 } },
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const raw = await res.text();
+  const i = raw.indexOf('{"data"');          // skip any PHP warning printed ahead of the JSON
+  if (i < 0) throw new Error('no data');
+  const sites = [];
+  for (const d of JSON.parse(raw.slice(i)).data || []) {
+    const lat = +d.latitude, lon = +d.longitude;
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+    const dirs = dhvDirs(d.wind_usable);
+    if (!dirs) continue;                       // no wind sector → can't be ranked
+    const props = {
+      name: d.name || 'Takeoff',
+      paragliding: '1', thermals: '1',
+      takeoff_altitude: d.altitude != null ? String(d.altitude) : '',
+      pge_site_id: `dhv-${lat.toFixed(5)},${lon.toFixed(5)}`,
+      pge_link: d.url || 'https://www.dhv.de/db3/gelaende/',
+      source: 'dhv',
+      ...dirs,
+    };
+    sites.push({ lat, lon, feature: { type: 'Feature', geometry: { type: 'Point', coordinates: [lon, lat] }, properties: props } });
+  }
+  if (!sites.length) throw new Error('empty list');
+  dhvCache = { at: Date.now(), sites };
+  return sites;
+}
+
+/** DHV usable sectors [[from°, to°], …] (clockwise) → PGE weights {N:'2', NE:'1', …}:
+ *  2 when the compass point lies in a sector, 1 when a sector only clips its
+ *  ±22.5° slice. Null when no sector is given. */
+function dhvDirs(sectors) {
+  if (!Array.isArray(sectors) || !sectors.length) return null;
+  const inside = (deg, a, b) => ((deg - a + 360) % 360) <= ((b - a + 360) % 360);
+  const out = {};
+  let any = false;
+  PGE_DIRS.forEach((d, k) => {
+    const c = k * 45;
+    let wgt = 0;
+    for (const sec of sectors) {
+      if (!Array.isArray(sec) || sec.length < 2) continue;
+      const a = +sec[0], b = +sec[1];
+      if (!Number.isFinite(a) || !Number.isFinite(b)) continue;
+      if (inside(c, a, b)) { wgt = 2; break; }
+      // Clips the slice: an edge of the sector falls within ±22.5° of c.
+      if (inside(a, (c + 337.5) % 360, (c + 22.5) % 360) || inside(b, (c + 337.5) % 360, (c + 22.5) % 360)) wgt = 1;
+    }
+    out[d] = String(wgt);
+    if (wgt) any = true;
+  });
+  return any ? out : null;
 }

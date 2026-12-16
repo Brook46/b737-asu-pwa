@@ -11,9 +11,9 @@
 //
 // Pure computation over the loaded weather grid — no network here.
 
-import { sampleLand as sampleAt, gridReady, bestCells } from './grid.js?v=28';
-import { rankSitesForDay, facingWeight } from './takeoffs.js?v=28';
-import { recommendRoute, xcScore5, bearingLabel } from './recommend.js?v=28';
+import { sampleLand as sampleAt, gridReady, bestCells } from './grid.js?v=29';
+import { rankSitesForDay, facingWeight } from './takeoffs.js?v=29';
+import { recommendRoute, xcScore5, bearingLabel } from './recommend.js?v=29';
 
 const HOURS = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19];
 const MAX_LAUNCH_WIND = 28;   // km/h — above this a paraglider launch isn't sensible

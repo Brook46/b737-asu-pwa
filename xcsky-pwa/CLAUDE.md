@@ -56,7 +56,15 @@ and where for XC flight." The bottom card IS that answer — keep it first.
   `scripts/build-takeoffs.py` (`--bbox`, or whole world; `--from-file`). Bump
   its `?d=` date in takeoffs.js and sw.js when rebuilt. Sites without launch
   directions are dropped — we can't tell the right side from the wrong one.
-  Live Overpass tries 3 mirrors, 6 s budget (servers are often "at capacity").
+  Live Overpass tries 4 mirrors, 6 s budget (servers are often "at capacity";
+  in Dec 2026 only maps.mail.ru answered).
+- `/pge` fallback (v29): ParaglidingEarth has served a hosting "Site en
+  maintenance" 503 since late Oct 2026. The worker then answers with the DHV
+  flying-site DB (keyless, via pg.vrana.cz/xcontest/dhv.php, the Windy pg-mapa
+  plugin's backend; ~5,700 launches with usable wind sectors in degrees) in
+  PGE's GeoJSON shape, `properties.source: 'dhv'`, header `x-takeoffs-source`.
+  PGE is still tried first, so it comes back by itself. Popup link names the
+  site's source (ParaglidingEarth / DHV / OpenStreetMap).
 - The suggested launch hour must have the wind ON the launch (facing weight
   ≥ 0.6) or be near calm (< 6 km/h); no such hour → site not used that day.
 - No known takeoff in the area → "Best air near X — no known takeoff", and the
