@@ -767,12 +767,14 @@ test('duty timeline: today labels and month rows', async () => {
   const leg = (dep, arr, s, e) => ({ leg: { flight: '1', dep, arr, dep_date: '16.12', dep_year: '2026' }, start: t0 + s * H, end: t0 + e * H, flown: false });
   const fdp = { report: t0, release: t0 + 4.5 * H, legs: [leg('TLV', 'LCA', 1, 2), leg('LCA', 'TLV', 3, 4)] };
   const html = dl.todayHtml({ fdp, lim: { limit: t0 + 13 * H }, spare: 9, now: t0 + 0.5 * H });
-  assert.match(html, /Report 10:00 · off 11:00/);
-  assert.match(html, /Limit 23:00/);
-  assert.match(html, /9:00 spare/);
+  assert.match(html, /Report <b>10:00<\/b>/);
+  assert.match(html, /Limit <b>23:00<\/b>/);
+  assert.match(html, /9:00 spare/);                                  // the pill
+  assert.match(html, /dl-spare[^>]*><em>9:00 spare/);                 // the zone: last on-blocks → limit
+  assert.match(html, /<b>Today<\/b>/);
   const m = dl.monthHtml({ fdps: [fdp], now: t0 });
   assert.equal((m.match(/class="dl-row/g) || []).length, 31);          // 1 → 31 Dec
-  assert.match(m, /dl-row is-today[^"]*" data-dl-leg="1\|16\.12\|2026\|TLV\|LCA"/);
+  assert.match(m, new RegExp(`dl-row is-today[^"]*" data-dl-duty="${t0}"`));   // a row opens its duty in Day
   // One list from the first month with a duty: a duty in October makes the
   // list start on 1 Oct, still reaching to 31 Dec.
   const oct = { report: Date.UTC(2026, 9, 5, 6), release: Date.UTC(2026, 9, 5, 12), legs: [leg('TLV', 'ATH', -1704, -1702)] };
