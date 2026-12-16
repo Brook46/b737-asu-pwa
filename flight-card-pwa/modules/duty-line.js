@@ -1,8 +1,8 @@
-// The duty at a glance, at the top of the Brief.
-//   Today — this duty from report to the FDP limit: each leg as a block,
-//           now as a red line, the limit as a dashed line.
-//   Month — a row per day (UTC) from today to the last duty on the roster,
-//           each a 24 h bar with its legs; "Earlier" adds a month back.
+// The duty at a glance: a slim strip under the header that opens to
+//   Day   — one duty a page (swipe for the one before / after): report,
+//           legs, ground, release, and the spare time up to the FDP limit;
+//   Month — a row per UTC day, one list from the first duty month to the
+//           last duty ahead; a row opens its duty in Day.
 // Pure HTML builders: app.js feeds them ftl.evaluate()'s duties and wires
 // the taps (data-dl-leg = the leg's key, to jump to it).
 
@@ -15,68 +15,96 @@ const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'Au
 export const legKey = (l) => [l.flight, l.dep_date, l.dep_year, l.dep, l.arr].join('|');
 const pct = (t, a, b) => `${Math.max(0, Math.min(100, ((t - a) / (b - a)) * 100)).toFixed(2)}%`;
 
-// One duty: report → max(limit, release).
+// One duty, drawn as what it is: report time (light), each leg (blue, with
+// its route and times when there's room), ground between legs, the
+// post-flight half hour, then the spare time up to the FDP limit (green) —
+// or the time over it (red). Now is a red line with a "now" tag.
+export const dutyWhen = (t, now = Date.now()) => {
+  const d = new Date(t), n = new Date(now);
+  const day = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()), today = Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate());
+  const rel = day === today ? 'Today' : day === today + DAY ? 'Tomorrow' : day === today - DAY ? 'Yesterday' : '';
+  return { rel, date: `${WD[d.getUTCDay()]} ${d.getUTCDate()} ${MON[d.getUTCMonth()].slice(0, 3)}` };
+};
 export function todayHtml({ fdp, lim, spare, now = Date.now() }) {
   if (!fdp) return '';
-  const a = fdp.report, b = Math.max(fdp.release, Number.isFinite(lim?.limit) ? lim.limit : fdp.release) + 15 * 60000;
-  const blocks = fdp.legs.map(t => {
-    const l = t.leg;
-    return `<button type="button" class="dl-blk${t.flown ? ' is-flown' : ''}${t.start <= now && now <= t.end ? ' is-now' : ''}"
-        style="left:${pct(t.start, a, b)};width:calc(${pct(t.end, a, b)} - ${pct(t.start, a, b)})"
-        data-dl-leg="${esc(legKey(l))}" title="${esc(l.dep)}→${esc(l.arr)} ${hm(t.start)}–${hm(t.end)}Z"><span>${esc(l.arr || '')}</span></button>`;
-  }).join('');
-  const marks = [
-    `<i class="dl-mk dl-rep" style="left:0"></i>`,
-    Number.isFinite(lim?.limit) ? `<i class="dl-mk dl-lim" style="left:${pct(lim.limit, a, b)}"></i>` : '',
-    now >= a && now <= b ? `<i class="dl-mk dl-now" style="left:${pct(now, a, b)}"></i>` : '',
-  ].join('');
-  // The times under the bar: report, each departure, the limit.
-  // A label too close to the one before it is left out (its time is in the
-  // block's tooltip); the limit always shows, so it pushes out its neighbour.
-  const frac = (t) => (t - a) / (b - a);
-  const want = [
-    { t: a, txt: `Report ${hm(a)}`, cls: 'is-start', w: 0.11 },
-    ...fdp.legs.map(t => ({ t: t.start, txt: `${esc(t.leg.dep || '')} ${hm(t.start)}`, cls: '', w: 0.09 })),
-  ];
-  const end = Number.isFinite(lim?.limit) ? { t: lim.limit, txt: `Limit ${hm(lim.limit)}`, cls: 'is-end', w: 0.1 } : null;
-  const kept = [];
-  for (const x of want) {
-    const prev = kept[kept.length - 1];
-    if (prev && frac(x.t) - frac(prev.t) < (prev.cls === 'is-start' ? prev.w + x.w / 2 : (prev.w + x.w) / 2)) {
-      if (prev.cls === 'is-start' && kept.length === 1) { prev.txt += ` · off ${hm(x.t)}`; prev.w += 0.07; }
-      continue;
-    }
-    if (end && frac(end.t) - frac(x.t) < end.w + x.w / 2) continue;
-    kept.push(x);
+  const limT = Number.isFinite(lim?.limit) ? lim.limit : null;
+  const a = fdp.report, end = Math.max(fdp.release, limT ?? fdp.release);
+  const b = end + (end - a) * 0.015;
+  const w = (t1, t2) => (t2 - t1) / (b - a);
+  const seg = (t1, t2, cls, inner = '', extra = '') => t2 > t1
+    ? `<span class="dl-seg ${cls}" style="left:${pct(t1, a, b)};width:calc(${pct(t2, a, b)} - ${pct(t1, a, b)})"${extra}>${inner}</span>` : '';
+  const legs = fdp.legs;
+  let bar = seg(a, legs[0].start, 'dl-pre', w(a, legs[0].start) > 0.07 ? '<em>report</em>' : '');
+  legs.forEach((t, i) => {
+    const l = t.leg, ww = w(t.start, t.end);
+    const txt = ww > 0.17 ? `<b>${esc(l.dep)} → ${esc(l.arr)}</b><small>${hm(t.start)}–${hm(t.end)}</small>`
+      : ww > 0.1 ? `<b>${esc(l.arr || '')}</b><small>${hm(t.start)}</small>`
+      : ww > 0.035 ? `<b>${esc(l.arr || '')}</b>` : '';
+    bar += `<button type="button" class="dl-seg dl-leg${t.flown ? ' is-flown' : ''}${t.start <= now && now <= t.end ? ' is-now' : ''}"
+      style="left:${pct(t.start, a, b)};width:calc(${pct(t.end, a, b)} - ${pct(t.start, a, b)})"
+      data-dl-leg="${esc(legKey(l))}" title="${esc(l.dep)} → ${esc(l.arr)} ${hm(t.start)}–${hm(t.end)}Z">${txt}</button>`;
+    const nx = legs[i + 1];
+    if (nx) bar += seg(t.end, nx.start, 'dl-gnd', w(t.end, nx.start) > 0.06 ? `<em>${hDur((nx.start - t.end) / H)}</em>` : '');
+  });
+  // The FDP ends at the last on-blocks: from there to the limit is the spare
+  // (the post-flight time to release sits on top of it, lighter).
+  const last = legs[legs.length - 1];
+  const over = limT != null && limT < last.end;
+  if (limT != null) {
+    // The spare written between the last on-blocks and the limit line (or,
+    // past the limit, the time over).
+    bar += over
+      ? seg(limT, last.end, 'dl-over', `<em>${hDur((last.end - limT) / H)} over</em>`)
+      : seg(last.end, limT, 'dl-spare', `<em>${hDur((limT - last.end) / H)} spare</em>`);
+    bar += `<i class="dl-mk dl-lim" style="left:${pct(limT, a, b)}"></i>`;
   }
-  if (end) kept.push(end);
-  const times = kept.map(x => `<span class="dl-t ${x.cls}" style="left:${pct(x.t, a, b)}">${x.txt}</span>`).join('');
-  const day = new Date(a);
-  const sameDay = new Date(now).toISOString().slice(0, 10) === day.toISOString().slice(0, 10);
-  const when = sameDay ? 'Today' : `${WD[day.getUTCDay()]} ${day.getUTCDate()} ${MON[day.getUTCMonth()].slice(0, 3)}`;
-  const route = [fdp.legs[0].leg.dep, ...fdp.legs.map(t => t.leg.arr)].filter(Boolean).join('–');
-  const sp = Number.isFinite(spare) ? ` · <span class="${spare < 0 ? 'dl-bad' : spare < 1 ? 'dl-warn' : 'dl-good'}">${spare < 0 ? `${hDur(spare)} over` : `${hDur(spare)} spare`}</span>` : '';
-  return `<div class="dl-sum"><b>${when}</b> ${esc(route)} · release ${hm(fdp.release)}Z${sp}</div>
-    <div class="dl-bar">${blocks}${marks}</div>
-    <div class="dl-times">${times}</div>`;
+  if (now >= a && now <= b) bar += `<i class="dl-mk dl-now" style="left:${pct(now, a, b)}"><span>now</span></i>`;
+  // Under the bar: report on the left, the limit on the right, release in
+  // between when it isn't crowding either.
+  const fr = (t) => (t - a) / (b - a);
+  const ticks = [`<span class="dl-t is-start">Report <b>${hm(a)}</b></span>`];
+  if (limT == null || (fr(fdp.release) > 0.2 && fr(limT) - fr(fdp.release) > 0.2))
+    ticks.push(`<span class="dl-t" style="left:${pct(fdp.release, a, b)}">Release <b>${hm(fdp.release)}</b></span>`);
+  if (limT != null) ticks.push(`<span class="dl-t is-end" style="left:${pct(limT, a, b)}">Limit <b>${hm(limT)}</b></span>`);
+  const { rel, date } = dutyWhen(a, now);
+  const route = [legs[0].leg.dep, ...legs.map(t => t.leg.arr)].filter(Boolean).map(esc).join(' → ');
+  const block = legs.reduce((s2, t) => s2 + (t.end - t.start), 0) / H;
+  const sp = Number.isFinite(spare) ? `<span class="dl-pill ${spare < 0 ? 'is-bad' : spare < 1 ? 'is-warn' : 'is-good'}">${spare < 0 ? `${hDur(spare)} over` : `${hDur(spare)} spare`}</span>` : '';
+  return `<div class="dl-top">
+      <span class="dl-when">${rel ? `<b>${rel}</b> ` : ''}<span>${date}</span></span>
+      <span class="dl-route">${route}</span>${sp}
+      <span class="dl-meta">${legs.length} leg${legs.length > 1 ? 's' : ''} · block ${hDur(block)} · duty ${hDur((fdp.release - a) / H)}</span>
+    </div>
+    <div class="dl-bar">${bar}</div>
+    <div class="dl-times">${ticks.join('')}</div>`;
 }
 
-// Every day from the 1st of the month `back` months ago (0 = from today) to
-// the last duty, each a 00–24Z bar.
-export function monthHtml({ fdps, now = Date.now(), back = 0 }) {
+// Every day as a row with a 00–24Z bar, from the first month there's a duty
+// in (up to two years back) to the last duty ahead — one list to scroll up
+// and down as far as you like; app.js opens it on today.
+const MONTHS_BACK = 24;
+export function monthRange(fdps, now = Date.now()) {
   const d0 = new Date(now);
   const today = Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth(), d0.getUTCDate());
-  const from = back > 0 ? Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth() - back + 1, 1) : today;
-  const legs = (fdps || []).flatMap(f => f.legs.map(t => ({ ...t, fdp: f })));
-  const monthEnd = Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth() + 1, 1) - DAY;   // at least to the month's last day
-  const lastEnd = Math.max(monthEnd, ...legs.map(t => t.end).filter(Number.isFinite));
-  const to = Math.min(lastEnd, today + 75 * DAY);
+  const floor = Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth() - MONTHS_BACK, 1);
+  const first = Math.min(today, ...(fdps || []).map(f => f.report).filter(t => Number.isFinite(t) && t >= floor));
+  const f0 = new Date(first);
+  const from = Date.UTC(f0.getUTCFullYear(), f0.getUTCMonth(), 1);
+  const monthEnd = Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth() + 1, 1) - DAY;
+  const to = Math.min(today + 400 * DAY, Math.max(monthEnd, ...(fdps || []).map(f => f.release).filter(Number.isFinite)));
+  return { from, to, today };
+}
+export function monthHtml({ fdps, now = Date.now() }) {
+  const { from, to, today } = monthRange(fdps, now);
+  const legs = (fdps || []).filter(f => f.release >= from).flatMap(f => f.legs.map(t => ({ ...t, fdp: f })));
   let html = '', month = -1;
   for (let d = from; d <= to; d += DAY) {
     const dt = new Date(d);
     if (dt.getUTCMonth() !== month) {
       month = dt.getUTCMonth();
-      html += `<div class="dl-mon">${MON[month]} ${dt.getUTCFullYear()}</div>`;
+      const m0 = d, m1 = Date.UTC(dt.getUTCFullYear(), month + 1, 1);
+      const n = (fdps || []).filter(f => f.report >= m0 && f.report < m1).length;
+      html += `<div class="dl-mon"><b>${MON[month]} ${dt.getUTCFullYear()}</b>${n ? `<span>${n} dut${n > 1 ? 'ies' : 'y'}</span>` : ''}</div>`;
     }
     const e = d + DAY;
     const on = legs.filter(t => t.end > d && t.start < e);
@@ -88,16 +116,23 @@ export function monthHtml({ fdps, now = Date.now(), back = 0 }) {
     const route = starting.length
       ? [starting[0].leg.dep, ...starting.map(t => t.leg.arr)].filter(Boolean).join('–') + ` <small>${hm(starting[0].start)}Z</small>`
       : on.length ? `<small>→ ${esc(on[on.length - 1].leg.arr || '')}</small>` : '';
-    const key = (starting[0] || on[0])?.leg;
+    const dutyOf = (starting[0] || on[0])?.fdp;
     const cls = `dl-row${d === today ? ' is-today' : ''}${d < today ? ' is-past' : ''}${on.length ? '' : ' is-empty'}${[5, 6].includes(dt.getUTCDay()) ? ' is-wkend' : ''}`;
-    html += `<button type="button" class="${cls}"${key ? ` data-dl-leg="${esc(legKey(key))}"` : ''}>
+    html += `<button type="button" class="${cls}"${dutyOf ? ` data-dl-duty="${dutyOf.report}"` : ''}>
       <span class="dl-day">${WD[dt.getUTCDay()]} <b>${dt.getUTCDate()}</b></span>
       <span class="dl-mbar">${spans}${blks}${nowMk}</span>
       <span class="dl-route">${route}</span></button>`;
   }
-  return `<button type="button" class="dl-back" data-dl-back>Earlier ↑</button>
-    <div class="dl-axis"><span></span><span class="dl-ticks"><i>00</i><i>06</i><i>12</i><i>18</i><i>24Z</i></span><span></span></div>
+  return `<div class="dl-axis"><span></span><span class="dl-ticks"><i>00</i><i>06</i><i>12</i><i>18</i><i>24Z</i></span><span></span></div>
     <div class="dl-month">${html}</div>`;
+}
+
+// Day: one duty a page, side by side — swipe (or ‹ ›) to the one before or
+// after. `items` = [{ fdp, lim, spare }], oldest first. A Month row opens its
+// duty here (data-dl-duty = the duty's report time).
+export function dayDeckHtml({ items, now = Date.now() }) {
+  return `<div class="dl-deck">${(items || []).map((x, i) =>
+    `<div class="dl-card" data-dl-card="${i}">${todayHtml({ fdp: x.fdp, lim: x.lim, spare: x.spare, now })}</div>`).join('')}</div>`;
 }
 
 // The folded strip: report · a thin bar with the legs and now · limit.
