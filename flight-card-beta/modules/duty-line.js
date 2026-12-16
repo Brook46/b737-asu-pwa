@@ -37,8 +37,8 @@ export function todayHtml({ fdp, lim, spare, now = Date.now() }) {
   let bar = seg(a, legs[0].start, 'dl-pre', w(a, legs[0].start) > 0.07 ? '<em>report</em>' : '');
   legs.forEach((t, i) => {
     const l = t.leg, ww = w(t.start, t.end);
-    const txt = ww > 0.14 ? `<b>${esc(l.dep)} → ${esc(l.arr)}</b><small>${hm(t.start)}–${hm(t.end)}</small>`
-      : ww > 0.075 ? `<b>${esc(l.arr || '')}</b><small>${hm(t.start)}</small>`
+    const txt = ww > 0.17 ? `<b>${esc(l.dep)} → ${esc(l.arr)}</b><small>${hm(t.start)}–${hm(t.end)}</small>`
+      : ww > 0.1 ? `<b>${esc(l.arr || '')}</b><small>${hm(t.start)}</small>`
       : ww > 0.035 ? `<b>${esc(l.arr || '')}</b>` : '';
     bar += `<button type="button" class="dl-seg dl-leg${t.flown ? ' is-flown' : ''}${t.start <= now && now <= t.end ? ' is-now' : ''}"
       style="left:${pct(t.start, a, b)};width:calc(${pct(t.end, a, b)} - ${pct(t.start, a, b)})"
@@ -51,9 +51,11 @@ export function todayHtml({ fdp, lim, spare, now = Date.now() }) {
   const last = legs[legs.length - 1];
   const over = limT != null && limT < last.end;
   if (limT != null) {
+    // A thin red line from the last on-blocks to the limit, the spare
+    // written on it (or, past the limit, the time over).
     bar += over
-      ? seg(limT, last.end, 'dl-over', w(limT, last.end) > 0.08 ? `<em>${hDur((last.end - limT) / H)} over</em>` : '')
-      : seg(last.end, limT, 'dl-spare', w(last.end, limT) > 0.1 ? `<em>${hDur((limT - last.end) / H)} spare</em>` : '');
+      ? seg(limT, last.end, 'dl-over', `<em>${hDur((last.end - limT) / H)} over</em>`)
+      : seg(last.end, limT, 'dl-spare', `<em>${hDur((limT - last.end) / H)} spare</em>`);
     bar += `<i class="dl-mk dl-lim" style="left:${pct(limT, a, b)}"></i>`;
   }
   if (now >= a && now <= b) bar += `<i class="dl-mk dl-now" style="left:${pct(now, a, b)}"><span>now</span></i>`;
