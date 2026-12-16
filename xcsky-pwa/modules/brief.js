@@ -6,9 +6,9 @@
 // route, airspace file). The AI only reasons over it and writes it up; the
 // rules forbid inventing places, landing fields or numbers.
 
-import { sampleLand as sampleAt, levelProfile } from './grid.js?v=26';
-import { zonesAt, count as airspaceCount } from './airspace.js?v=26';
-import { bearingLabel } from './recommend.js?v=26';
+import { sampleLand as sampleAt, levelProfile } from './grid.js?v=27';
+import { zonesAt, count as airspaceCount } from './airspace.js?v=27';
+import { bearingLabel } from './recommend.js?v=27';
 
 const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 const r0 = (v) => (v == null ? null : Math.round(v));

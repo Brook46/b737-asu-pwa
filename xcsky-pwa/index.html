@@ -18,7 +18,7 @@
   <link href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" rel="stylesheet">
   <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
-  <link rel="stylesheet" href="app.css?v=26">
+  <link rel="stylesheet" href="app.css?v=27">
 </head>
 <body>
   <!-- The map IS the app -->
@@ -41,6 +41,14 @@
       </svg>
       <span id="loc-name">Locating…</span>
       <span class="loc-chevron">▾</span>
+    </button>
+    <button id="layers-btn" class="round-btn" aria-label="What the map shows" title="What the map shows">
+      <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+          <path d="M12 3 2.5 8 12 13l9.5-5L12 3Z"/><path d="m2.5 12.5 9.5 5 9.5-5"/><path d="m2.5 16.8 9.5 5 9.5-5" opacity=".55"/></svg>
+    </button>
+    <button id="locate-btn" class="round-btn" aria-label="Show my position" title="Show my position">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+          <path d="M20.6 3.4 3.8 10.6c-.8.4-.7 1.5.1 1.7l6.6 1.6 1.6 6.6c.2.8 1.3.9 1.7.1l7.2-16.8c.3-.6-.3-1.1-.8-.8Z" fill="currentColor"/></svg>
     </button>
     <button id="set-btn" class="round-btn" aria-label="Settings" title="Settings">
       <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -111,48 +119,44 @@
   <!-- ── Bottom: what the map shows, the answer, and when ─────────────── -->
   <div class="dock">
     <div class="dock-row">
-      <button id="layers-btn" class="layers-btn" aria-label="Change what the map shows">
-        <span class="layers-btn-k">Map</span>
-        <span id="layers-name" class="layers-btn-v">Thermal strength</span>
-        <span class="layers-btn-caret">▾</span>
-      </button>
+      <button id="legend" class="legend" aria-label="What the map shows"></button>
       <span id="map-note" class="map-note"></span>
-      <button id="locate-btn" class="round-btn small" aria-label="Show my position" title="Show my position">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
-          <circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.3" fill="currentColor" stroke="none"/>
-          <line x1="12" y1="1.5" x2="12" y2="4.5"/><line x1="12" y1="19.5" x2="12" y2="22.5"/>
-          <line x1="1.5" y1="12" x2="4.5" y2="12"/><line x1="19.5" y1="12" x2="22.5" y2="12"/>
-        </svg>
-      </button>
     </div>
-    <div id="legend" class="legend"></div>
 
     <!-- WEEK: the main answer — which day, when, where -->
-    <section id="week" class="week">
+    <section id="week" class="week card">
+      <button id="week-grab" class="grabber" aria-label="Show more or less"></button>
       <div class="week-head">
-        <span class="week-title">Best days for XC</span>
-        <button id="area-btn" class="area-chip"><span id="area-name">Map view</span> ▾</button>
+        <span class="card-title"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M3 18c3-7 6-11 9-11s4 3 9 3" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>XC forecast</span>
+        <button id="area-btn" class="area-chip"><span id="area-name">Map view</span><span class="chev">›</span></button>
       </div>
+      <div class="week-axis" aria-hidden="true"><span></span><span class="wa-hours"><i>8</i><i>11</i><i>14</i><i>17</i></span><span></span></div>
       <div id="week-list" class="week-list">
         <div class="week-empty">Loading the week…</div>
       </div>
     </section>
 
-    <!-- DAY: the plan for one day -->
-    <section id="day-card" class="day-card hidden">
+    <!-- DAY: the plan for one day, at a glance -->
+    <section id="day-card" class="day-card card hidden">
       <div class="dc-top">
-        <button id="day-back" class="chip-btn">‹ Week</button>
-        <span id="dc-title" class="dc-title"></span>
+        <button id="day-back" class="back-btn" aria-label="Back to the week">‹</button>
+        <div class="dc-titles">
+          <span id="dc-title" class="dc-title"></span>
+          <span id="dc-where" class="dc-where"></span>
+        </div>
         <span id="dc-score" class="dc-score"></span>
       </div>
       <div id="dc-plan" class="dc-plan"></div>
-      <div id="dc-why" class="dc-why"></div>
+      <div id="dc-hours" class="dc-hours" role="listbox" aria-label="Hours — tap to show on the map"></div>
+      <div id="dc-tiles" class="dc-tiles"></div>
       <div id="dc-alts" class="dc-alts"></div>
-      <button id="dc-coach" class="coach-btn">🧭 Flight plan — strategy for this day</button>
-      <div class="time-row">
+      <div class="dc-actions">
+        <button id="dc-coach" class="btn tinted">🧭 Flight plan</button>
+        <button id="dc-forecast" class="btn tinted">Full forecast</button>
+      </div>
+      <div class="time-row" hidden>
         <span id="hour-label" class="hour-label">—</span>
         <input id="hour-slider" type="range" min="0" max="23" value="13" step="1" aria-label="Time of day">
-        <button id="dc-forecast" class="chip-btn">Forecast</button>
       </div>
     </section>
   </div>
@@ -394,6 +398,6 @@
     </div>
   </div>
 
-  <script type="module" src="app.js?v=26"></script>
+  <script type="module" src="app.js?v=27"></script>
 </body>
 </html>

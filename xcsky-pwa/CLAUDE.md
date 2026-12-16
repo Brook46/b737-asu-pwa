@@ -92,14 +92,41 @@ and where for XC flight." The bottom card IS that answer — keep it first.
   the top of the time-height chart. Task cross-section shows the thermal band
   and cumulus along the task; airspace is drawn over them (never hidden).
 
-## Screen layout
+## Screen layout (v27 — Apple look, information as pictures)
 
-- **Top:** place chip + Settings gear; **Plan a task** (FAI task planner).
-- **Bottom dock:** "Map: <layer> ▾" (Layers sheet), then the week / day card.
-- **Layers sheet** holds every map option with a one-line explanation. No
-  Leaflet layers control — `map.js` exposes `setOverlay/overlayOn/setBase`.
-- **Settings sheet:** sunlight mode, units, weather model, airspace file, keys.
+The pilot asked for "Apple style … the whole information a pilot needs in a
+glimpse, not by text". Keep new information visual (bars, gauges, compass)
+and in the existing cards; don't add paragraphs.
+
+- **Look:** Apple system colours/materials. Tokens at the top of app.css
+  (`--card` floating material, `--cell` grouped rows in sheets, `--card-2`
+  fills, `--green/--mint/--yellow/--orange/--red/--grey`); the sunlight
+  theme uses the high-contrast variants. The "Apple look (v27)" block at the
+  end of app.css styles every component (sheets with grabber, iOS switches,
+  segmented controls, tinted buttons).
+- **Top:** place chip, then round buttons: map layers, my position,
+  Settings. **Plan a task** under the place chip.
+- **Bottom (phone) / left sidebar (≥ 900 px, iPad):** legend capsule (tap →
+  layers sheet), then the week / day card. Grabber folds the week to the best
+  day (`xcsky.weekMin`).
+- **Week row** (Apple Weather 10-day style): day · hour strip 08–19 (bar
+  height + colour = climb; flyable window solid, rest faded; outlined bar =
+  launch hour) · km in the verdict colour; under it launch · ➤ heading ·
+  verdict. No-XC days still show the strip and say why.
+  `Week.dayHours(lat, lon, dayKey)` feeds the strips (no-XC days use `spot`).
+- **Day view:** title + verdict pill; facts row LAUNCH / FLY / DISTANCE /
+  FLYABLE; hour strip (tap an hour → map, air column and gauges follow;
+  replaces the slider, which stays hidden for code paths); four gauges for
+  that hour at the launch: Thermals (gradient gauge), Height (working top,
+  vertical gauge, ☁ if cumulus), Launch (compass: green wedges = the way the
+  launch faces, arrow = wind, green ✓ on / red ✗ off the back), Wind at
+  heights; "Also" launches in one scrolling line; Flight plan / Full forecast.
+- The air column sizes itself to the gap above the card; the day's route is
+  fitted after the card has its final height (and right of the sidebar on iPad).
+- **Layers sheet** holds every map option with a one-line explanation.
+- **Settings sheet:** flight coach, sunlight mode, units, weather model,
+  airspace file, keys.
 - **Forecast sheet:** facts → 4 big numbers → storm warning only if ≥35 % →
   day chart; sounding, model comparison, expert numbers under "More detail".
 
-New features go in a sheet, not on the map. Plain words over jargon.
+New features go in a sheet, not on the map.

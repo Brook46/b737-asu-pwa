@@ -11,9 +11,9 @@
 //
 // Pure computation over the loaded weather grid — no network here.
 
-import { sampleLand as sampleAt, gridReady, bestCells } from './grid.js?v=26';
-import { rankSitesForDay, facingWeight } from './takeoffs.js?v=26';
-import { recommendRoute, xcScore5, bearingLabel } from './recommend.js?v=26';
+import { sampleLand as sampleAt, gridReady, bestCells } from './grid.js?v=27';
+import { rankSitesForDay, facingWeight } from './takeoffs.js?v=27';
+import { recommendRoute, xcScore5, bearingLabel } from './recommend.js?v=27';
 
 const HOURS = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19];
 const MAX_LAUNCH_WIND = 28;   // km/h — above this a paraglider launch isn't sensible
@@ -118,7 +118,10 @@ function planDay(sites, day, inside, keepIn) {
   alts.sort((a, b) => b.km - a.km);
 
   if (!best) {
-    return { dayKey, date, score: 0, label: 'No XC', launch: null, alternatives: [], km: 0 };
+    // No XC — still show the day's air at the best spot, so the pilot sees why.
+    const c = bestCells(dayKey, 1, inside)[0] || (sites[0] ? { lat: sites[0].lat, lon: sites[0].lon } : null);
+    return { dayKey, date, score: 0, label: 'No XC', launch: null, alternatives: [], km: 0,
+      spot: c ? { lat: c.lat, lon: c.lon } : null };
   }
   // XC score: distance carries it; launchability and thermal strength keep it
   // honest (a strong tailwind can stretch a route on weak climbs — that's not a
@@ -129,6 +132,19 @@ function planDay(sites, day, inside, keepIn) {
   const label = score >= 45 ? 'Great' : score >= 28 ? 'Good' : score >= 12 ? 'Possible' : 'Weak';
   return { dayKey, date, score, label, ...best, alternatives: alts.slice(1, 3) };
 }
+
+/**
+ * The day hour by hour at one place, 08–19 — the strip on the week rows and
+ * the day view: climb, working top, cloud base, cloud, wind.
+ */
+export function dayHours(lat, lon, dayKey) {
+  return HOURS.map((h) => {
+    const wx = sampleAt(lat, lon, dayKey, h);
+    return wx ? { h, climb: wx.climb || 0, top: wx.top, thermalTop: wx.thermalTop, base: wx.base,
+      cloudLow: wx.cloudLow, wind: wx.wind, windDir: wx.windDir, elev: wx.elev } : { h, climb: 0 };
+  });
+}
+export { HOURS };
 
 /** Index of the best XC day (or -1). */
 export function bestDayIndex(week) {

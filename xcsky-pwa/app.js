@@ -6,27 +6,27 @@
 // forecast (time-height chart, wind profile, detail cards) opens as a bottom
 // sheet. Vanilla ES modules, no framework.
 
-import { fetchForecast, cachedForecast, groupByDay, MODELS, reverseLabel } from './modules/meteo.js?v=26';
-import { deriveHour, summariseDay } from './modules/soaring.js?v=26';
-import { drawTimeHeight, drawWindProfile, drawSounding, soundingAt, drawTaskProfile, liftColor } from './modules/chart.js?v=26';
-import * as U from './modules/units.js?v=26';
-import * as Loc from './modules/location.js?v=26';
-import * as XMap from './modules/map.js?v=26';
-import * as Grid from './modules/grid.js?v=26';
-import * as Takeoffs from './modules/takeoffs.js?v=26';
-import * as Plan from './modules/planning.js?v=26';
-import * as Recommend from './modules/recommend.js?v=26';
-import * as Webcams from './modules/webcams.js?v=26';
-import * as Flow from './modules/windflow.js?v=26';
-import * as Store from './modules/store.js?v=26';
-import * as Airspace from './modules/airspace.js?v=26';
-import * as Profile from './modules/profile.js?v=26';
-import * as Compare from './modules/compare.js?v=26';
-import * as Week from './modules/week.js?v=26';
-import * as Area from './modules/area.js?v=26';
-import * as AI from './modules/ai.js?v=26';
-import * as Brief from './modules/brief.js?v=26';
-import { installResumeHardening } from './modules/resume.js?v=26';
+import { fetchForecast, cachedForecast, groupByDay, MODELS, reverseLabel } from './modules/meteo.js?v=27';
+import { deriveHour, summariseDay } from './modules/soaring.js?v=27';
+import { drawTimeHeight, drawWindProfile, drawSounding, soundingAt, drawTaskProfile, liftColor } from './modules/chart.js?v=27';
+import * as U from './modules/units.js?v=27';
+import * as Loc from './modules/location.js?v=27';
+import * as XMap from './modules/map.js?v=27';
+import * as Grid from './modules/grid.js?v=27';
+import * as Takeoffs from './modules/takeoffs.js?v=27';
+import * as Plan from './modules/planning.js?v=27';
+import * as Recommend from './modules/recommend.js?v=27';
+import * as Webcams from './modules/webcams.js?v=27';
+import * as Flow from './modules/windflow.js?v=27';
+import * as Store from './modules/store.js?v=27';
+import * as Airspace from './modules/airspace.js?v=27';
+import * as Profile from './modules/profile.js?v=27';
+import * as Compare from './modules/compare.js?v=27';
+import * as Week from './modules/week.js?v=27';
+import * as Area from './modules/area.js?v=27';
+import * as AI from './modules/ai.js?v=27';
+import * as Brief from './modules/brief.js?v=27';
+import { installResumeHardening } from './modules/resume.js?v=27';
 
 // Default point if we have no saved location and GPS is unavailable:
 // Ölüdeniz / Babadağ — an easy-to-recognise flying site.
@@ -232,6 +232,7 @@ function renderOverlay() {
   if (state.routesOn) refreshRoutes();      // keyed by day+area → cheap on hour scrubs
   if (Plan.isActive() && !$('task-body').classList.contains('hidden')) drawProfileCanvas(Profile.taskStats(Plan.waypoints()));
   updateHourReadout();
+  renderDayGlance();
 }
 
 // ── animated wind flow + altitude bar ────────────────────────────────────────
@@ -267,7 +268,7 @@ function renderAltBar() {
   const plan = !weekView && week[state.dayIndex] && week[state.dayIndex].launch;
   const at = plan ? { lat: plan.lat, lng: plan.lon } : XMap.getMap().getCenter();
   const hour = currentHourOfDay();
-  const wx = Grid.sampleAt(at.lat, at.lng, day.dayKey, hour);
+  const wx = (plan ? Grid.sampleLand : Grid.sampleAt)(at.lat, at.lng, day.dayKey, hour);   // a launch is on land
   const profile = Grid.levelProfile(at.lat, at.lng, day.dayKey, hour);
   if (!wx) { el.classList.add('hidden'); return; }
 
@@ -276,7 +277,10 @@ function renderAltBar() {
   const cuBase = wx.base || null;
   const hi = Math.ceil(Math.max(3400, (thTop || 0) + 500, (cuBase || 0) + 500) / 500) * 500;
   const lo = Math.floor(Math.min(ground, 0) / 500) * 500;
-  const H = 230;                                         // px of the column
+  // As tall as the gap between the top bar and the card allows (≤ 230 px).
+  const dr = document.querySelector('.dock').getBoundingClientRect();
+  const dockTop = dockIsSidebar() ? innerHeight : dr.top;
+  const H = Math.max(96, Math.min(230, Math.round(dockTop - parseFloat(getComputedStyle(el).top) - 118)));
   const y = (m) => Math.round(H * (1 - (m - lo) / (hi - lo)));
 
   // Height ticks every 1000 m.
@@ -481,36 +485,56 @@ async function nameSpots(seq) {
 const hh = (h) => `${String(h).padStart(2, '0')}:00`;
 const dayName = (d, i) => (i === 0 && isToday(d) ? 'Today' : U.dayLabel(d.date));
 
+// ── glance graphics: small, honest pictures instead of sentences ────────────
+const VERDICT = { Great: 'great', Good: 'good', Possible: 'possible', Weak: 'weak', 'No XC': 'none' };
+const vClass = (d) => `v-${VERDICT[d.label] || 'none'}`;
+const LONG_DAY = (d, i) => (i === 0 && isToday(d) ? 'Today'
+  : `${d.date.toLocaleDateString(undefined, { weekday: 'long' })} ${d.date.getDate()}`);
+const COMPASS16 = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
+const dirDeg = (c) => COMPASS16.indexOf(c) * 22.5;
+/** Wind strength class: calm-ish / fresh / strong / too strong (km/h). */
+const windCls = (k) => (k == null ? '' : k >= 35 ? 'w-4' : k >= 25 ? 'w-3' : k >= 15 ? 'w-2' : 'w-1');
+/** Arrow pointing the way the air moves (wind FROM dirFrom). */
+const arrow = (dirFrom, size = 14) => dirFrom == null ? '' :
+  `<svg class="arr" width="${size}" height="${size}" viewBox="0 0 24 24" style="transform:rotate(${(dirFrom + 180) % 360}deg)" aria-hidden="true"><path d="M12 2.5 19 19.5 12 15.5 5 19.5Z" fill="currentColor"/></svg>`;
+const headingArrow = (label, size = 14) => label ? arrow((dirDeg(label) + 180) % 360, size) : '';
+/** Bar height for a climb (m/s → px), so 3 m/s fills the bar. */
+const barH = (c, max) => Math.round(3 + Math.min(1, (c || 0) / 3) * (max - 3));
+
+/** Hour strip data for a day: at its launch, or at the best spot of a no-XC day. */
+function hoursOf(d) {
+  const at = d.launch || d.spot;
+  if (!at) return null;
+  if (!d._hours || d._hoursAt !== at) { d._hours = Week.dayHours(at.lat, at.lon, d.dayKey); d._hoursAt = at; }
+  return d._hours;
+}
+const inWin = (d, h) => d.launch && d.window && h >= d.window[0] && h < d.window[1];
+
 function renderWeek() {
   const el = $('week-list');
   if (!week.length) { el.innerHTML = '<div class="week-empty">Loading the week…</div>'; return; }
   const best = Week.bestDayIndex(week);
-  const maxKm = Math.max(40, ...week.map((d) => d.km || 0));
   el.innerHTML = week.map((d, i) => {
-    const isBest = i === best;
-    const pct = Math.round(((d.km || 0) / maxKm) * 100);
-    const where = !d.launch ? '<span class="wr-none">no XC</span>'
-      : d.launch.real
-        ? `<span class="wr-where">${d.launch.name || 'Takeoff'}</span><span class="wr-when">launch ${hh(d.launchHour)} → fly ${d.heading || '—'}</span>`
-        : `<span class="wr-where">${d.launch.name || 'Best air'} <i class="wr-nt">no known takeoff</i></span><span class="wr-when">from ${hh(d.launchHour)} → fly ${d.heading || '—'}</span>`;
-    return `<button class="week-row${isBest ? ' best' : ''}" data-i="${i}"
-        style="--pct:${pct}%;--fly:${xcColor(d.score)}">
-      <span class="wr-day">${dayName(d, i)}${isBest ? ' <i class="wr-badge">★</i>' : ''}</span>
-      <span class="wr-mid">${where}</span>
-      <span class="wr-km">${d.km ? `${d.km}<small> km</small>` : '—'}</span>
+    const hrs = hoursOf(d);
+    const strip = hrs ? hrs.map((x) => `<i class="${inWin(d, x.h) ? 'in' : ''}${x.h === d.launchHour ? ' go' : ''}"
+        style="height:${barH(x.climb, 22)}px;background:${liftColor(Math.max(0.2, x.climb))}"></i>`).join('') : '';
+    const where = d.launch
+      ? `<span class="wr-name">${esc(d.launch.name || 'Best air')}${d.launch.real ? '' : ' <i class="wr-nt">· no known takeoff</i>'}</span>
+         <span class="wr-dir">${headingArrow(d.heading, 12)}${d.heading || ''}</span>`
+      : `<span class="wr-name muted">${hrs && Math.max(...hrs.map((x) => x.climb)) < 0.5 ? 'Thermals too weak' : 'Wind doesn’t suit the takeoffs'}</span>`;
+    return `<button class="week-row ${vClass(d)}${i === best ? ' best' : ''}${i === Math.max(0, best) ? ' keep' : ''}" data-i="${i}">
+      <span class="wr-day">${dayName(d, i)}</span>
+      <span class="wr-strip">${strip}</span>
+      <span class="wr-km">${d.km ? `${d.km}<small>km</small>` : '—'}</span>
+      <span class="wr-where">${where}</span>
+      <span class="wr-label">${i === best ? '★ ' : ''}${d.label}</span>
     </button>`;
   }).join('');
   el.querySelectorAll('.week-row').forEach((b) => { b.onclick = () => showDay(+b.dataset.i); });
+  renderAltBar();                      // the card's height changed — refit the air column
 }
 
-function xcColor(score) {
-  if (score >= 60) return '#ef7d3b';
-  if (score >= 40) return '#f2c14e';
-  if (score >= 20) return '#7cc143';
-  return '#5c6b80';
-}
-
-/** One day's plan: launch, time, direction, distance — drawn on the map. */
+/** One day's plan, at a glance: facts, hour strip, gauges — drawn on the map. */
 function showDay(i, { refit = true } = {}) {
   const d = week[i];
   if (!d) return;
@@ -525,54 +549,140 @@ function showDay(i, { refit = true } = {}) {
 
   $('week').classList.add('hidden');
   $('day-card').classList.remove('hidden');
-  $('dc-title').textContent = `${dayName(d, i)}${i === Week.bestDayIndex(week) ? ' — best day' : ''}`;
-  $('dc-score').textContent = d.label;
-  $('dc-score').style.setProperty('--fly', xcColor(d.score));
+  $('day-card').className = `day-card card ${vClass(d)}`;
+  $('dc-title').textContent = LONG_DAY(d, i);
+  $('dc-where').innerHTML = d.launch
+    ? `${esc(d.launch.name || 'Best air')}${d.launch.real ? '' : ' · no known takeoff'}`
+    : 'No cross-country in this area';
+  $('dc-score').textContent = `${i === Week.bestDayIndex(week) ? '★ ' : ''}${d.label}`;
 
-  if (!d.launch) {
-    $('dc-plan').innerHTML = 'No cross-country today in this area.';
-    $('dc-why').textContent = 'Thermals too weak, or the wind doesn’t suit the takeoffs. Try another day or move the map.';
-    $('dc-alts').innerHTML = '';
+  const fact = (k, v, sub = '') => `<div class="fact"><span class="fact-k">${k}</span><span class="fact-v">${v}</span>${sub ? `<span class="fact-s">${sub}</span>` : ''}</div>`;
+  if (d.launch) {
+    $('dc-plan').innerHTML =
+      fact('Launch', hh(d.launchHour), d.launchWindDir != null && d.launchWind >= 6 ? `${arrow(d.launchWindDir, 11)} ${U.compass(d.launchWindDir)} ${Math.round(d.launchWind)}` : 'light wind') +
+      fact('Fly', `${headingArrow(d.heading, 18)}${d.heading || '—'}`) +
+      fact('Distance', d.km ? `${d.km}<small> km</small>` : '—') +
+      fact('Flyable', `${d.window[0]}–${d.window[1]}`, `${d.window[1] - d.window[0]} h`);
   } else {
-    const name = d.launch.name || 'the marked spot';
-    const into = d.launchWindDir != null ? U.compass(d.launchWindDir) : null;
-    if (d.launch.real) {
-      $('dc-plan').innerHTML =
-        `Launch at <b>${name}</b> at <b>${hh(d.launchHour)}</b>, fly <b>${d.heading}</b>` +
-        (d.km ? ` — about <b>${d.km} km</b>` : '') +
-        (into && d.launchWind >= 6 ? `<div class="dc-note">Wind on launch: ${into} ${U.wind(d.launchWind)} ✓</div>` : '');
-    } else {
-      // A grid cell isn't a takeoff — say where the air is, and which way a slope must face.
-      const where = /^Near /.test(name) ? `near <b>${name.slice(5)}</b>` : `at <b>${name}</b>`;
-      $('dc-plan').innerHTML =
-        `Best air ${where} from <b>${hh(d.launchHour)}</b>, fly <b>${d.heading}</b>` +
-        (d.km ? ` — about <b>${d.km} km</b>` : '') +
-        `<div class="dc-note">No known takeoff here in our data.` +
-        (into && d.launchWind >= 6 ? ` Launch from a slope facing <b>${into}</b> (into the wind).` : '') + `</div>`;
-    }
-    $('dc-why').textContent =
-      `Thermals ${d.peakClimb < 1 ? 'weak, ' : ''}up to ${U.climb(d.peakClimb)}, to ${U.alt(d.top)}. ` +
-      `Flyable ${hh(d.window[0])}–${hh(d.window[1])}` +
-      (d.wind ? ` · wind ${U.compass(d.windDir)} ${U.wind(d.wind)}.` : '.');
-    $('dc-alts').innerHTML = d.alternatives.length
-      ? '<span class="dc-alts-k">Or from:</span>' + d.alternatives.map((a, k) =>
-        `<button class="chip-btn alt" data-k="${k}">${a.launch.name || 'Spot ' + (k + 2)} · ${a.km} km</button>`).join('')
-      : '';
-    $('dc-alts').querySelectorAll('.alt').forEach((b) => {
-      b.onclick = () => {
-        // Promote the alternative to the main plan for this day.
-        const k = +b.dataset.k;
-        const cur = { ...d }; const alt = d.alternatives[k];
-        week[i] = { ...d, ...alt, alternatives: [cur, ...d.alternatives.filter((_, j) => j !== k)].map(stripAlts) };
-        showDay(i);
-      };
-    });
+    $('dc-plan').innerHTML = `<div class="dc-none">Thermals too weak, or the wind doesn’t suit the takeoffs here. Try another day, or move the map.</div>`;
   }
-  drawDayPlan(d, refit);
+  $('dc-alts').innerHTML = d.alternatives.length
+    ? '<span class="dc-alts-k">Also</span>' + d.alternatives.map((a, k) =>
+      `<button class="pill alt" data-k="${k}"><b>${k + 2}</b> ${esc(a.launch.name || 'Spot')} · ${a.km} km</button>`).join('')
+    : '';
+  $('dc-alts').querySelectorAll('.alt').forEach((b) => {
+    b.onclick = () => {
+      // Promote the alternative to the main plan for this day.
+      const k = +b.dataset.k;
+      const cur = { ...d }; const alt = d.alternatives[k];
+      week[i] = { ...d, ...alt, _hours: null, alternatives: [cur, ...d.alternatives.filter((_, j) => j !== k)].map(stripAlts) };
+      showDay(i);
+    };
+  });
+  $('dc-coach').hidden = !d.launch;
   syncSlider();
-  if (day) paintSliderWindow(day, d.launch ? d.window : null);
+  renderOverlay();                     // also draws the hour strip + gauges
+  drawDayPlan(d, refit);               // after: the fit needs the card's final height
+}
+
+/** Select an hour from the strip: the map, air column and gauges follow. */
+function selectHour(h) {
+  const day = currentDay();
+  if (!day) return;
+  const idx = day.hours.findIndex((x) => x.hourOfDay === h);
+  if (idx < 0) return;
+  state.hourIndex = idx;
+  $('hour-slider').value = String(idx);
   renderOverlay();
 }
+
+/** The hour strip and the four gauges for the selected hour, at the launch. */
+function renderDayGlance() {
+  const d = week[state.dayIndex];
+  if (weekView || !d) return;
+  const hrs = hoursOf(d);
+  const sel = currentHourOfDay();
+  if (!hrs) { $('dc-hours').innerHTML = ''; $('dc-tiles').innerHTML = ''; return; }
+
+  $('dc-hours').innerHTML = hrs.map((x) => {
+    const cu = x.base ? '<span class="hr-cu" title="Cumulus">☁︎</span>'
+      : x.cloudLow >= 60 ? '<span class="hr-cu grey" title="Overcast">☁︎</span>' : '<span class="hr-cu"></span>';
+    return `<button class="hr${inWin(d, x.h) ? ' in' : ''}${x.h === sel ? ' sel' : ''}${x.h === d.launchHour ? ' go' : ''}" data-h="${x.h}" role="option" aria-selected="${x.h === sel}">
+      <span class="hr-t">${x.h === d.launchHour ? 'Go' : x.h}</span>
+      <span class="hr-v">${x.climb >= 0.1 ? x.climb.toFixed(1) : ''}</span>
+      <span class="hr-bar"><i style="height:${barH(x.climb, 40)}px;background:${liftColor(Math.max(0.2, x.climb))}"></i></span>
+      ${cu}
+      <span class="hr-w ${windCls(x.wind)}">${arrow(x.windDir, 13)}<b>${x.wind != null ? Math.round(U.getSystem() === 'imperial' ? x.wind * 0.54 : x.wind) : ''}</b></span>
+    </button>`;
+  }).join('');
+  $('dc-hours').querySelectorAll('.hr').forEach((b) => { b.onclick = () => selectHour(+b.dataset.h); });
+
+  const at = d.launch || d.spot;
+  const x = hrs.find((q) => q.h === sel) || Grid.sampleLand(at.lat, at.lon, d.dayKey, sel) || {};
+  const prof = Grid.levelProfile(at.lat, at.lon, d.dayKey, sel);
+  $('dc-tiles').innerHTML = tileThermals(x) + tileHeight(x) + tileLaunch(d, x) + tileAloft(prof);
+}
+
+function tile(title, body, cls = '') { return `<div class="tile ${cls}"><span class="tile-k">${title}</span>${body}</div>`; }
+
+function tileThermals(x) {
+  const c = x.climb || 0;
+  const word = c >= 2 ? 'Strong' : c >= 1.2 ? 'Good' : c >= 0.5 ? 'Weak' : 'None';
+  return tile('Thermals', `<span class="tile-v">${c.toFixed(1)}<small>m/s</small></span>
+    <span class="gauge" style="background:linear-gradient(90deg,${[0.3, 0.8, 1.4, 2, 2.8].map(liftColor).join(',')})"><i style="left:${Math.min(100, (c / 3) * 100)}%"></i></span>
+    <span class="tile-s">${word}</span>`);
+}
+
+function tileHeight(x) {
+  const top = x.top || null, base = x.base || null;
+  const n = (m) => Math.round(U.altNum(m));
+  const pct = top ? Math.min(100, Math.round((top / 3500) * 100)) : 0;
+  return tile('Height', `<span class="tile-v">${top ? n(top) : '—'}<small>${U.altUnit()}</small></span>
+    <span class="tile-s">${base ? '☁︎ cloud base' : (x.climb || 0) >= 0.5 ? 'Blue sky' : 'Top of lift'}</span>
+    <span class="vgauge" aria-hidden="true"><i style="height:${pct}%;background:${liftColor(Math.max(0.3, x.climb || 0))}"></i>${base ? `<b style="bottom:${pct}%">☁︎</b>` : ''}</span>`, 'has-vg');
+}
+
+function tileLaunch(d, x) {
+  const L = d.launch;
+  const dirs = L && L.dirs ? L.dirs : null;
+  const R = 21, C = 24;
+  const pt = (deg, r) => [C + r * Math.sin(deg * Math.PI / 180), C - r * Math.cos(deg * Math.PI / 180)];
+  // dirs = {N:0..2, NE:…} (8 points; 2 = main direction, 1 = works too)
+  const wedge = (deg, w) => {
+    const [x1, y1] = pt(deg - 22.5, R), [x2, y2] = pt(deg + 22.5, R);
+    return `<path d="M${C} ${C} L${x1.toFixed(1)} ${y1.toFixed(1)} A${R} ${R} 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)} Z" class="lc-face" style="opacity:${w >= 2 ? 1 : 0.55}"/>`;
+  };
+  const calm = (x.wind ?? 0) < 6;
+  const on = !dirs || calm || Takeoffs.facingWeight(dirs, x.windDir ?? 0) >= 0.6;
+  let arrowEl = '';
+  if (x.windDir != null && !calm) {
+    const [ax, ay] = pt(x.windDir, R - 1), [bx, by] = pt(x.windDir + 180, 7);
+    arrowEl = `<line x1="${ax.toFixed(1)}" y1="${ay.toFixed(1)}" x2="${bx.toFixed(1)}" y2="${by.toFixed(1)}" class="lc-arrow ${on ? 'ok' : 'bad'}" marker-end="url(#lc-head-${on ? 'ok' : 'bad'})"/>`;
+  }
+  const svg = `<svg class="lc" width="48" height="48" viewBox="0 0 48 48" aria-hidden="true">
+      <defs>
+        <marker id="lc-head-ok" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0 10 5 0 10Z" class="lc-head ok"/></marker>
+        <marker id="lc-head-bad" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0 10 5 0 10Z" class="lc-head bad"/></marker>
+      </defs>
+      <circle cx="${C}" cy="${C}" r="${R}" class="lc-ring"/>
+      ${dirs ? Object.entries(dirs).filter(([, w]) => w > 0).map(([c, w]) => wedge(dirDeg(c), w)).join('') : ''}
+      <text x="${C}" y="9.5" class="lc-n">N</text>
+      ${arrowEl}
+    </svg>`;
+  const cap = calm ? 'Light' : `${U.compass(x.windDir)} ${Math.round(U.getSystem() === 'imperial' ? x.wind * 0.54 : x.wind)}`;
+  const mark = !dirs || calm ? '' : on ? ' ✓' : ' ✗';
+  return tile(dirs ? 'Launch' : 'Surface', `<span class="lc-wrap">${svg}</span>
+      <span class="tile-s ${dirs && !calm ? (on ? 'ok' : 'bad') : 'strong'}">${cap}${mark}</span>`, 'center');
+}
+
+function tileAloft(prof) {
+  const rows = [...prof].reverse().filter((lv) => lv.spd != null).map((lv) => {
+    const h = lv.id === 'sfc' ? 'Gnd' : (Math.round(U.altNum(LEVEL_MSL[lv.id]) / 100) * 100).toLocaleString();
+    return `<span class="al-row"><i>${h}</i><span class="${windCls(lv.spd)}">${arrow(lv.dir, 11)}<b>${Math.round(U.getSystem() === 'imperial' ? lv.spd * 0.54 : lv.spd)}</b></span></span>`;
+  }).join('');
+  return tile(`Wind ${U.windUnit()}`, `<div class="aloft">${rows}</div>`);
+}
+
 const stripAlts = (e) => ({ launch: e.launch, window: e.window, launchHour: e.launchHour, route: e.route,
   km: e.km, heading: e.heading, peakClimb: e.peakClimb, top: e.top, wind: e.wind, windDir: e.windDir,
   launchWind: e.launchWind, launchWindDir: e.launchWindDir });
@@ -614,12 +724,18 @@ function drawDayPlan(d, refit) {
     .addTo(planLayer);
   if (refit) {
     // Keep the plan clear of the top bar and the card at the bottom.
-    const dockH = document.querySelector('.dock').offsetHeight;
+    const dock = document.querySelector('.dock');
     const col = $('alt-bar');
     const colW = col && !col.classList.contains('hidden') ? col.offsetWidth + 16 : 0;
-    map.fitBounds(L.latLngBounds(pts), { paddingTopLeft: [30, 140], paddingBottomRight: [30 + colW, dockH + 20], maxZoom: 11 });
+    const side = dockIsSidebar();
+    map.fitBounds(L.latLngBounds(pts), side
+      ? { paddingTopLeft: [dock.getBoundingClientRect().right + 30, 90], paddingBottomRight: [30 + colW, 30], maxZoom: 11 }
+      : { paddingTopLeft: [30, 140], paddingBottomRight: [30 + colW, dock.offsetHeight + 20], maxZoom: 11 });
   }
 }
+
+/** iPad layout: the card is a left sidebar, not a bottom sheet. */
+function dockIsSidebar() { return matchMedia('(min-width: 900px)').matches; }
 
 function showWeek() {
   weekView = true;
@@ -1062,8 +1178,6 @@ function renderLayerChips() {
       renderOverlay();
     };
   });
-  const cur = Grid.COLOR_LAYERS.find((l) => l.id === state.color);
-  $('layers-name').textContent = cur ? cur.label : 'Plain map';
 }
 
 function renderLegend() {
@@ -1071,8 +1185,11 @@ function renderLegend() {
   const el = $('legend');
   let html = '';
   if (spec) {
-    html = `<span class="legend-title">${spec.title}</span>` +
-      spec.items.map((it) => `<span class="legend-item"><i style="background:${it.color}"></i>${it.label}</span>`).join('');
+    html = `<span class="legend-title">${spec.title}</span><span class="legend-scale">` +
+      spec.items.map((it) => `<span class="legend-item"><i style="background:${it.color}"></i>${it.label}</span>`).join('') + '</span>';
+  } else {
+    const cur = Grid.COLOR_LAYERS.find((l) => l.id === state.color);
+    html = `<span class="legend-title">${cur ? cur.label : 'Plain map'}</span>`;
   }
   if (state.convOn) {
     html += `<span class="legend-item"><i style="background:#7cf0ff"></i>convergence</span>`;
@@ -1458,6 +1575,15 @@ function wireEvents() {
 
   // Generic sheets: Layers + Settings (✕, or tap the dimmed backdrop)
   $('layers-btn').onclick = () => { renderLayerChips(); syncSwitches(); openSheetEl('layers-sheet'); };
+  $('legend').onclick = $('layers-btn').onclick;
+  // The week card folds to just the best day (tap the grabber), like a Maps sheet.
+  const syncFold = () => document.body.classList.toggle('week-min', localStorage.getItem('xcsky.weekMin') === '1');
+  $('week-grab').onclick = () => {
+    localStorage.setItem('xcsky.weekMin', localStorage.getItem('xcsky.weekMin') === '1' ? '0' : '1');
+    syncFold();
+    renderAltBar();
+  };
+  syncFold();
   $('set-btn').onclick = () => { syncUnitsButton(); openSheetEl('set-sheet'); };
   document.querySelectorAll('.sheet').forEach((sh) => {
     sh.addEventListener('click', (e) => { if (e.target === sh) sh.classList.add('hidden'); });
