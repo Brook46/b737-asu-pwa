@@ -12,10 +12,10 @@
 // goes there): the link, the home address, and every driver met with the
 // pilot's stars, note, blacklist and the rides together.
 
-import { WORKER_BASE } from './proxy.js?v=400';
-import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=400';
+import { WORKER_BASE } from './proxy.js?v=401';
+import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=401';
 
-const K = { link: 'fc.ride.link', home: 'fc.ride.home', drivers: 'fc.ride.drivers', dir: 'fc.ride.dir' };
+const K = { link: 'fc.ride.link', home: 'fc.ride.home', drivers: 'fc.ride.drivers', dir: 'fc.ride.dir', setup: 'fc.ride.setup' };
 // Ben Gurion Terminal 3, the departures drop-off.
 export const T3 = { lat: 32.0004, lng: 34.8707, label: 'Terminal 3' };
 // The report link for a driver: the pilot will supply it.
@@ -74,6 +74,7 @@ let ctx = {};               // { report, release, flight } from the app
 let last = null;            // the worker's last answer
 let me = null;              // { lat, lng, acc, at }
 let watchId = null, pollTm = 0, routeAt = 0, routeFrom = null, route = null;
+let onward = null;          // while waiting: your place → T3 / home, { s, km, at, to }
 let map = null, L = null, lyr = {};
 let inCar = false, wired = false, busy = false;
 
@@ -128,88 +129,141 @@ async function poll() {
       else remember(last);
     } catch { last = { ...(last || {}), offline: true }; }
     busy = false;
-    paint();
+    // Only Now follows the taxi; the lists stay as they are (open rides stay
+    // open), and a note being typed isn't redrawn under the finger.
+    const typing = document.activeElement?.closest?.('#ride-body') && /TEXTAREA|INPUT/.test(document.activeElement.tagName);
+    if (view === 'now' && !prof && get(K.setup, false)) typing ? paintLive() : paint();
   }
   // As the page does: every ~10 s with a live taxi, every few minutes without.
   const live = last?.pos?.trip && last.pos.lat;
   pollTm = setTimeout(poll, live ? 12000 : 120000);
 }
 
-// A ride with a known driver goes into that driver's history, once.
+// A ride with a known driver goes into that driver's history, once, with
+// what the page showed then (name, car, plate, who was in the car), so an
+// old ride reads as it was even after the driver's details change.
 function remember(r) {
   if (!r.active) return;
   const d = driverFrom(r), key = driverKey(d);
   if (!key) return;
   const all = drivers();
-  const p = all[key] || { name: '', phone: '', car: '', plate: '', stars: 0, note: '', black: false, rides: [] };
+  const p = all[key] || { name: '', nick: '', phone: '', car: '', plate: '', stars: 0, note: '', black: false, rides: [] };
   Object.assign(p, Object.fromEntries(Object.entries(d).filter(([, v]) => v)));
   const trk = r.trk || getLink();
+  const snap = { dir: direction(), name: d.name || p.name, car: d.car || p.car, plate: d.plate || p.plate };
+  if (r.passengers?.length) snap.with = r.passengers.slice(0, 8);
   const ride = p.rides.find(x => x.trk === trk);
-  if (!ride) p.rides.push({ trk, at: Date.now(), dir: direction(), flight: ctx.flight || '', with: (r.passengers || []).slice(0, 8) });
-  else ride.dir = direction();                       // the direction as finally chosen
+  if (!ride) p.rides.push({ trk, at: Date.now(), flight: ctx.flight || '', with: [], ...snap });
+  else Object.assign(ride, snap);
   all[key] = p;
   saveDrivers(all);
 }
 
+// ---------- looks ----------
+export const display = (p) => (p?.nick || p?.name || p?.phone || 'Driver').trim();
+const hue = (k) => { let h = 0; for (const c of String(k)) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
+const initials = (s) => String(s || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
+const avatar = (key, p, size = '') => `<span class="rv-av ${size}${p?.black ? ' is-black' : ''}" style="--h:${hue(key)}">${esc(initials(display(p)))}${p?.black ? '<b>⛔</b>' : ''}</span>`;
+const plate = (s) => s ? `<span class="rv-plate"><i>IL</i>${esc(s)}</span>` : '';
+const stars = (n, key, big = '') => `<span class="rv-stars ${big}" data-ride-key="${esc(key)}">${[1, 2, 3, 4, 5].map(i =>
+  `<button type="button" class="${i <= n ? 'on' : ''}" data-ride-star="${i}" aria-label="${i} star${i > 1 ? 's' : ''}">★</button>`).join('')}</span>`;
+const dirTxt = (d) => d === 'home' ? 'T3 → home' : 'Home → T3';
+const wkday = (t) => new Date(t).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Jerusalem' });
+
+// Every ride, newest first, with its driver.
+function allRides() {
+  const out = [];
+  for (const [key, p] of Object.entries(drivers())) for (const r of p.rides || []) out.push({ key, p, r });
+  return out.sort((a, b) => b.r.at - a.r.at);
+}
+// "This week" / "Last week" / "December 2026": weeks start on Sunday.
+function weekGroup(t) {
+  const startOf = (x) => { const d = new Date(x); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - d.getDay()); return +d; };
+  const w0 = startOf(Date.now()), w = startOf(t);
+  if (w === w0) return 'This week';
+  if (w === w0 - 7 * 864e5) return 'Last week';
+  return new Date(t).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+}
+
 // ---------- painting ----------
+let view = 'now', prof = '';
 function paint() {
   const body = $('ride-body');
   if (!body) return;
-  // The map stays put between repaints (Leaflet keeps its tiles); the rest
-  // is redrawn around it.
-  if (!$('ride-map')) body.innerHTML = '<div id="ride-top"></div><div id="ride-map" class="ride-map"></div><div id="ride-info"></div>';
-  const top = $('ride-top'), info = $('ride-info'), mapEl = $('ride-map');
-  const link = getLink();
-  mapEl.hidden = !link;
-  if (!link) { top.innerHTML = ''; info.innerHTML = linkFormHtml(); return; }
-  const r = last;
+  // First time: the link and home address here, once. After that, Settings.
+  if (!get(K.setup, false)) { body.innerHTML = setupHtml(); return; }
+  if (!$('ride-map')) {
+    body.innerHTML = `<div class="rv-tabs view-switch" role="tablist">
+        <button type="button" class="vs-btn" data-ride-view="now">Now</button>
+        <button type="button" class="vs-btn" data-ride-view="rides">Rides</button>
+        <button type="button" class="vs-btn" data-ride-view="drivers">Drivers</button>
+      </div>
+      <div id="ride-now"><div id="ride-top"></div><div class="rv-mapwrap"><div id="ride-map" class="ride-map"></div><div id="ride-eta" class="ride-eta"></div></div><div id="ride-info"></div></div>
+      <div id="ride-list"></div>`;
+  }
+  body.querySelectorAll('[data-ride-view]').forEach(b => b.classList.toggle('is-on', b.dataset.rideView === (prof ? 'drivers' : view)));
+  const now = view === 'now' && !prof;
+  $('ride-now').hidden = !now;
+  $('ride-list').hidden = now;
+  if (prof) { $('ride-list').innerHTML = profileHtml(prof); return; }
+  if (view === 'rides') { $('ride-list').innerHTML = ridesHtml(); return; }
+  if (view === 'drivers') { $('ride-list').innerHTML = driversHtml(); return; }
+  paintNow();
+}
+
+function setupHtml() {
+  const h = getHome();
+  return `<div class="rv-setup">
+    <div class="rv-setup-h"><span class="rv-setup-ic">🚕</span><div><b>Set up your ride</b><div class="muted small">Once — after this, change them in Settings → Ride.</div></div></div>
+    <label class="rv-field"><span>1 · Ride link from the transport SMS</span>
+      <input id="ride-link-in" class="cal-url" type="url" inputmode="url" value="${esc(getLink())}" placeholder="https://webapps.appbyweb.net/…?k=…" autocomplete="off" /></label>
+    <div class="settings-row-btns"><button class="btn" type="button" data-ride-paste>Paste</button></div>
+    <label class="rv-field"><span>2 · Home address, for the way back</span>
+      <input id="ride-home-in" class="cal-url" type="text" value="${esc(h?.label || '')}" placeholder="Street, number, city" autocomplete="street-address" /></label>
+    <div class="settings-row-btns"><button class="btn" type="button" data-ride-here>Use where I am now</button></div>
+    <p class="muted small" id="ride-setup-msg">${h ? `Home: ${esc(h.label)}` : ''}</p>
+    <div class="settings-row-btns"><button class="btn primary" type="button" data-ride-setup>Done</button></div>
+    <p class="muted small">The link and address stay on this iPad. The taxi's position is read through your worker and not kept there.</p>
+  </div>`;
+}
+
+function paintNow() {
+  const top = $('ride-top'), info = $('ride-info');
+  const r = last, link = getLink();
   const d = r?.active ? driverFrom(r) : null;
   const key = d ? driverKey(d) : '';
   const p = key ? drivers()[key] : null;
   const dir = direction(), ds = dest();
+  $('ride-map').parentElement.hidden = !link;
   top.innerHTML = `
-    ${p?.black ? `<div class="ride-black">⛔ Blacklisted driver: ${esc(p.name || p.phone)}${p.note ? ` — ${esc(p.note)}` : ''}</div>` : ''}
+    ${p?.black ? `<div class="ride-black">⛔ Blacklisted driver: ${esc(display(p))}${p.note ? ` — ${esc(p.note)}` : ''}</div>` : ''}
     <div class="ride-dir view-switch">
       <button type="button" class="vs-btn${dir === 't3' ? ' is-on' : ''}" data-ride-dir="t3">To Terminal 3</button>
       <button type="button" class="vs-btn${dir === 'home' ? ' is-on' : ''}" data-ride-dir="home">Home</button>
     </div>`;
-  info.innerHTML = `
-    <div id="ride-eta" class="ride-eta"></div>
-    ${!ds ? `<p class="muted small">Add your home address in Settings → Ride for the way home.</p>` : ''}
+  info.innerHTML = !link
+    ? `<div class="rv-empty">No ride link. Add it in <b>Settings → Ride</b>.</div>`
+    : `${!ds ? `<p class="muted small">Add your home address in Settings → Ride for the way home.</p>` : ''}
     <div class="ride-nav">
-      <a class="btn" id="ride-waze" target="_blank" rel="noopener">Waze</a>
-      <a class="btn" id="ride-gmaps" target="_blank" rel="noopener">Google Maps</a>
-      <button class="btn" type="button" data-ride-refresh>Refresh</button>
+      <a class="rv-act" id="ride-waze" target="_blank" rel="noopener"><span>🧭</span>Waze</a>
+      <a class="rv-act" id="ride-gmaps" target="_blank" rel="noopener"><span>🗺️</span>Google Maps</a>
+      <button class="rv-act" type="button" data-ride-refresh><span>↻</span>Refresh</button>
     </div>
     ${statusHtml(r)}
-    ${d ? driverHtml(d, key, p) : ''}
-    ${r?.passengers?.length ? `<div class="ride-sec"><div class="ride-lbl">In the car</div>${r.passengers.map(s => `<div class="ride-pp">${esc(s)}</div>`).join('')}</div>` : ''}
-    ${driversListHtml(key)}
-    <details class="ride-sec ride-raw"><summary>From the ride page</summary>
-      <p class="muted small">What the ride page shows, as read. If the driver's name or car above is wrong, send me this.</p>
+    ${d ? cardHtml(key, p || { ...d, rides: [] }, true) : ''}
+    ${r?.passengers?.length ? `<div class="rv-sec"><div class="ride-lbl">In the car</div><div class="rv-chips">${r.passengers.map(s => `<span class="rv-chip">${esc(s)}</span>`).join('')}</div></div>` : ''}
+    <details class="rv-sec ride-raw"><summary>From the ride page</summary>
+      <p class="muted small">What the ride page shows, as read. If the driver's name or car is wrong, send me this.</p>
       <pre>${esc([...(r?.title || []), '—', ...(r?.top || []), '—', ...(r?.bottom || []), '—', `phone ${r?.phone || ''}`, `pos ${JSON.stringify(r?.pos || null)}`].join('\n'))}</pre>
-      <div class="settings-row-btns"><button class="btn" type="button" data-ride-unlink>Remove the ride link</button></div>
     </details>`;
   mapInit();
-  paintLive();
-}
-
-function linkFormHtml() {
-  return `<div class="ride-sec">
-    <p>Paste the ride link from the transport SMS. It's kept on this iPad; the taxi's position is read through your worker, nothing is stored there.</p>
-    <input id="ride-link-in" class="cal-url" type="url" inputmode="url" placeholder="https://webapps.appbyweb.net/…?k=…" autocomplete="off" />
-    <div class="settings-row-btns">
-      <button class="btn" type="button" data-ride-paste>Paste</button>
-      <button class="btn primary" type="button" data-ride-save>Show the ride</button>
-    </div>
-  </div>${driversListHtml('')}`;
 }
 
 function statusHtml(r) {
   if (!r) return `<p class="muted small ride-status">Looking for the ride…</p>`;
   if (r.error) return `<p class="ride-status warn">${esc(r.error)}</p>`;
   if (r.offline) return `<p class="ride-status warn">No connection — showing the last position.</p>`;
-  if (!r.active) return `<p class="ride-status">No active ride on this link yet. The transport company usually opens it shortly before pickup; this checks again every 2 minutes.</p>`;
+  if (!r.active) return `<div class="rv-empty">No active ride on this link yet. The transport company usually opens it shortly before pickup; this checks again every 2 minutes.</div>`;
   const pos = r.pos;
   if (!pos || pos.error) return `<p class="muted small ride-status">Driver assigned; no position yet.</p>`;
   if (!pos.trip) return `<p class="ride-status">The ride isn't live yet (or has ended).</p>`;
@@ -217,64 +271,112 @@ function statusHtml(r) {
   return '';
 }
 
-const starsHtml = (n, key) => `<span class="ride-stars" data-ride-key="${esc(key)}">${[1, 2, 3, 4, 5].map(i =>
-  `<button type="button" class="${i <= n ? 'on' : ''}" data-ride-star="${i}" aria-label="${i} star${i > 1 ? 's' : ''}">★</button>`).join('')}</span>`;
-
-function lastTogether(p, trk) {
-  const prev = (p?.rides || []).filter(x => x.trk !== trk).sort((a, b) => b.at - a.at)[0];
-  if (!prev) return 'First ride together';
-  const n = p.rides.length;
-  return `${n} ride${n === 1 ? '' : 's'} together · last ${day(prev.at)}, ${prev.dir === 'home' ? 'T3 → home' : 'home → T3'}${prev.flight ? ` (${esc(prev.flight)})` : ''}`;
-}
-
-function driverHtml(d, key, p) {
-  const tel = d.phone ? `<a class="btn" href="tel:${esc(d.phone)}">Call</a>` : '';
-  return `<div class="ride-sec ride-driver">
-    <div class="ride-lbl">Driver</div>
-    <div class="ride-row"><div><b>${esc(d.name || p?.name || 'Driver')}</b>${d.car || d.plate ? ` <span class="muted small">· ${esc([d.car, d.plate].filter(Boolean).join(' · '))}</span>` : ''}</div>${tel}</div>
-    ${key ? `<div class="ride-row">${starsHtml(p?.stars || 0, key)}<span class="muted small">${lastTogether(p, last?.trk || getLink())}</span></div>
-    <textarea class="cn-text ride-note" data-ride-note="${esc(key)}" dir="auto" rows="2" placeholder="Your note about this driver…">${esc(p?.note || '')}</textarea>
-    <div class="settings-row-btns">
-      <button class="btn${p?.black ? ' primary' : ''}" type="button" data-ride-black="${esc(key)}">${p?.black ? 'Remove from blacklist' : 'Blacklist'}</button>
-      <button class="btn" type="button" data-ride-report="${esc(key)}">Report</button>
-    </div>` : ''}
+// The driver as a profile card: avatar, name (✎ to rename), car and plate,
+// stars, what you have together, your note and the actions.
+function cardHtml(key, p, live = false) {
+  const rides = (p.rides || []).slice().sort((a, b) => b.at - a.at);
+  const cur = live ? (last?.trk || getLink()) : '';
+  const prev = rides.find(x => x.trk !== cur);
+  const since = rides.length ? rides[rides.length - 1].at : 0;
+  const stats = [
+    `<span class="rv-stat"><b>${rides.length || 1}</b>ride${(rides.length || 1) === 1 ? '' : 's'}</span>`,
+    prev ? `<span class="rv-stat"><b>${day(prev.at)}</b>last together</span>` : `<span class="rv-stat"><b>New</b>first ride</span>`,
+    since ? `<span class="rv-stat"><b>${new Date(since).toLocaleDateString('en-GB', { month: 'short', year: '2-digit' })}</b>since</span>` : '',
+  ].join('');
+  return `<div class="rv-card${p.black ? ' is-black' : ''}" style="--h:${hue(key)}">
+    <div class="rv-card-band"></div>
+    <div class="rv-card-head">
+      ${avatar(key, p, 'xl')}
+      <div class="rv-card-id">
+        <div class="rv-name">${esc(display(p))} <button type="button" class="rv-edit" data-ride-edit="${esc(key)}" aria-label="Edit name">✎</button></div>
+        ${p.nick && p.name && p.nick !== p.name ? `<div class="muted small">${esc(p.name)}</div>` : ''}
+        <div class="rv-car">${p.car ? `<span>${esc(p.car)}</span>` : ''}${plate(p.plate)}</div>
+      </div>
+    </div>
+    ${stars(p.stars || 0, key, 'big')}
+    <div class="rv-stats">${stats}</div>
+    <textarea class="cn-text ride-note" data-ride-note="${esc(key)}" dir="auto" rows="2" placeholder="Your note about this driver…">${esc(p.note || '')}</textarea>
+    <div class="rv-card-acts">
+      ${p.phone ? `<a class="rv-round call" href="tel:${esc(p.phone)}" aria-label="Call"><span>📞</span>Call</a>` : ''}
+      <button type="button" class="rv-round${p.black ? ' on' : ''} black" data-ride-black="${esc(key)}"><span>⛔</span>${p.black ? 'Unblock' : 'Blacklist'}</button>
+      <button type="button" class="rv-round" data-ride-report="${esc(key)}"><span>⚑</span>Report</button>
+      ${live ? `<button type="button" class="rv-round" data-ride-prof="${esc(key)}"><span>🕘</span>History</button>` : ''}
+    </div>
   </div>`;
 }
 
-function driversListHtml(curKey) {
-  const all = Object.entries(drivers()).filter(([k]) => k !== curKey)
-    .sort((a, b) => Math.max(0, ...b[1].rides.map(x => x.at)) - Math.max(0, ...a[1].rides.map(x => x.at)));
-  if (!all.length) return '';
-  return `<details class="ride-sec"><summary class="ride-lbl">Drivers you've had · ${all.length}</summary>
-    ${all.map(([k, p]) => `<details class="ride-dl${p.black ? ' is-black' : ''}"><summary><span>${p.black ? '⛔ ' : ''}${esc(p.name || p.phone || 'Driver')}${p.stars ? ` <span class="ride-mini">${'★'.repeat(p.stars)}</span>` : ''}</span><span class="muted small">${p.rides.length} ride${p.rides.length === 1 ? '' : 's'}</span></summary>
-      <div class="ride-dl-body">
-        <div class="muted small">${esc([p.car, p.plate, p.phone].filter(Boolean).join(' · '))}</div>
-        <div class="muted small">${p.rides.slice().sort((a, b) => b.at - a.at).slice(0, 6).map(x => `${day(x.at)} ${x.dir === 'home' ? 'T3 → home' : 'home → T3'}${x.flight ? ` · ${esc(x.flight)}` : ''}`).join('<br>')}</div>
-        <div class="ride-row">${starsHtml(p.stars || 0, k)}</div>
-        <textarea class="cn-text ride-note" data-ride-note="${esc(k)}" dir="auto" rows="2" placeholder="Your note…">${esc(p.note || '')}</textarea>
-        <div class="settings-row-btns">
-          <button class="btn${p.black ? ' primary' : ''}" type="button" data-ride-black="${esc(k)}">${p.black ? 'Remove from blacklist' : 'Blacklist'}</button>
-          <button class="btn" type="button" data-ride-report="${esc(k)}">Report</button>
-          <button class="btn" type="button" data-ride-forget="${esc(k)}">Forget</button>
-        </div>
-      </div></details>`).join('')}
+function rideRow({ key, p, r }) {
+  const name = r.name && !p.nick ? r.name : display(p);
+  return `<details class="rv-ride">
+    <summary>${avatar(key, p)}
+      <span class="rv-ride-main"><b>${esc(name)}</b><span class="muted small">${wkday(r.at)} · ${dirTxt(r.dir)}${r.flight ? ` · ${esc(r.flight)}` : ''}</span></span>
+      ${plate(r.plate || p.plate)}
+    </summary>
+    <div class="rv-ride-body">
+      ${(r.car || p.car) ? `<div class="muted small">${esc(r.car || p.car)}</div>` : ''}
+      ${r.with?.length ? `<div class="ride-lbl">With you</div><div class="rv-chips">${r.with.map(s => `<span class="rv-chip">${esc(s)}</span>`).join('')}</div>` : `<div class="muted small">No one else listed.</div>`}
+      <div class="settings-row-btns"><button class="btn" type="button" data-ride-prof="${esc(key)}">Driver card</button></div>
+    </div>
   </details>`;
 }
 
+function ridesHtml() {
+  const rides = allRides();
+  if (!rides.length) return `<div class="rv-empty">No rides yet. Each ride with a driver is kept here: the date, the driver, the car's plate and who was with you.</div>`;
+  let html = '', g = '';
+  for (const x of rides) {
+    const wg = weekGroup(x.r.at);
+    if (wg !== g) { html += `<div class="rv-group">${esc(wg)}</div>`; g = wg; }
+    html += rideRow(x);
+  }
+  return html;
+}
+
+function driversHtml() {
+  const all = Object.entries(drivers())
+    .sort((a, b) => Math.max(0, ...(b[1].rides || []).map(x => x.at)) - Math.max(0, ...(a[1].rides || []).map(x => x.at)));
+  if (!all.length) return `<div class="rv-empty">No drivers yet. Everyone who drives you is kept here with your stars and notes.</div>`;
+  return `<div class="rv-grid">${all.map(([k, p]) => {
+    const lastAt = Math.max(0, ...(p.rides || []).map(x => x.at));
+    return `<button type="button" class="rv-tile${p.black ? ' is-black' : ''}" data-ride-prof="${esc(k)}" style="--h:${hue(k)}">
+      ${avatar(k, p, 'lg')}
+      <b>${esc(display(p))}</b>
+      <span class="rv-mini">${p.stars ? '★'.repeat(p.stars) : '<span class="muted">no stars</span>'}</span>
+      <span class="muted small">${(p.rides || []).length} ride${(p.rides || []).length === 1 ? '' : 's'}${lastAt ? ` · ${day(lastAt)}` : ''}</span>
+      ${plate(p.plate)}
+    </button>`;
+  }).join('')}</div>`;
+}
+
+function profileHtml(key) {
+  const p = drivers()[key];
+  if (!p) { prof = ''; return driversHtml(); }
+  const rides = (p.rides || []).slice().sort((a, b) => b.at - a.at);
+  return `<button type="button" class="rv-back" data-ride-back>‹ Drivers</button>
+    ${cardHtml(key, p)}
+    <div class="ride-lbl" style="margin-top:6px">Rides together</div>
+    ${rides.map(r => rideRow({ key, p, r })).join('') || '<div class="muted small">None kept.</div>'}
+    <div class="settings-row-btns"><button class="btn" type="button" data-ride-forget="${esc(key)}">Forget this driver</button></div>`;
+}
+
 // ---------- map ----------
-async function loadLeaflet() {
-  if (window.L) return window.L;
+// Loaded once: two quick paints must not load it twice (a map from one copy
+// and a line from the other can't draw together).
+let leafletP = null;
+function loadLeaflet() {
+  if (window.L) return Promise.resolve(window.L);
+  if (leafletP) return leafletP;
   if (!document.querySelector('link[data-leaflet]')) {
     const css = document.createElement('link');
     css.rel = 'stylesheet'; css.href = './vendor/leaflet/leaflet.css'; css.dataset.leaflet = '1';
     document.head.appendChild(css);
   }
-  await new Promise((res, rej) => {
+  leafletP = new Promise((res, rej) => {
     const s = document.createElement('script');
-    s.src = './vendor/leaflet/leaflet.js'; s.onload = res; s.onerror = rej;
+    s.src = './vendor/leaflet/leaflet.js'; s.onload = () => res(window.L); s.onerror = (e) => { leafletP = null; rej(e); };
     document.head.appendChild(s);
   });
-  return window.L;
+  return leafletP;
 }
 async function mapInit() {
   const el = $('ride-map');
@@ -287,7 +389,7 @@ async function mapInit() {
     map._fitted = false;
   }
   // Opened in a sheet that was hidden a moment ago: measure again.
-  requestAnimationFrame(() => map?.invalidateSize());
+  requestAnimationFrame(() => { map?.invalidateSize(); setTimeout(paintLive, 350); });
   paintLive();
 }
 const dot = (cls, html = '') => L.divIcon({ className: '', iconSize: [26, 26], iconAnchor: [13, 13], html: `<div class="ride-pin ${cls}">${html}</div>` });
@@ -338,21 +440,46 @@ async function paintLive() {
     } catch {}
   }
   if (!route) { eta.innerHTML = `<span class="big">${km(from, to).toFixed(1)} km</span><span class="muted small">straight line · route unavailable</span>`; return; }
-  if (map && L) {
-    if (lyr.route) lyr.route.setLatLngs(route.line);
-    else lyr.route = L.polyline(route.line, { color: '#378ADD', weight: 5, opacity: .8 }).addTo(map);
-  }
+  // The map may not have its size yet (the sheet just opened): the line
+  // waits for it, and the times below are written either way.
+  try {
+    if (map && L) {
+      map.invalidateSize();
+      if (lyr.route) lyr.route.setLatLngs(route.line);
+      else if (map.getSize().x > 0) lyr.route = L.polyline(route.line, { color: '#378ADD', weight: 5, opacity: .8 }).addTo(map);
+    }
+  } catch (err) { console.warn('ride route line', err); }
   const arrive = Date.now() + route.s * 1000;
-  if (!inCar) {
-    eta.innerHTML = `<span class="big">${mins(route.s)}</span><span class="muted small">driver to you · ${route.km.toFixed(1)} km · ~${hm(arrive)}</span>`;
+  const where = ds === T3 ? 'Terminal 3' : 'home';
+  const reportPill = (t) => {
+    // Only for the duty this ride is for: report within the next 6 hours.
+    if (ds !== T3 || !ctx.report || ctx.report < Date.now() - 2 * 3600e3 || ctx.report > Date.now() + 6 * 3600e3) return '';
+    const spare = Math.round((ctx.report - t) / 60000);
+    return `<span class="ride-pill${spare < 15 ? ' warn' : ''}">${spare >= 0 ? `${spare} min before report` : `${-spare} min after report`}</span>`;
+  };
+  const block = (lbl, t, sub, pill = '') => `<div class="rv-eta"><span class="rv-eta-l">${lbl}</span><span class="big">${hm(t)}</span><span class="muted small">${sub}</span>${pill}</div>`;
+  if (inCar) {
+    eta.innerHTML = block(`At ${where}`, arrive, `${mins(route.s)} · ${route.km.toFixed(1)} km`, reportPill(arrive));
     return;
   }
-  let pill = '';
-  if (ds === T3 && ctx.report && ctx.report > Date.now() - 2 * 3600e3) {
-    const spare = Math.round((ctx.report - arrive) / 60000);
-    pill = `<span class="ride-pill${spare < 15 ? ' warn' : ''}">${spare >= 0 ? `${spare} min before report` : `${-spare} min after report`}</span>`;
+  // Waiting: the taxi to you, then the drive on from your place (worked out
+  // again every 5 minutes or when the destination changes).
+  let html = block('Taxi here', arrive, `in ${mins(route.s)} · ${route.km.toFixed(1)} km away`);
+  if (ds && me) {
+    const key = `${ds.lat},${ds.lng}`;
+    if (!onward || onward.to !== key || Date.now() - onward.at > 300000) {
+      try {
+        const j = await (await fetch(`https://router.project-osrm.org/route/v1/driving/${me.lng},${me.lat};${ds.lng},${ds.lat}?overview=false`)).json();
+        const rt = j.routes?.[0];
+        if (rt) onward = { s: rt.duration, km: rt.distance / 1000, at: Date.now(), to: key };
+      } catch {}
+    }
+    if (onward?.to === key) {
+      const at = arrive + 120000 + onward.s * 1000;          // 2 min to get in
+      html += block(`At ${where}`, at, `~${mins(onward.s)} drive after pickup`, reportPill(at));
+    }
   }
-  eta.innerHTML = `<span class="big">${hm(arrive)}</span><span class="muted small">arrive ${ds === T3 ? 'T3' : 'home'} · ${mins(route.s)} · ${route.km.toFixed(1)} km</span>${pill}`;
+  eta.innerHTML = html;
 }
 
 // ---------- events ----------
@@ -365,6 +492,9 @@ function wire() {
   body.addEventListener('click', async (e) => {
     const t = e.target.closest('button, a');
     if (!t) return;
+    if (t.dataset.rideView) { view = t.dataset.rideView; prof = ''; paint(); return; }
+    if (t.dataset.rideProf) { prof = t.dataset.rideProf; paint(); $('ride-body').scrollTop = 0; return; }
+    if (t.hasAttribute('data-ride-back')) { prof = ''; view = 'drivers'; paint(); return; }
     if (t.dataset.rideDir) {
       put(K.dir, { v: t.dataset.rideDir, until: Date.now() + 6 * 3600e3 });
       route = null; map && (map._fitted = false); paint(); return;
@@ -374,17 +504,43 @@ function wire() {
       try { const v = await navigator.clipboard.readText(); if ($('ride-link-in')) $('ride-link-in').value = v.trim(); } catch { toast('Paste with a long press'); }
       return;
     }
-    if (t.hasAttribute('data-ride-save')) {
-      const v = $('ride-link-in')?.value.trim() || '';
-      if (!/^https:\/\/webapps\.appbyweb\.net\/.+[?&]k=/.test(v)) { toast('That isn\'t a ride link'); return; }
-      setLink(v); last = null; inCar = false; route = null; paint(); poll(); return;
+    if (t.hasAttribute('data-ride-here')) {
+      const msg = $('ride-setup-msg');
+      msg.textContent = 'Getting your location…';
+      navigator.geolocation?.getCurrentPosition((pp) => {
+        setHome({ lat: pp.coords.latitude, lng: pp.coords.longitude, label: $('ride-home-in').value.trim() || 'Home (from GPS)' });
+        msg.textContent = `Home: ${getHome().label}`;
+      }, () => { msg.textContent = 'Location not available — type the address instead.'; }, { enableHighAccuracy: true, timeout: 20000 });
+      return;
     }
-    if (t.hasAttribute('data-ride-unlink')) { setLink(''); last = null; inCar = false; paint(); return; }
+    if (t.hasAttribute('data-ride-setup')) {
+      const v = $('ride-link-in')?.value.trim() || '';
+      if (v && !/^https:\/\/webapps\.appbyweb\.net\/.+[?&]k=/.test(v)) { toast('That isn\'t a ride link'); return; }
+      const msg = $('ride-setup-msg'), addr = $('ride-home-in')?.value.trim() || '';
+      if (addr && addr !== getHome()?.label) {
+        msg.textContent = 'Finding the address…';
+        const h = await geocode(addr);
+        if (!h) { msg.textContent = 'Address not found — try "street number, city", or use where you are now.'; return; }
+        setHome(h);
+      }
+      setLink(v); put(K.setup, true); last = null; inCar = false; route = null; view = 'now';
+      paint(); poll(); return;
+    }
     const all = drivers();
     if (t.dataset.rideStar) {
       const k = t.closest('[data-ride-key]')?.dataset.rideKey; if (!all[k]) return;
       const n = Number(t.dataset.rideStar);
       all[k].stars = all[k].stars === n ? 0 : n; saveDrivers(all); paint(); return;
+    }
+    if (t.dataset.rideEdit) {
+      // As on the crew page: a name of your own; empty goes back to the page's.
+      const k = t.dataset.rideEdit; if (!all[k]) return;
+      const nick = window.prompt(`Name for this driver${all[k].name ? `\n(the ride page says: ${all[k].name}; empty to use it)` : ''}`, all[k].nick || all[k].name || '');
+      if (nick === null) return;
+      all[k].nick = nick.trim() === all[k].name ? '' : nick.trim();
+      const pl = window.prompt('Car plate (empty to clear)', all[k].plate || '');
+      if (pl !== null) all[k].plate = pl.trim();
+      saveDrivers(all); paint(); return;
     }
     if (t.dataset.rideBlack) {
       const k = t.dataset.rideBlack; if (!all[k]) return;
@@ -392,8 +548,8 @@ function wire() {
     }
     if (t.dataset.rideForget) {
       const k = t.dataset.rideForget; if (!all[k]) return;
-      if (!confirm(`Forget ${all[k].name || 'this driver'}, with your stars, note and rides together?`)) return;
-      delete all[k]; saveDrivers(all); paint(); return;
+      if (!confirm(`Forget ${display(all[k])}, with your stars, note and rides together?`)) return;
+      delete all[k]; saveDrivers(all); prof = ''; view = 'drivers'; paint(); return;
     }
     if (t.dataset.rideReport) {
       if (!REPORT_URL) { toast('The report link isn\'t set up yet', 2400); return; }
@@ -406,6 +562,13 @@ function wire() {
     const all = drivers(); if (!all[k]) return;
     all[k].note = e.target.value; saveDrivers(all);
   });
+}
+
+async function geocode(addr) {
+  try {
+    const j = await (await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=il&q=${encodeURIComponent(addr)}`)).json();
+    return j[0] ? { lat: +j[0].lat, lng: +j[0].lon, label: addr } : null;
+  } catch { return null; }
 }
 
 // ---------- Settings → Ride ----------
@@ -430,13 +593,11 @@ export function paintSettings() {
     const addr = $('ride-set-home').value.trim();
     if (addr && addr !== h?.label) {
       $('ride-set-msg').textContent = 'Finding the address…';
-      try {
-        const j = await (await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=il&q=${encodeURIComponent(addr)}`)).json();
-        if (!j[0]) { $('ride-set-msg').textContent = 'Address not found — try "street number, city", or use where you are now.'; return; }
-        setHome({ lat: +j[0].lat, lng: +j[0].lon, label: addr });
-      } catch { $('ride-set-msg').textContent = 'No connection to find the address.'; return; }
+      const hh = await geocode(addr);
+      if (!hh) { $('ride-set-msg').textContent = 'Address not found — try "street number, city", or use where you are now.'; return; }
+      setHome(hh);
     }
-    paintSettings(); toast('Saved');
+    put(K.setup, true); paintSettings(); toast('Saved');
   };
   $('ride-set-here').onclick = () => {
     if (!navigator.geolocation) return;
