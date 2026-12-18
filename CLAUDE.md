@@ -26,7 +26,7 @@ A suite of vanilla-JS Progressive Web Apps for a 737 pilot, all served from one 
 Work on `sky-club`, merge to `main`. GitHub Pages serves `main`. The root `wrangler.jsonc` deploys the Cloudflare Worker (`flight-card-pwa/cloudflare-worker/taf-proxy.js`) automatically on push to `main` via the Cloudflare GitHub integration.
 
 - Live worker: `https://b737-asu-pwa.alonbrookstein.workers.dev` (referenced as `WORKER_BASE` in `flight-card-pwa/modules/proxy.js`). A stale duplicate exists at `b737-asu-pwa.zy7ps9scwm.workers.dev` in another Cloudflare account — never point `WORKER_BASE` at it.
-- The worker is API-only (CORS shim for aviationweather.gov + Google Calendar iCal, plus `/logbook/<token>` backed by the `LOGBOOK` KV namespace, and `/access/*`: Google Calendar access requests with a Web Push to the owner, `cloudflare-worker/access.js`). The PWAs themselves are served by GitHub Pages, never by the worker.
+- The worker is API-only (CORS shim for aviationweather.gov + Google Calendar iCal, plus `/logbook/<token>` backed by the `LOGBOOK` KV namespace, and `/access/*`: Google Calendar access requests with a Web Push to the owner, `cloudflare-worker/access.js`; and `/ride?u=<link>`: the crew-transport ride page (appbyweb host only) read for Flight Card's Ride window, `cloudflare-worker/ride.js` — nothing stored). The PWAs themselves are served by GitHub Pages, never by the worker.
 - After merging to main, verify with `scripts/check-deploy.sh` (checks every app's index/sw.js plus worker `/healthz` and `/taf`).
 
 ### Ship checklist (every app change)

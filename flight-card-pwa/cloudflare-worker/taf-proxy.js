@@ -101,6 +101,7 @@ const ADSB_FRESH_MS = 8 * 1000;
 const ADSB_STALE_MS = 5 * 60 * 1000;
 
 import { handleAccess } from './access.js';
+import { handleRide } from './ride.js';
 
 export default {
   async fetch(request, env) {
@@ -127,6 +128,11 @@ export default {
     // Google Calendar access requests + the owner's push (access.js).
     if (url.pathname.startsWith('/access/')) {
       return handleAccess(request, env, url, { json });
+    }
+
+    // The crew-transport ride page, read for the Ride window (ride.js).
+    if (url.pathname === '/ride') {
+      return handleRide(request, env, url, { json });
     }
 
     if (url.pathname === '/taf') {

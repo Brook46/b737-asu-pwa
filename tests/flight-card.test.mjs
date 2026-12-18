@@ -825,3 +825,27 @@ test('access push: aes128gcm payload decrypts, VAPID JWT verifies', async () => 
   const pk = await S.importKey('raw', a.unb64u(v.pub), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
   assert.ok(await S.verify({ name: 'ECDSA', hash: 'SHA-256' }, pk, a.unb64u(sg), te.encode(`${hd}.${cl}`)));
 });
+
+// Ride to the airport: the worker reads the ride page (synthetic HTML, never
+// a real ride), and the app picks the driver out of its lines.
+test('ride page and driver', async () => {
+  const w = await import('../flight-card-pwa/cloudflare-worker/ride.js');
+  assert.ok(w.rideUrl('https://webapps.appbyweb.net/VisaPass/1.0/index.php?k=ABCDEF123456'));
+  assert.equal(w.rideUrl('https://evil.example/VisaPass/1.0/index.php?k=ABCDEF123456'), null);
+  assert.equal(w.rideUrl('https://webapps.appbyweb.net/VisaPass/1.0/index.php?k=../x'), null);
+  const html = `<div id="bTop"><div><span>נהג: ישראל ישראלי</span></div></div>
+    <div id="bBottom"><div>טויוטה קורולה 11-222-33</div><a id="bBottomDrvPhone">050-0000000</a></div>
+    <div id="passengerPanel"><button>×</button><h3>נוסעים בנסיעה</h3><ul><li>נוסע א</li><li>נוסע ב</li></ul><button>סגור</button></div>
+    <script>window.passConfig = {"sD":{"trkID":"9","dvHS":"x","Token":"t"},"sR":{}};</script>`;
+  const p = w.parsePage(html);
+  assert.equal(p.active, true);
+  assert.equal(p.phone, '050-0000000');
+  assert.deepEqual(p.passengers, ['נוסע א', 'נוסע ב']);
+  const r = await import('../flight-card-pwa/modules/ride.js');
+  const d = r.driverFrom(p);
+  assert.equal(d.name, 'ישראל ישראלי');
+  assert.equal(d.plate, '11-222-33');
+  assert.match(d.car, /טויוטה קורולה/);
+  assert.equal(r.driverKey(d), 'p500000000');
+  assert.ok(Math.abs(r.km({ lat: 32, lng: 34.87 }, { lat: 32.1, lng: 34.87 }) - 11.1) < 0.1);
+});
