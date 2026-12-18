@@ -4,7 +4,7 @@
 // (/ride, cloudflare-worker/ride.js): driver, phone, the people in the car
 // and the taxi's position. Flight Card then draws it on a street map with the
 // time for the driver to reach you, and once you're in the car the time to
-// El Al Building 1 (against report) or home. Times come from a free route service
+// El Al Building 1 (against report) or home from Terminal 3. Times come from a free route service
 // (normal road speeds, no live traffic); Waze / Google Maps buttons open the
 // same trip with live traffic.
 //
@@ -12,12 +12,14 @@
 // goes there): the link, the home address, and every driver met with the
 // pilot's stars, note, blacklist and the rides together.
 
-import { WORKER_BASE } from './proxy.js?v=404';
-import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=404';
+import { WORKER_BASE } from './proxy.js?v=405';
+import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=405';
 
 const K = { link: 'fc.ride.link', home: 'fc.ride.home', drivers: 'fc.ride.drivers', dir: 'fc.ride.dir', setup: 'fc.ride.setup', traffic: 'fc.ride.tomtom' };
-// El Al Building 1 at Ben Gurion: where the crew taxi drops off and picks up.
-export const T3 = { lat: 31.99237, lng: 34.89410, label: 'El Al Building 1' };   // אל על מבנה 1 (OSM), the crew pickup / drop-off
+// To the airport the crew taxi drops you at El Al Building 1 (אל על מבנה 1,
+// OSM); from the airport it picks you up at Terminal 3 arrivals.
+export const ELAL = { lat: 31.99237, lng: 34.89410, label: 'El Al Building 1' };
+export const T3 = { lat: 32.0004, lng: 34.8707, label: 'Terminal 3' };
 // The report link for a driver: the pilot will supply it.
 const REPORT_URL = '';
 
@@ -118,7 +120,7 @@ function direction() {
 }
 function dest() {
   if (direction() === 'home') { const h = getHome(); return h ? { ...h, label: 'Home' } : null; }
-  return T3;
+  return ELAL;
 }
 
 function startGps() {
@@ -182,7 +184,7 @@ const avatar = (key, p, size = '') => `<span class="rv-av ${size}${p?.black ? ' 
 const plate = (s) => s ? `<span class="rv-plate"><i>IL</i>${esc(s)}</span>` : '';
 const stars = (n, key, big = '') => `<span class="rv-stars ${big}" data-ride-key="${esc(key)}">${[1, 2, 3, 4, 5].map(i =>
   `<button type="button" class="${i <= n ? 'on' : ''}" data-ride-star="${i}" aria-label="${i} star${i > 1 ? 's' : ''}">★</button>`).join('')}</span>`;
-const dirTxt = (d) => d === 'home' ? 'El Al → home' : 'Home → El Al';
+const dirTxt = (d) => d === 'home' ? 'T3 → home' : 'Home → El Al';
 const wkday = (t) => new Date(t).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Jerusalem' });
 
 // Every ride, newest first, with its driver.
@@ -399,7 +401,7 @@ async function mapInit() {
   try { L = await loadLeaflet(); } catch { el.innerHTML = '<p class="muted small">Map unavailable offline.</p>'; return; }
   if (map && map.getContainer() !== el) { map.remove(); map = null; lyr = {}; }
   if (!map) {
-    map = L.map(el, { zoomControl: false, attributionControl: true }).setView([T3.lat, T3.lng], 12);
+    map = L.map(el, { zoomControl: false, attributionControl: true }).setView([ELAL.lat, ELAL.lng], 12);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
     map._fitted = false;
   }
@@ -458,7 +460,7 @@ const trafficNote = (r) => r.live ? (r.delay >= 60 ? ` · <span class="rv-traf">
 
 // ---------- live: markers, routes, ETA ----------
 // Two legs: A, the taxi to where you're picked up (home on the way out,
-// El Al Building 1 on the way back), and B, the pickup to the destination, worked
+// Terminal 3 on the way back), and B, the pickup to the destination, worked
 // out even before the taxi shows, with up to three route options.
 function pickupPoint() {
   if (direction() === 'home') return T3;
@@ -493,7 +495,8 @@ async function paintLive1() {
     const home = getHome();
     set('me', me, dot('me'));
     set('taxi', pos, dot('taxi', `<i style="transform:rotate(${last?.pos?.dir || 0}deg)">▲</i>`));
-    set('t3', T3, dot('dest', 'LY'));
+    set('t3', T3, dot('dest', 'T3'));
+    set('elal', ELAL, dot('dest', 'LY'));
     set('home', home, dot('home', '⌂'));
     delete lyr.dest;
     // Lines: other options grey under, the chosen one blue, the taxi's way orange.
@@ -524,10 +527,10 @@ async function paintLive1() {
     g.href = `https://www.google.com/maps/dir/?api=1${bFrom ? `&origin=${bFrom.lat.toFixed(5)},${bFrom.lng.toFixed(5)}` : ''}&destination=${ds.lat.toFixed(5)},${ds.lng.toFixed(5)}&travelmode=driving`;
   }
 
-  const where = ds === T3 ? 'El Al Building 1' : 'home';
-  const from = direction() === 'home' ? 'El Al Building 1' : getHome() ? 'home' : 'here';
+  const where = ds === ELAL ? 'El Al Building 1' : 'home';
+  const from = direction() === 'home' ? 'Terminal 3' : getHome() ? 'home' : 'here';
   const reportPill = (t) => {
-    if (ds !== T3 || !ctx.report || ctx.report < Date.now() - 2 * 3600e3 || ctx.report > Date.now() + 6 * 3600e3) return '';
+    if (ds !== ELAL || !ctx.report || ctx.report < Date.now() - 2 * 3600e3 || ctx.report > Date.now() + 6 * 3600e3) return '';
     const spare = Math.round((ctx.report - t) / 60000);
     return `<span class="ride-pill${spare < 15 ? ' warn' : ''}">${spare >= 0 ? `${spare} min before report` : `${-spare} min after report`}</span>`;
   };
@@ -538,7 +541,7 @@ async function paintLive1() {
     else if (!bFrom) html = `<span class="muted small">Waiting for your location…</span>`;
     else {
       const pickAt = A ? Date.now() + A.s * 1000 : 0;
-      if (A) html += block('a', `Taxi at ${direction() === 'home' ? 'El Al Building 1' : 'pickup'}`, pickAt, `in ${mins(A.s)} · ${A.km.toFixed(1)} km${trafficNote(A)}`);
+      if (A) html += block('a', `Taxi at ${direction() === 'home' ? 'Terminal 3' : 'pickup'}`, pickAt, `in ${mins(A.s)} · ${A.km.toFixed(1)} km${trafficNote(A)}`);
       else if (!inCar && !pos) html += `<div class="rv-eta a muted small"><span class="rv-eta-l"><i></i>Taxi</span>Not on the way yet</div>`;
       if (B) {
         const at = inCar ? Date.now() + B.s * 1000 : A ? pickAt + 120000 + B.s * 1000 : Date.now() + B.s * 1000;
@@ -552,7 +555,7 @@ async function paintLive1() {
   // Route options for the trip.
   const ob = $('ride-opts');
   if (ob) ob.innerHTML = onward && onward.opts.length ? `
-    <div class="ride-lbl">${inCar ? 'Routes from here' : `Routes ${direction() === 'home' ? 'from El Al Building 1 home' : `from ${from} to El Al Building 1`}`}</div>
+    <div class="ride-lbl">${inCar ? 'Routes from here' : `Routes ${direction() === 'home' ? 'from Terminal 3 home' : `from ${from} to El Al Building 1`}`}</div>
     <div class="rv-opts">${onward.opts.map((o, i) => `
       <button type="button" class="rv-opt${i === onward.sel ? ' is-on' : ''}" data-ride-opt="${i}">
         <span class="rv-opt-t">${mins(o.s)}${i === 0 ? '<em>Fastest</em>' : `<small>+${mins(o.s - onward.opts[0].s)}</small>`}</span>
