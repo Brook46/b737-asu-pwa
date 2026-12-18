@@ -12,14 +12,18 @@
 // goes there): the link, the home address, and every driver met with the
 // pilot's stars, note, blacklist and the rides together.
 
-import { WORKER_BASE } from './proxy.js?v=401';
-import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=401';
+import { WORKER_BASE } from './proxy.js?v=402';
+import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=402';
 
-const K = { link: 'fc.ride.link', home: 'fc.ride.home', drivers: 'fc.ride.drivers', dir: 'fc.ride.dir', setup: 'fc.ride.setup' };
+const K = { link: 'fc.ride.link', home: 'fc.ride.home', drivers: 'fc.ride.drivers', dir: 'fc.ride.dir', setup: 'fc.ride.setup', traffic: 'fc.ride.tomtom' };
 // Ben Gurion Terminal 3, the departures drop-off.
 export const T3 = { lat: 32.0004, lng: 34.8707, label: 'Terminal 3' };
 // The report link for a driver: the pilot will supply it.
 const REPORT_URL = '';
+
+// App-style icons for the two navigation apps (drawn here, no logos copied).
+const ICON_WAZE = `<svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="9" fill="#33CCFF"/><path d="M21 9c6.6 0 11 4.6 11 10.3 0 4.2-2.4 7.4-6 9-1-1.6-3-1.8-4-.6h-5c-.8-1.4-3-1.6-4 .1-2.3-.7-3.8-2.2-4.4-4.1C7 23.4 7.5 21.6 8.9 21c-.2-6.3 4.6-12 12.1-12z" fill="#fff" stroke="#0E2A35" stroke-width="1.6" stroke-linejoin="round"/><circle cx="17.5" cy="17" r="1.5" fill="#0E2A35"/><circle cx="24.5" cy="17" r="1.5" fill="#0E2A35"/><path d="M17 21.5c2 2 6 2 8 0" fill="none" stroke="#0E2A35" stroke-width="1.6" stroke-linecap="round"/><circle cx="15" cy="29" r="2.6" fill="#0E2A35"/><circle cx="25.5" cy="29" r="2.6" fill="#0E2A35"/></svg>`;
+const ICON_GMAPS = `<svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="9" fill="#fff" stroke="#dadce0"/><path d="M0 26 26 0h5L0 31z" fill="#34A853" opacity=".25"/><path d="M14 40 40 14v6L20 40z" fill="#4285F4" opacity=".25"/><path d="M20 7c-5 0-9 3.9-9 8.8 0 6.4 9 16.2 9 16.2s9-9.8 9-16.2C29 10.9 25 7 20 7z" fill="#EA4335"/><path d="M20 7c-2.6 0-4.9 1-6.6 2.7l4.6 4.5c.5-.6 1.2-.9 2-.9V7z" fill="#4285F4"/><path d="M11 15.8c0 1.8.7 3.8 1.8 5.8l5.6-5.4a2.6 2.6 0 0 1-.4-2L13.4 9.7A8.6 8.6 0 0 0 11 15.8z" fill="#FBBC04"/><path d="M20 32s4.1-4.5 6.6-9.2L21.9 18c-.5.5-1.2.8-1.9.8-.6 0-1.2-.2-1.6-.6l-5.6 5.4C15.5 28 20 32 20 32z" fill="#34A853"/><circle cx="20" cy="15.8" r="3" fill="#fff"/></svg>`;
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -74,7 +78,7 @@ let ctx = {};               // { report, release, flight } from the app
 let last = null;            // the worker's last answer
 let me = null;              // { lat, lng, acc, at }
 let watchId = null, pollTm = 0, routeAt = 0, routeFrom = null, route = null;
-let onward = null;          // while waiting: your place → T3 / home, { s, km, at, to }
+let onward = null, spinUntil = 0;          // while waiting: your place → T3 / home, { s, km, at, to }
 let map = null, L = null, lyr = {};
 let inCar = false, wired = false, busy = false;
 
@@ -86,7 +90,17 @@ export async function open(context = {}) {
   startGps();
   poll();
 }
+function fullMap(on) {
+  const w = $('ride-mapwrap');
+  if (!w) return;
+  w.classList.toggle('is-full', on);
+  document.body.classList.toggle('rv-map-full', on);
+  const b = w.querySelector('[data-ride-full]');
+  if (b) { b.textContent = on ? '✕' : '⤢'; b.setAttribute('aria-label', on ? 'Close full screen' : 'Full screen'); }
+  if (map) { map._fitted = false; setTimeout(() => { map.invalidateSize(); paintLive(); }, 60); }
+}
 function close() {
+  fullMap(false);
   hideOverlay('ride-overlay');
   clearTimeout(pollTm); pollTm = 0;
   if (watchId != null) { navigator.geolocation?.clearWatch(watchId); watchId = null; }
@@ -115,9 +129,10 @@ function startGps() {
   }, () => {}, { enableHighAccuracy: true, maximumAge: 15000, timeout: 30000 });
 }
 
-async function poll() {
+async function poll(force = false) {
   clearTimeout(pollTm);
   if (!isOpen()) return;
+  if (force) while (busy) await new Promise(r => setTimeout(r, 150));
   const link = getLink();
   if (!link) { paint(); return; }
   if (!document.hidden && !busy) {
@@ -198,7 +213,7 @@ function paint() {
         <button type="button" class="vs-btn" data-ride-view="rides">Rides</button>
         <button type="button" class="vs-btn" data-ride-view="drivers">Drivers</button>
       </div>
-      <div id="ride-now"><div id="ride-top"></div><div class="rv-mapwrap"><div id="ride-map" class="ride-map"></div><div id="ride-eta" class="ride-eta"></div></div><div id="ride-info"></div></div>
+      <div id="ride-now"><div id="ride-top"></div><div class="rv-mapwrap" id="ride-mapwrap"><div id="ride-map" class="ride-map"></div><div id="ride-eta" class="ride-eta"></div><div class="rv-mapbtns"><button type="button" class="rv-mapbtn" data-ride-full aria-label="Full screen">⤢</button></div></div><div id="ride-info"></div></div>
       <div id="ride-list"></div>`;
   }
   body.querySelectorAll('[data-ride-view]').forEach(b => b.classList.toggle('is-on', b.dataset.rideView === (prof ? 'drivers' : view)));
@@ -245,9 +260,9 @@ function paintNow() {
     ? `<div class="rv-empty">No ride link. Add it in <b>Settings → Ride</b>.</div>`
     : `${!ds ? `<p class="muted small">Add your home address in Settings → Ride for the way home.</p>` : ''}
     <div class="ride-nav">
-      <a class="rv-act" id="ride-waze" target="_blank" rel="noopener"><span>🧭</span>Waze</a>
-      <a class="rv-act" id="ride-gmaps" target="_blank" rel="noopener"><span>🗺️</span>Google Maps</a>
-      <button class="rv-act" type="button" data-ride-refresh><span>↻</span>Refresh</button>
+      <a class="rv-act rv-app" id="ride-waze" target="_blank" rel="noopener">${ICON_WAZE}Waze</a>
+      <a class="rv-act rv-app" id="ride-gmaps" target="_blank" rel="noopener">${ICON_GMAPS}Google Maps</a>
+      ${(() => { const on = busy || Date.now() < spinUntil; return `<button class="rv-act${on ? ' is-spin' : ''}" type="button" data-ride-refresh><span class="rv-spin">↻</span>${on ? 'Refreshing…' : 'Refresh'}</button>`; })()}
     </div>
     ${statusHtml(r)}
     ${d ? cardHtml(key, p || { ...d, rides: [] }, true) : ''}
@@ -388,11 +403,46 @@ async function mapInit() {
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
     map._fitted = false;
   }
+  // Live traffic colours on the roads, with the pilot's TomTom key.
+  const tk = trafficKey();
+  if (tk && !lyr.flow) {
+    lyr.flow = L.tileLayer(`https://api.tomtom.com/traffic/map/4/tile/flow/relative0/{z}/{x}/{y}.png?key=${encodeURIComponent(tk)}`, { maxZoom: 19, opacity: .8, attribution: 'Traffic © TomTom' }).addTo(map);
+  } else if (!tk && lyr.flow) { map.removeLayer(lyr.flow); delete lyr.flow;
+  }
   // Opened in a sheet that was hidden a moment ago: measure again.
   requestAnimationFrame(() => { map?.invalidateSize(); setTimeout(paintLive, 350); });
   paintLive();
 }
 const dot = (cls, html = '') => L.divIcon({ className: '', iconSize: [26, 26], iconAnchor: [13, 13], html: `<div class="ride-pin ${cls}">${html}</div>` });
+
+// ---------- routing ----------
+// With the pilot's own TomTom key (Settings → Ride): live traffic, straight
+// from the iPad to TomTom. Without one, or if TomTom fails: the free OSRM
+// route at normal road speeds.
+export function trafficKey() { return get(K.traffic, ''); }
+async function routeBetween(from, to, full = true) {
+  const key = trafficKey();
+  if (key) {
+    try {
+      const u = `https://api.tomtom.com/routing/1/calculateRoute/${from.lat},${from.lng}:${to.lat},${to.lng}/json?key=${encodeURIComponent(key)}&traffic=true&travelMode=car&routeType=fastest${full ? '' : '&routeRepresentation=summaryOnly'}`;
+      const r = await fetch(u);
+      if (r.ok) {
+        const rt = (await r.json()).routes?.[0];
+        if (rt) return {
+          s: rt.summary.travelTimeInSeconds, km: rt.summary.lengthInMeters / 1000,
+          delay: rt.summary.trafficDelayInSeconds || 0, live: true,
+          line: full ? rt.legs.flatMap(l => l.points.map(p => [p.latitude, p.longitude])) : null,
+        };
+      } else trafficErr = r.status;
+    } catch { trafficErr = 'offline'; }
+  }
+  const j = await (await fetch(`https://router.project-osrm.org/route/v1/driving/${from.lng},${from.lat};${to.lng},${to.lat}?overview=${full ? 'full&geometries=geojson' : 'false'}`)).json();
+  const rt = j.routes?.[0];
+  if (!rt) return null;
+  return { s: rt.duration, km: rt.distance / 1000, delay: 0, live: false, line: full ? rt.geometry.coordinates.map(([x, y]) => [y, x]) : null };
+}
+let trafficErr = null;
+const trafficNote = (r) => r.live ? (r.delay >= 60 ? ` · <span class="rv-traf">+${mins(r.delay)} traffic</span>` : ' · <span class="rv-traf ok">live traffic</span>') : '';
 
 // ---------- live: markers, route, ETA ----------
 async function paintLive() {
@@ -433,10 +483,8 @@ async function paintLive() {
   if (!route || Date.now() - routeAt > 60000 || !routeFrom || km(routeFrom, from) > 0.3 || route.to !== `${to.lat},${to.lng}`) {
     routeAt = Date.now(); routeFrom = from;
     try {
-      const u = `https://router.project-osrm.org/route/v1/driving/${from.lng},${from.lat};${to.lng},${to.lat}?overview=full&geometries=geojson`;
-      const j = await (await fetch(u)).json();
-      const rt = j.routes?.[0];
-      if (rt) route = { s: rt.duration, km: rt.distance / 1000, line: rt.geometry.coordinates.map(([x, y]) => [y, x]), to: `${to.lat},${to.lng}` };
+      const rt = await routeBetween(from, to, true);
+      if (rt) route = { ...rt, to: `${to.lat},${to.lng}` };
     } catch {}
   }
   if (!route) { eta.innerHTML = `<span class="big">${km(from, to).toFixed(1)} km</span><span class="muted small">straight line · route unavailable</span>`; return; }
@@ -459,26 +507,26 @@ async function paintLive() {
   };
   const block = (lbl, t, sub, pill = '') => `<div class="rv-eta"><span class="rv-eta-l">${lbl}</span><span class="big">${hm(t)}</span><span class="muted small">${sub}</span>${pill}</div>`;
   if (inCar) {
-    eta.innerHTML = block(`At ${where}`, arrive, `${mins(route.s)} · ${route.km.toFixed(1)} km`, reportPill(arrive));
+    eta.innerHTML = block(`At ${where}`, arrive, `${mins(route.s)} · ${route.km.toFixed(1)} km${trafficNote(route)}`, reportPill(arrive));
     return;
   }
   // Waiting: the taxi to you, then the drive on from your place (worked out
   // again every 5 minutes or when the destination changes).
-  let html = block('Taxi here', arrive, `in ${mins(route.s)} · ${route.km.toFixed(1)} km away`);
+  let html = block('Taxi here', arrive, `in ${mins(route.s)} · ${route.km.toFixed(1)} km away${trafficNote(route)}`);
   if (ds && me) {
     const key = `${ds.lat},${ds.lng}`;
     if (!onward || onward.to !== key || Date.now() - onward.at > 300000) {
       try {
-        const j = await (await fetch(`https://router.project-osrm.org/route/v1/driving/${me.lng},${me.lat};${ds.lng},${ds.lat}?overview=false`)).json();
-        const rt = j.routes?.[0];
-        if (rt) onward = { s: rt.duration, km: rt.distance / 1000, at: Date.now(), to: key };
+        const rt = await routeBetween(me, ds, false);
+        if (rt) onward = { ...rt, at: Date.now(), to: key };
       } catch {}
     }
     if (onward?.to === key) {
       const at = arrive + 120000 + onward.s * 1000;          // 2 min to get in
-      html += block(`At ${where}`, at, `~${mins(onward.s)} drive after pickup`, reportPill(at));
+      html += block(`At ${where}`, at, `~${mins(onward.s)} drive after pickup${trafficNote(onward)}`, reportPill(at));
     }
   }
+  if (trafficKey() && trafficErr && !route.live) html += `<div class="rv-eta-warn">Live traffic unavailable (${esc(String(trafficErr))}) — normal road speeds</div>`;
   eta.innerHTML = html;
 }
 
@@ -499,7 +547,20 @@ function wire() {
       put(K.dir, { v: t.dataset.rideDir, until: Date.now() + 6 * 3600e3 });
       route = null; map && (map._fitted = false); paint(); return;
     }
-    if (t.hasAttribute('data-ride-refresh')) { route = null; map && (map._fitted = false); poll(); return; }
+    if (t.hasAttribute('data-ride-refresh')) {
+      if (t.classList.contains('is-spin')) return;
+      const t0 = Date.now(); spinUntil = t0 + 800;
+      t.classList.add('is-spin'); t.lastChild.textContent = 'Refreshing…';
+      route = null; onward = null; map && (map._fitted = false);
+      await poll(true);
+      // At least one full turn, so a quick answer still shows it happened.
+      setTimeout(() => {
+        const b = document.querySelector('#ride-body [data-ride-refresh]');
+        if (b) { b.classList.remove('is-spin'); b.lastChild.textContent = 'Refresh'; }
+      }, Math.max(0, 800 - (Date.now() - t0)));
+      return;
+    }
+    if (t.hasAttribute('data-ride-full')) { fullMap(!$('ride-mapwrap').classList.contains('is-full')); return; }
     if (t.hasAttribute('data-ride-paste')) {
       try { const v = await navigator.clipboard.readText(); if ($('ride-link-in')) $('ride-link-in').value = v.trim(); } catch { toast('Paste with a long press'); }
       return;
@@ -582,6 +643,9 @@ export function paintSettings() {
     <label class="muted small" for="ride-set-home">Home address, for the way back</label>
     <input id="ride-set-home" class="cal-url" type="text" value="${esc(h?.label || '')}" placeholder="Street, number, city" autocomplete="street-address" />
     <p class="muted small" id="ride-set-msg">${h ? `Saved: ${esc(h.label)}` : 'Not set'}</p>
+    <label class="muted small" for="ride-set-traffic">Live traffic — your own free TomTom key (optional)</label>
+    <input id="ride-set-traffic" class="cal-url" type="text" value="${esc(trafficKey())}" placeholder="Paste the key from developer.tomtom.com" autocomplete="off" autocapitalize="off" spellcheck="false" />
+    <p class="muted small">${trafficKey() ? 'Times and road colours include live traffic. The key stays on this iPad (and in your backup); routes go straight to TomTom.' : 'Without a key, times use normal road speeds; Waze and Google Maps still show live traffic.'}</p>
     <div class="settings-row-btns">
       <button class="btn primary" type="button" id="ride-set-save">Save</button>
       <button class="btn" type="button" id="ride-set-here">Home = where I am now</button>
@@ -590,6 +654,9 @@ export function paintSettings() {
     const v = $('ride-set-link').value.trim();
     if (v && !/^https:\/\/webapps\.appbyweb\.net\/.+[?&]k=/.test(v)) { toast('That isn\'t a ride link'); return; }
     setLink(v);
+    put(K.traffic, $('ride-set-traffic').value.trim());
+    route = null; onward = null; trafficErr = null;
+    if (map && lyr.flow) { map.removeLayer(lyr.flow); delete lyr.flow; }
     const addr = $('ride-set-home').value.trim();
     if (addr && addr !== h?.label) {
       $('ride-set-msg').textContent = 'Finding the address…';

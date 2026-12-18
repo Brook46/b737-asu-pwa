@@ -6161,3 +6161,25 @@ summary.ride-lbl { cursor: pointer; }
 .rv-eta-l { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--fg-mute); }
 .rv-eta .big { font-size: 26px; }
 .rv-eta .ride-pill { align-self: flex-start; margin-top: 3px; }
+
+/* Ride v3: app icons, spinning refresh, full-screen map, live traffic */
+.rv-act.rv-app svg { width: 30px; height: 30px; border-radius: 7px; box-shadow: 0 1px 3px rgba(0,0,0,.18); }
+.rv-spin { display: inline-block; transform-origin: 50% 55%; }
+.rv-act.is-spin { opacity: .85; pointer-events: none; }
+.rv-act.is-spin .rv-spin { animation: rv-spin .8s linear infinite; }
+@keyframes rv-spin { to { transform: rotate(360deg); } }
+.rv-mapbtns { position: absolute; top: 10px; right: 10px; z-index: 500; display: flex; flex-direction: column; gap: 6px; }
+.rv-mapbtn { width: 40px; height: 40px; border-radius: 12px; border: 0; background: var(--bg-elev, #fff); color: var(--fg); font-size: 20px; font-weight: 700; box-shadow: 0 2px 8px rgba(0,0,0,.22); cursor: pointer; }
+.rv-mapwrap.is-full { position: fixed; inset: 0; z-index: 10050; background: var(--bg); }
+.rv-mapwrap.is-full .ride-map { height: 100%; border-radius: 0; }
+.rv-mapwrap.is-full .rv-mapbtns { top: calc(env(safe-area-inset-top, 0px) + 12px); right: 12px; }
+.rv-mapwrap.is-full .ride-eta { bottom: calc(env(safe-area-inset-bottom, 0px) + 16px); }
+body.rv-map-full .ride-sheet { transform: none !important; }
+.rv-traf { color: var(--warn, #c77700); font-weight: 600; }
+.rv-traf.ok { color: var(--good); }
+.rv-eta-warn { flex-basis: 100%; font-size: 11px; color: var(--warn, #c77700); }
+@media (max-width: 520px) {
+  .rv-eta + .rv-eta { padding-left: 0; border-left: 0; padding-top: 6px; border-top: 1px solid var(--line); }
+  .rv-mapwrap .ride-eta { flex-direction: column; gap: 6px; }
+  .rv-eta .big { font-size: 22px; }
+}
