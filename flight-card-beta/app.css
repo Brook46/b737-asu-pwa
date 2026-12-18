@@ -6183,3 +6183,18 @@ body.rv-map-full .ride-sheet { transform: none !important; }
   .rv-mapwrap .ride-eta { flex-direction: column; gap: 6px; }
   .rv-eta .big { font-size: 22px; }
 }
+
+/* Ride v4: both legs + route options */
+.ride-pin.home { background: #6E56CF; font-size: 14px; }
+.ride-pin.taxi { background: #E8590C; }
+.rv-eta-l { display: flex; align-items: center; gap: 5px; }
+.rv-eta-l i { width: 10px; height: 4px; border-radius: 2px; background: #1E6FD9; }
+.rv-eta.a .rv-eta-l i { background: repeating-linear-gradient(90deg, #E8590C 0 3px, transparent 3px 6px); }
+.rv-opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.rv-opt { text-align: left; display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 14px; border: 2px solid transparent; background: var(--bg-sunk); color: var(--fg); cursor: pointer; font: inherit; }
+.rv-opt.is-on { border-color: #1E6FD9; background: color-mix(in srgb, #1E6FD9 10%, var(--bg)); }
+.rv-opt-t { font-size: 20px; font-weight: 800; display: flex; align-items: baseline; gap: 8px; }
+.rv-opt-t em { font-style: normal; font-size: 11px; font-weight: 700; color: var(--good); text-transform: uppercase; letter-spacing: .04em; }
+.rv-opt-t small { font-size: 12px; font-weight: 600; color: var(--fg-mute); }
+.rv-opt-s { font-size: 12px; color: var(--fg-mute); }
+#ride-opts:empty { display: none; }
