@@ -9,9 +9,9 @@
 //   history:  [ same shape as current, latest first, capped to HISTORY_MAX ]
 // }
 
-import { flipName } from './roster.js?v=405';
-import { dateTs, legTs } from './dates.js?v=405';
-import { CREW_KEYS, CREW_FIELDS, EXTRA_CPT_KEYS, EXTRA_FO_KEYS, CABIN_KEYS, intoSlots } from './crew.js?v=405';
+import { flipName } from './roster.js?v=406';
+import { dateTs, legTs } from './dates.js?v=406';
+import { CREW_KEYS, CREW_FIELDS, EXTRA_CPT_KEYS, EXTRA_FO_KEYS, CABIN_KEYS, intoSlots } from './crew.js?v=406';
 // The relief-pilot slots before v18 (see the v18 migration).
 const RELIEF_KEYS = ['rp1', 'rp2', 'rp3'];
 
@@ -1309,6 +1309,8 @@ export function appendLegs(newLegs) {
     }
     // Remember whom the roster named in each seat, so a later hand edit can
     // tell a roster swap from the same roster re-synced (mergeLeg).
+    const freshTail = String(fresh.tail || fresh.dataCard.tail || '').trim().toUpperCase();
+    if (freshTail) fresh.rosterTail = freshTail;
     if (CREW_KEYS.some(k => String(fresh[k] || fresh.dataCard[k] || '').trim())) {
       fresh.rosterCrew = Object.fromEntries(CREW_KEYS.map(k => [k, String(fresh[k] || fresh.dataCard[k] || '')]));
     }
@@ -1410,6 +1412,19 @@ function mergeLeg(target, source) {
   // Fields the pilot typed by hand (target.pinned, see setDataField) are
   // left exactly as typed.
   const pinned = (target.pinned && typeof target.pinned === 'object') ? target.pinned : {};
+  // Tail: the last change wins. A tail typed by hand stays while the roster
+  // keeps the tail it had then (rosterTail); when the roster changes the
+  // aircraft after that, the roster's is the newer change — it wins and the
+  // pin goes. (A leg from before rosterTail keeps its edit this once.)
+  const tailIn = String(source.tail || (source.dataCard && source.dataCard.tail) || '').trim().toUpperCase();
+  if (tailIn) {
+    if (pinned.tail && target.rosterTail && target.rosterTail !== tailIn) {
+      delete pinned.tail;
+      if (target.dataCard) target.dataCard.tail = tailIn;
+    }
+    target.rosterTail = tailIn;
+    if (target.pinned && !Object.keys(target.pinned).length) delete target.pinned;
+  }
   for (const k of ['flight','tail','dep','arr','flight_time','ctot',
                    'dep_date','dep_time','arr_date','arr_time','dep_year','arr_year',
                    ...CREW_FIELDS]) {
