@@ -849,3 +849,24 @@ test('ride page and driver', async () => {
   assert.equal(r.driverKey(d), 'p500000000');
   assert.ok(Math.abs(r.km({ lat: 32, lng: 34.87 }, { lat: 32.1, lng: 34.87 }) - 11.1) < 0.1);
 });
+
+// v406 — aircraft change: a tail typed by hand stays through re-syncs of the
+// same roster, but when the roster changes the aircraft after it, the newer
+// (roster) change wins; a later hand edit wins again.
+test('tail: the last change wins', async () => {
+  localStorage.clear();
+  const st = await import(M + 'storage.js?v406');
+  const leg = (tail) => ({ flight: '315', dep: 'TLV', arr: 'LCA', dep_date: '20.12', dep_time: '09:00',
+    arr_date: '20.12', arr_time: '10:00', dep_year: '2026', arr_year: '2026', tail, dataCard: { tail } });
+  st.appendLegs([leg('4X-EKA')]);
+  st.setLegIndex(0);
+  st.setDataField('tail', '4X-EKB');                       // typed by hand
+  st.appendLegs([leg('4X-EKA')]);                          // same roster re-synced
+  assert.equal(st.getLegs()[0].tail, '4X-EKB');
+  st.appendLegs([leg('4X-EKC')]);                          // roster changed the aircraft
+  assert.equal(st.getLegs()[0].tail, '4X-EKC');
+  assert.equal(st.getCurrent().dataCard.tail, '4X-EKC');
+  st.setDataField('tail', '4X-EKD');                       // hand edit again
+  st.appendLegs([leg('4X-EKC')]);
+  assert.equal(st.getLegs()[0].tail, '4X-EKD');
+});
