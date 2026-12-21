@@ -12,8 +12,8 @@
 // goes there): the link, the home address, and every driver met with the
 // pilot's stars, note, blacklist and the rides together.
 
-import { WORKER_BASE } from './proxy.js?v=417';
-import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=417';
+import { WORKER_BASE } from './proxy.js?v=418';
+import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=418';
 
 const K = { link: 'fc.ride.link', home: 'fc.ride.home', drivers: 'fc.ride.drivers', dir: 'fc.ride.dir', setup: 'fc.ride.setup', traffic: 'fc.ride.tomtom', src: 'fc.ride.src', gkey: 'fc.ride.gkey' };
 // To the airport the crew taxi drops you at El Al Building 1 (אל על מבנה 1,
@@ -140,6 +140,8 @@ let inCar = false, wired = false, busy = false;
 
 export async function open(context = {}) {
   ctx = context;
+  put(K.src, 'google');                 // Google's map first, each time
+  embedKey = '';
   wire();
   showOverlay('ride-overlay'); raiseOverlay('ride-overlay');
   paint();
@@ -721,7 +723,7 @@ async function paintLive1() {
   // Route options for the trip.
   const ob = $('ride-opts');
   // On Google's map Google shows its own route choices: ours only on Map.
-  if (ob) ob.innerHTML = opts.length && get(K.src, 'map') !== 'google' ? `
+  if (ob) ob.innerHTML = opts.length && get(K.src, 'google') !== 'google' ? `
     <div class="ride-lbl">${inCar ? 'Routes from here' : `Routes ${direction() === 'home' ? 'from Terminal 3 home' : `from ${from} to El Al Building 1`}`}</div>
     <div class="rv-opts">${opts.map((o, i) => `
       <button type="button" class="rv-opt${i === onward.sel ? ' is-on' : ''}" data-ride-opt="${i}">
@@ -740,8 +742,8 @@ let embedKey = '', embedAt = 0, embedPts = {};
 const ll = (p) => `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`;
 function paintEmbed(pts) {
   embedPts = pts || {};
-  let src = get(K.src, 'map');
-  if (src !== 'google') src = 'map';
+  let src = get(K.src, 'google');
+  if (src !== 'map') src = 'google';
   const f = $('ride-embed'), m = $('ride-map');
   document.querySelectorAll('[data-ride-src]').forEach(b => b.classList.toggle('is-on', b.dataset.rideSrc === src));
   if (!f || !m) return;
@@ -753,7 +755,8 @@ function paintEmbed(pts) {
   if (!from || !to) return;
   const r = (p) => `${(p.lat * 250).toFixed(0)},${(p.lng * 250).toFixed(0)}`;
   const key = `${coming ? 't' : 'd'}|${r(from)}|${r(to)}`;
-  if (key === embedKey || (embedKey && key.split('|')[0] === embedKey.split('|')[0] && Date.now() - embedAt < 45000)) return;
+  const [k0, , k2] = key.split('|'), [e0, , e2] = embedKey.split('|');
+  if (key === embedKey || (coming && k0 === e0 && k2 === e2 && Date.now() - embedAt < 45000)) return;
   embedKey = key; embedAt = Date.now();
   f.src = `https://maps.google.com/maps?saddr=${ll(from)}&daddr=${ll(to)}&dirflg=d&output=embed`;
 }
@@ -773,7 +776,7 @@ function wire() {
     if (t.hasAttribute('data-ride-back')) { prof = ''; view = 'drivers'; paint(); return; }
     if (t.dataset.rideDir) {
       put(K.dir, { v: t.dataset.rideDir, until: Date.now() + 6 * 3600e3 });
-      route = null; onward = null; map && (map._fitted = false); paint(); return;
+      route = null; onward = null; map && (map._fitted = false); embedKey = ''; paint(); return;
     }
     if (t.hasAttribute('data-ride-refresh')) {
       if (t.classList.contains('is-spin')) return;
