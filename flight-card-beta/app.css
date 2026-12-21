@@ -6240,3 +6240,11 @@ body.rv-map-full .ride-sheet { transform: none !important; }
 .rv-tbicon .rv-taxi-svg { width: 13px; height: 23px; filter: drop-shadow(0 1px 1px rgba(0,0,0,.25)); }
 .rv-tb-n { position: absolute; top: 0; right: -9px; min-width: 15px; height: 15px; padding: 0 3px; box-sizing: border-box; border-radius: 8px; background: #1E6FD9; color: #fff; font: 800 9.5px/15px system-ui; text-align: center; border: 1px solid var(--bg, #fff); }
 .tab.rv-tb-live > span:last-child { color: #D9650C; font-weight: 700; font-variant-numeric: tabular-nums; }
+/* v414: Map / Google / Waze on the Ride map. */
+.rv-embed { position: absolute; inset: 0; width: 100%; border: 0; background: var(--bg-sunk); }
+.rv-embed[hidden] { display: none; }
+.rv-mapsrc { position: absolute; left: 50%; transform: translateX(-50%); bottom: 26px; z-index: 600; display: grid; grid-template-columns: repeat(3, auto); box-shadow: 0 2px 8px rgba(0,0,0,.22); }
+.rv-mapsrc .vs-btn { padding: 6px 12px; font-size: 13px; }
+.rv-mapwrap.is-full .rv-mapsrc { bottom: calc(env(safe-area-inset-bottom, 0px) + 20px); }
+.rv-mapsrc { background: var(--bg, #fff); border-radius: 12px; padding: 3px; gap: 2px; }
+.rv-mapsrc .vs-btn { border-radius: 9px; }
