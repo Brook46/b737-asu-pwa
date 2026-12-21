@@ -6199,3 +6199,24 @@ body.rv-map-full .ride-sheet { transform: none !important; }
 .rv-opt-t small { font-size: 12px; font-weight: 600; color: var(--fg-mute); }
 .rv-opt-s { font-size: 12px; color: var(--fg-mute); }
 #ride-opts:empty { display: none; }
+
+/* Ride v5: the summary card above the map (no longer over it), traffic on
+   every time, Hebrew chips read right to left. */
+.rv-sum { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border-radius: 18px; background: var(--bg-sunk); }
+.rv-sum[hidden], .rv-sum:empty { display: none; }
+.rv-sum-main { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; }
+.rv-sum-when { display: flex; flex-direction: column; line-height: 1.05; }
+.rv-sum-l { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--fg-mute); }
+.rv-sum-t { font-size: 34px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.rv-sum .ride-pill { font-size: 13.5px; padding: 4px 11px; }
+.rv-sum-sub { font-size: 13.5px; color: var(--fg-mute); }
+.rv-sum-taxi { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 14px; }
+.rv-sum-taxi .muted { font-size: 13px; }
+.rv-sum-taxi .rv-traf { font-size: 13px; }
+.rv-sum i { display: inline-block; flex: none; width: 14px; height: 4px; border-radius: 2px; background: #1E6FD9; align-self: center; }
+.rv-sum i.a { background: repeating-linear-gradient(90deg, #E8590C 0 3px, transparent 3px 6px); }
+.rv-sum-note { font-size: 11.5px; color: var(--fg-mute); }
+.rv-sum-empty { font-size: 14px; color: var(--fg-mute); }
+.rv-chip { white-space: nowrap; }
+.rv-chips { gap: 6px 8px; }
+.ride-dir { align-self: stretch; display: grid; grid-template-columns: 1fr 1fr; }

@@ -44,8 +44,10 @@ const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 export function textLines(html) {
   return String(html || '')
     .replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, '')
-    .replace(/<br\s*\/?>|<\/(div|p|li|tr|h\d|section|span|td|a|button)>/gi, '\n')
-    .replace(/<[^>]+>/g, '')
+    // Inline formatting joins; every other tag ends a line (the page glues
+    // its panel title, "no passengers" and Close into one run otherwise).
+    .replace(/<\/?(b|strong|em|u|small|bdi|font|sub|sup)\b[^>]*>/gi, '')
+    .replace(/<[^>]+>/g, '\n')
     .replace(/&(#\d+|#x[0-9a-f]+|\w+);/gi, (s, e) => e[0] === '#'
       ? String.fromCodePoint(e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : +e.slice(1))
       : ENT[e.toLowerCase()] ?? s)

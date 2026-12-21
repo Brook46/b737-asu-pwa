@@ -870,3 +870,19 @@ test('tail: the last change wins', async () => {
   st.appendLegs([leg('4X-EKC')]);
   assert.equal(st.getLegs()[0].tail, '4X-EKD');
 });
+
+// v409 — Ride: the passenger panel came glued into one run ("× נוסעים
+// בנסיעה לא נמצאו נוסעים להצגה סגור" as one chip); and times without a
+// TomTom key take the usual traffic for the hour.
+test('ride: passengers apart, usual traffic', async () => {
+  const w = await import('../flight-card-pwa/cloudflare-worker/ride.js');
+  const html = `<div id="passengerPanel"><label>×</label><label>נוסעים בנסיעה</label><label>דנה לוי</label><label>רון <b>כץ</b></label><label>סגור</label></div>`;
+  assert.deepEqual(w.parsePage(html).passengers, ['דנה לוי', 'רון כץ']);
+  const r = await import('../flight-card-pwa/modules/ride.js');
+  assert.deepEqual(r.cleanPassengers(['×נוסעים בנסיעהלא נמצאו נוסעים להצגהסגור']), []);
+  assert.deepEqual(r.cleanPassengers(['×נוסעים בנסיעהדנה לויסגור']), ['דנה לוי']);
+  // Sunday 08:00 Israel (05:00Z in winter) is rush hour; Saturday 04:00 is free.
+  const sun8 = Date.UTC(2026, 11, 20, 6, 0), sat4 = Date.UTC(2026, 11, 19, 2, 0);
+  assert.ok(r.usualTraffic(sun8) > 1.6, String(r.usualTraffic(sun8)));
+  assert.ok(r.usualTraffic(sat4) < 1.15);
+});

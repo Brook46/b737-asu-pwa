@@ -12,8 +12,8 @@
 // goes there): the link, the home address, and every driver met with the
 // pilot's stars, note, blacklist and the rides together.
 
-import { WORKER_BASE } from './proxy.js?v=408';
-import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=408';
+import { WORKER_BASE } from './proxy.js?v=409';
+import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=409';
 
 const K = { link: 'fc.ride.link', home: 'fc.ride.home', drivers: 'fc.ride.drivers', dir: 'fc.ride.dir', setup: 'fc.ride.setup', traffic: 'fc.ride.tomtom' };
 // To the airport the crew taxi drops you at El Al Building 1 (אל על מבנה 1,
@@ -70,6 +70,40 @@ export function driverFrom(r) {
   const phone = String(r.phone || '').replace(/[^0-9+]/g, '');
   return { name, car, plate, phone };
 }
+// The ride page's passenger panel → names only: its title, "no passengers",
+// × and Close are dropped even when they come glued to a name.
+const NOISE = /×|נוסעים בנסיעה|לא נמצאו נוסעים להצגה|סגור|\bclose\b/gi;
+export function cleanPassengers(list) {
+  return (list || []).flatMap(x => String(x).split(NOISE))
+    .map(x => x.replace(/\s+/g, ' ').trim()).filter(x => x.length > 1);
+}
+
+// Usual traffic in central Israel (Ayalon, Route 1, 4, 6 into Ben Gurion),
+// as a factor on the free-flow time, by local weekday and hour: Sunday to
+// Thursday rush hours, a light Friday morning, Saturday free until the
+// evening rush back. Used when there's no live traffic (no TomTom key).
+const RUSH = {
+  work: [1.1,1.1,1.1,1.1,1.1,1.15,1.3,1.6,1.8,1.55,1.35,1.3,1.3,1.35,1.45,1.65,1.8,1.8,1.6,1.4,1.25,1.15,1.1,1.1],
+  fri:  [1.1,1.1,1.1,1.1,1.1,1.1,1.1,1.15,1.25,1.35,1.4,1.4,1.35,1.25,1.15,1.1,1.1,1.1,1.1,1.1,1.15,1.15,1.1,1.1],
+  sat:  [1.1,1.1,1.1,1.1,1.1,1.1,1.1,1.1,1.1,1.1,1.1,1.1,1.1,1.1,1.1,1.1,1.15,1.2,1.3,1.4,1.4,1.3,1.2,1.1],
+};
+export function usualTraffic(t) {
+  const f = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jerusalem', weekday: 'short', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(new Date(t));
+  const v = (k) => f.find(x => x.type === k)?.value;
+  const wd = v('weekday'), h = (+v('hour') % 24) + (+v('minute')) / 60;
+  const tbl = wd === 'Fri' ? RUSH.fri : wd === 'Sat' ? RUSH.sat : RUSH.work;
+  const i = Math.floor(h), k = h - i;
+  return tbl[i] + (tbl[(i + 1) % 24] - tbl[i]) * k;
+}
+// A route option's time at a departure time: live as TomTom gives it, or the
+// free-flow time with the usual traffic for that hour.
+function timed(o, t) {
+  if (!o) return null;
+  if (o.live) return { ...o, t: o.s, extra: o.delay || 0, kind: 'live' };
+  const tt = o.s * usualTraffic(t);
+  return { ...o, t: tt, extra: tt - o.s, kind: 'usual' };
+}
+
 export function driverKey(d) {
   const p = String(d.phone || '').replace(/\D/g, '').slice(-9);
   return p.length >= 9 ? 'p' + p : d.name ? 'n' + d.name.toLowerCase() : '';
@@ -168,7 +202,8 @@ function remember(r) {
   Object.assign(p, Object.fromEntries(Object.entries(d).filter(([, v]) => v)));
   const trk = r.trk || getLink();
   const snap = { dir: direction(), name: d.name || p.name, car: d.car || p.car, plate: d.plate || p.plate };
-  if (r.passengers?.length) snap.with = r.passengers.slice(0, 8);
+  const pp = cleanPassengers(r.passengers);
+  if (pp.length) snap.with = pp.slice(0, 8);
   const ride = p.rides.find(x => x.trk === trk);
   if (!ride) p.rides.push({ trk, at: Date.now(), flight: ctx.flight || '', with: [], ...snap });
   else Object.assign(ride, snap);
@@ -215,7 +250,7 @@ function paint() {
         <button type="button" class="vs-btn" data-ride-view="rides">Rides</button>
         <button type="button" class="vs-btn" data-ride-view="drivers">Drivers</button>
       </div>
-      <div id="ride-now"><div id="ride-top"></div><div class="rv-mapwrap" id="ride-mapwrap"><div id="ride-map" class="ride-map"></div><div id="ride-eta" class="ride-eta"></div><div class="rv-mapbtns"><button type="button" class="rv-mapbtn" data-ride-full aria-label="Full screen">⤢</button></div></div><div id="ride-opts" class="rv-sec"></div><div id="ride-info"></div></div>
+      <div id="ride-now"><div id="ride-top"></div><div id="ride-eta" class="rv-sum"></div><div class="rv-mapwrap" id="ride-mapwrap"><div id="ride-map" class="ride-map"></div><div class="rv-mapbtns"><button type="button" class="rv-mapbtn" data-ride-full aria-label="Full screen">⤢</button></div></div><div id="ride-opts" class="rv-sec"></div><div id="ride-info"></div></div>
       <div id="ride-list"></div>`;
   }
   body.querySelectorAll('[data-ride-view]').forEach(b => b.classList.toggle('is-on', b.dataset.rideView === (prof ? 'drivers' : view)));
@@ -252,11 +287,13 @@ function paintNow() {
   const p = key ? drivers()[key] : null;
   const dir = direction(), ds = dest();
   $('ride-map').parentElement.hidden = !link;
+  $('ride-eta').hidden = !link;
+  const pp = cleanPassengers(r?.passengers);
   top.innerHTML = `
     ${p?.black ? `<div class="ride-black">⛔ Blacklisted driver: ${esc(display(p))}${p.note ? ` — ${esc(p.note)}` : ''}</div>` : ''}
     <div class="ride-dir view-switch">
       <button type="button" class="vs-btn${dir === 't3' ? ' is-on' : ''}" data-ride-dir="t3">To El Al Bldg 1</button>
-      <button type="button" class="vs-btn${dir === 'home' ? ' is-on' : ''}" data-ride-dir="home">Home</button>
+      <button type="button" class="vs-btn${dir === 'home' ? ' is-on' : ''}" data-ride-dir="home">T3 → Home</button>
     </div>`;
   info.innerHTML = !link
     ? `<div class="rv-empty">No ride link. Add it in <b>Settings → Ride</b>.</div>`
@@ -268,11 +305,11 @@ function paintNow() {
     </div>
     ${statusHtml(r)}
     ${d ? cardHtml(key, p || { ...d, rides: [] }, true) : ''}
-    ${r?.passengers?.length ? `<div class="rv-sec"><div class="ride-lbl">In the car</div><div class="rv-chips">${r.passengers.map(s => `<span class="rv-chip">${esc(s)}</span>`).join('')}</div></div>` : ''}
-    <details class="rv-sec ride-raw"><summary>From the ride page</summary>
+    ${pp.length ? `<div class="rv-sec"><div class="ride-lbl">In the car with you</div><div class="rv-chips">${pp.map(s => `<span class="rv-chip" dir="auto">${esc(s)}</span>`).join('')}</div></div>` : ''}
+    ${!r?.active ? '' : `<details class="rv-sec ride-raw"><summary>From the ride page</summary>
       <p class="muted small">What the ride page shows, as read. If the driver's name or car is wrong, send me this.</p>
       <pre>${esc([...(r?.title || []), '—', ...(r?.top || []), '—', ...(r?.bottom || []), '—', `phone ${r?.phone || ''}`, `pos ${JSON.stringify(r?.pos || null)}`].join('\n'))}</pre>
-    </details>`;
+    </details>`}`;
   mapInit();
 }
 
@@ -456,7 +493,6 @@ async function leg(cur, from, to, maxAge) {
   return cur && cur.to === k ? cur : null;
 }
 let trafficErr = null;
-const trafficNote = (r) => r.live ? (r.delay >= 60 ? ` · <span class="rv-traf">+${mins(r.delay)} traffic</span>` : ' · <span class="rv-traf ok">live traffic</span>') : '';
 
 // ---------- live: markers, routes, ETA ----------
 // Two legs: A, the taxi to where you're picked up (home on the way out,
@@ -529,38 +565,57 @@ async function paintLive1() {
 
   const where = ds === ELAL ? 'El Al Building 1' : 'home';
   const from = direction() === 'home' ? 'Terminal 3' : getHome() ? 'home' : 'here';
+  const now = Date.now();
+  // Times with traffic: the taxi's way from now, the trip from when it starts.
+  const tA = timed(A, now);
+  const pickAt = tA ? now + tA.t * 1000 : 0;
+  const startB = inCar ? now : tA ? pickAt + 120000 : now;
+  const opts = (onward?.opts || []).map(o => timed(o, startB));
+  const tB = onward ? opts[onward.sel] : null;
+  const fastest = opts.length ? Math.min(...opts.map(o => o.t)) : 0;
+  const trafTxt = (o) => !o ? '' : o.extra >= 120
+    ? `<span class="rv-traf">${o.kind === 'live' ? 'traffic' : 'usual traffic'} +${mins(o.extra)}</span>`
+    : `<span class="rv-traf ok">${o.kind === 'live' ? 'live traffic, light' : 'light traffic'}</span>`;
   const reportPill = (t) => {
-    if (ds !== ELAL || !ctx.report || ctx.report < Date.now() - 2 * 3600e3 || ctx.report > Date.now() + 6 * 3600e3) return '';
+    if (ds !== ELAL || !ctx.report || ctx.report < now - 2 * 3600e3 || ctx.report > now + 6 * 3600e3) return '';
     const spare = Math.round((ctx.report - t) / 60000);
     return `<span class="ride-pill${spare < 15 ? ' warn' : ''}">${spare >= 0 ? `${spare} min before report` : `${-spare} min after report`}</span>`;
   };
-  const block = (cls, lbl, t, sub, pill = '') => `<div class="rv-eta ${cls}"><span class="rv-eta-l"><i></i>${lbl}</span><span class="big">${hm(t)}</span><span class="muted small">${sub}</span>${pill}</div>`;
   let html = '';
   if (eta) {
-    if (!ds) html = `<span class="muted small">Add your home address in Settings → Ride.</span>`;
-    else if (!bFrom) html = `<span class="muted small">Waiting for your location…</span>`;
+    if (!ds) html = `<div class="rv-sum-empty">Add your home address in Settings → Ride.</div>`;
+    else if (!bFrom) html = `<div class="rv-sum-empty">Waiting for your location…</div>`;
     else {
-      const pickAt = A ? Date.now() + A.s * 1000 : 0;
-      if (A) html += block('a', `Taxi at ${direction() === 'home' ? 'Terminal 3' : 'pickup'}`, pickAt, `in ${mins(A.s)} · ${A.km.toFixed(1)} km${trafficNote(A)}`);
-      else if (!inCar && !pos) html += `<div class="rv-eta a muted small"><span class="rv-eta-l"><i></i>Taxi</span>Not on the way yet</div>`;
-      if (B) {
-        const at = inCar ? Date.now() + B.s * 1000 : A ? pickAt + 120000 + B.s * 1000 : Date.now() + B.s * 1000;
-        const sub = inCar ? `${mins(B.s)} · ${B.km.toFixed(1)} km` : A ? `${mins(B.s)} drive after pickup` : `${mins(B.s)} from ${from} if you leave now`;
-        html += block('b', `At ${where}`, at, sub + trafficNote(B), reportPill(at));
+      if (tB) {
+        const at = startB + tB.t * 1000;
+        const sub = inCar ? `${mins(tB.t)} to go · ${tB.km.toFixed(1)} km`
+          : tA ? `${mins(tB.t)} drive after pickup · ${tB.km.toFixed(1)} km`
+          : `Leave ${from} now · ${mins(tB.t)} · ${tB.km.toFixed(1)} km`;
+        html += `<div class="rv-sum-main">
+            <div class="rv-sum-when"><span class="rv-sum-l"><i class="b"></i>At ${where}</span><span class="rv-sum-t">${hm(at)}</span></div>
+            ${reportPill(at)}
+          </div>
+          <div class="rv-sum-sub">${sub} · ${trafTxt(tB)}</div>`;
       }
-      if (trafficKey() && trafficErr && !(B?.live)) html += `<div class="rv-eta-warn">Live traffic unavailable (${esc(String(trafficErr))}) — normal road speeds</div>`;
+      const taxi = inCar ? `<b>In the taxi</b><span class="muted">on the way to ${where}</span>`
+        : tA ? `<b>Taxi at ${direction() === 'home' ? 'Terminal 3' : 'pickup'} ${hm(pickAt)}</b><span class="muted">in ${mins(tA.t)} · ${tA.km.toFixed(1)} km</span>${trafTxt(tA)}`
+        : last?.active && !pos ? `<b>Driver assigned</b><span class="muted">no position yet</span>`
+        : `<b>Taxi not on the way yet</b><span class="muted">times are if you leave now</span>`;
+      html += `<div class="rv-sum-taxi"><i class="a"></i>${taxi}</div>`;
+      if (trafficKey() && trafficErr && !(tB?.kind === 'live')) html += `<div class="rv-eta-warn">Live traffic unavailable (${esc(String(trafficErr))}) — usual traffic for the hour</div>`;
+      else if (!trafficKey()) html += `<div class="rv-sum-note">Traffic: the usual for ${new Date(startB).toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'Asia/Jerusalem' })} at ${hm(startB)}. For live traffic add a free TomTom key in Settings → Ride.</div>`;
     }
     eta.innerHTML = html;
   }
   // Route options for the trip.
   const ob = $('ride-opts');
-  if (ob) ob.innerHTML = onward && onward.opts.length ? `
+  if (ob) ob.innerHTML = opts.length ? `
     <div class="ride-lbl">${inCar ? 'Routes from here' : `Routes ${direction() === 'home' ? 'from Terminal 3 home' : `from ${from} to El Al Building 1`}`}</div>
-    <div class="rv-opts">${onward.opts.map((o, i) => `
+    <div class="rv-opts">${opts.map((o, i) => `
       <button type="button" class="rv-opt${i === onward.sel ? ' is-on' : ''}" data-ride-opt="${i}">
-        <span class="rv-opt-t">${mins(o.s)}${i === 0 ? '<em>Fastest</em>' : `<small>+${mins(o.s - onward.opts[0].s)}</small>`}</span>
+        <span class="rv-opt-t">${mins(o.t)}${o.t === fastest ? '<em>Fastest</em>' : `<small>+${mins(o.t - fastest)}</small>`}</span>
         <span class="rv-opt-s">${o.km.toFixed(1)} km${o.via ? ` · via <bdi>${esc(o.via)}</bdi>` : ''}</span>
-        ${o.live ? `<span class="rv-opt-s ${o.delay >= 60 ? 'rv-traf' : 'rv-traf ok'}">${o.delay >= 60 ? `+${mins(o.delay)} traffic` : 'traffic light'}</span>` : ''}
+        <span class="rv-opt-s">${trafTxt(o)}</span>
       </button>`).join('')}</div>` : '';
 }
 
