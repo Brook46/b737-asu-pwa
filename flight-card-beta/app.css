@@ -6311,3 +6311,13 @@ p.pu-note { margin: -6px 18px 14px; font-size: 13px; color: var(--fg-mute); }
 .pu-row b { font-weight: 400; color: var(--fg-mute); font-variant-numeric: tabular-nums; }
 .pu-del { display: block; width: calc(100% - 32px); margin: 0 16px 16px; padding: 12px; border: 0; border-radius: 10px; background: var(--bg-elev); color: var(--danger); font: inherit; font-size: 17px; cursor: pointer; }
 .pu-btns { display: flex; gap: 8px; justify-content: flex-end; }
+/* v429 — endless drums, dates, local on the left */
+.pw-item { opacity: 0; }
+.pw-col { overscroll-behavior: contain; touch-action: pan-y; }
+.pw-z { display: flex; flex-direction: column; align-items: center; gap: 2px; width: auto; min-width: 18px; }
+.pw-z em, .pw-local em { font-style: normal; font-size: 11px; font-weight: 700; color: #F27A1A; white-space: nowrap; }
+.pw-local em:empty, .pw-z em:empty { display: none; }
+.pu-day { color: #F27A1A; font-weight: 700; }
+#pu-lead.is-bad { color: var(--danger); }
+.pw.is-bad .pw-band { background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.02)), rgba(255,59,48,.18); }
+.pu-row b { text-align: right; }
