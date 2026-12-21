@@ -12,8 +12,8 @@
 // goes there): the link, the home address, and every driver met with the
 // pilot's stars, note, blacklist and the rides together.
 
-import { WORKER_BASE } from './proxy.js?v=414';
-import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=414';
+import { WORKER_BASE } from './proxy.js?v=415';
+import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=415';
 
 const K = { link: 'fc.ride.link', home: 'fc.ride.home', drivers: 'fc.ride.drivers', dir: 'fc.ride.dir', setup: 'fc.ride.setup', traffic: 'fc.ride.tomtom', src: 'fc.ride.src' };
 // To the airport the crew taxi drops you at El Al Building 1 (אל על מבנה 1,
@@ -309,7 +309,7 @@ function paint() {
         <button type="button" class="vs-btn" data-ride-view="rides">Rides</button>
         <button type="button" class="vs-btn" data-ride-view="drivers">Drivers</button>
       </div>
-      <div id="ride-now"><div id="ride-top"></div><div id="ride-eta" class="rv-sum"></div><div class="rv-mapwrap" id="ride-mapwrap"><div id="ride-map" class="ride-map"></div><iframe id="ride-embed" class="ride-map rv-embed" title="Live map" hidden referrerpolicy="no-referrer-when-downgrade" allow="geolocation"></iframe><div class="rv-mapsrc view-switch" role="tablist"><button type="button" class="vs-btn" data-ride-src="map">Map</button><button type="button" class="vs-btn" data-ride-src="google">Google</button><button type="button" class="vs-btn" data-ride-src="waze">Waze</button></div><div class="rv-mapbtns"><button type="button" class="rv-mapbtn" data-ride-full aria-label="Full screen">⤢</button></div></div><div id="ride-opts" class="rv-sec"></div><div id="ride-info"></div></div>
+      <div id="ride-now"><div id="ride-top"></div><div id="ride-eta" class="rv-sum"></div><div class="rv-mapwrap" id="ride-mapwrap"><div id="ride-map" class="ride-map"></div><iframe id="ride-embed" class="ride-map rv-embed" title="Live map" hidden referrerpolicy="no-referrer-when-downgrade" allow="geolocation"></iframe><div class="rv-mapsrc view-switch" role="tablist"><button type="button" class="vs-btn" data-ride-src="map">Map</button><button type="button" class="vs-btn" data-ride-src="google">Google</button></div><div class="rv-mapbtns"><button type="button" class="rv-mapbtn" data-ride-full aria-label="Full screen">⤢</button></div></div><div id="ride-opts" class="rv-sec"></div><div id="ride-info"></div></div>
       <div id="ride-list"></div>`;
   }
   body.querySelectorAll('[data-ride-view]').forEach(b => b.classList.toggle('is-on', b.dataset.rideView === (prof ? 'drivers' : view)));
@@ -697,38 +697,32 @@ async function paintLive1() {
       </button>`).join('')}</div>` : '';
 }
 
-// ---------- Google / Waze inside the window ----------
-// Google's own route map (with its live-traffic time) or Waze's live
-// traffic map, in the window instead of handing off to the app. Neither
-// needs a key; neither can show the taxi, so Map stays the default. Loaded
-// again only when an end moves 300 m (or the taxi 1 km), not every poll.
-let embedKey = '', embedPts = {};
+// ---------- Google inside the window ----------
+// Google's own route map, by car only, with its live-traffic time, in the
+// window instead of handing off to the app (no key). Google can't take our
+// own marker, so the taxi is the route's start while it comes to you (where
+// it is, and Google's time to reach you); then the trip to the destination.
+// Loaded again when an end moves ~400 m, at most every 45 s.
+let embedKey = '', embedAt = 0, embedPts = {};
 const ll = (p) => `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`;
 function paintEmbed(pts) {
   embedPts = pts || {};
-  const src = get(K.src, 'map'), f = $('ride-embed'), m = $('ride-map');
+  let src = get(K.src, 'map');
+  if (src !== 'google') src = 'map';
+  const f = $('ride-embed'), m = $('ride-map');
   document.querySelectorAll('[data-ride-src]').forEach(b => b.classList.toggle('is-on', b.dataset.rideSrc === src));
   if (!f || !m) return;
   f.hidden = src === 'map'; m.style.visibility = src === 'map' ? '' : 'hidden';
   if (src === 'map') return;
-  const { pos, bFrom, ds } = embedPts;
-  const r3 = (p) => p ? `${(p.lat * 300).toFixed(0)},${(p.lng * 300).toFixed(0)}` : '';
-  const r1 = (p) => p ? `${(p.lat * 100).toFixed(0)},${(p.lng * 100).toFixed(0)}` : '';
-  let url = '', key = '';
-  if (src === 'google') {
-    // The trip itself (pickup → destination, or from here once in the car),
-    // with Google's live-traffic time. The embed ignores stops in between.
-    const from = bFrom;
-    if (!from || !ds) return;
-    url = `https://maps.google.com/maps?saddr=${ll(from)}&daddr=${ll(ds)}&output=embed`;
-    key = `g|${r3(from)}|${r3(ds)}`;
-  } else {
-    const c = pos || (bFrom && ds ? { lat: (bFrom.lat + ds.lat) / 2, lng: (bFrom.lng + ds.lng) / 2 } : bFrom || ds);
-    if (!c) return;
-    url = `https://embed.waze.com/iframe?zoom=${pos ? 14 : 11}&lat=${c.lat.toFixed(5)}&lon=${c.lng.toFixed(5)}${pos ? '&pin=1' : ''}`;
-    key = `w|${pos ? r1(c) : 'mid'}`;
-  }
-  if (key !== embedKey) { embedKey = key; f.src = url; }
+  const { pos, pu, bFrom, ds, inCar } = embedPts;
+  const coming = !inCar && pos && pu;
+  const from = coming ? pos : bFrom, to = coming ? pu : ds;
+  if (!from || !to) return;
+  const r = (p) => `${(p.lat * 250).toFixed(0)},${(p.lng * 250).toFixed(0)}`;
+  const key = `${coming ? 't' : 'd'}|${r(from)}|${r(to)}`;
+  if (key === embedKey || (embedKey && key.split('|')[0] === embedKey.split('|')[0] && Date.now() - embedAt < 45000)) return;
+  embedKey = key; embedAt = Date.now();
+  f.src = `https://maps.google.com/maps?saddr=${ll(from)}&daddr=${ll(to)}&dirflg=d&output=embed`;
 }
 
 // ---------- events ----------

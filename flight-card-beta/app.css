@@ -6243,7 +6243,7 @@ body.rv-map-full .ride-sheet { transform: none !important; }
 /* v414: Map / Google / Waze on the Ride map. */
 .rv-embed { position: absolute; inset: 0; width: 100%; border: 0; background: var(--bg-sunk); }
 .rv-embed[hidden] { display: none; }
-.rv-mapsrc { position: absolute; left: 50%; transform: translateX(-50%); bottom: 26px; z-index: 600; display: grid; grid-template-columns: repeat(3, auto); box-shadow: 0 2px 8px rgba(0,0,0,.22); }
+.rv-mapsrc { position: absolute; left: 50%; transform: translateX(-50%); bottom: 26px; z-index: 600; display: grid; grid-template-columns: repeat(2, auto); box-shadow: 0 2px 8px rgba(0,0,0,.22); }
 .rv-mapsrc .vs-btn { padding: 6px 12px; font-size: 13px; }
 .rv-mapwrap.is-full .rv-mapsrc { bottom: calc(env(safe-area-inset-bottom, 0px) + 20px); }
 .rv-mapsrc { background: var(--bg, #fff); border-radius: 12px; padding: 3px; gap: 2px; }
