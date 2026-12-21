@@ -6248,3 +6248,4 @@ body.rv-map-full .ride-sheet { transform: none !important; }
 .rv-mapwrap.is-full .rv-mapsrc { bottom: calc(env(safe-area-inset-bottom, 0px) + 20px); }
 .rv-mapsrc { background: var(--bg, #fff); border-radius: 12px; padding: 3px; gap: 2px; }
 .rv-mapsrc .vs-btn { border-radius: 9px; }
+.ride-nav { grid-template-columns: repeat(2, 1fr); }

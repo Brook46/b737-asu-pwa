@@ -12,8 +12,8 @@
 // goes there): the link, the home address, and every driver met with the
 // pilot's stars, note, blacklist and the rides together.
 
-import { WORKER_BASE } from './proxy.js?v=416';
-import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=416';
+import { WORKER_BASE } from './proxy.js?v=417';
+import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=417';
 
 const K = { link: 'fc.ride.link', home: 'fc.ride.home', drivers: 'fc.ride.drivers', dir: 'fc.ride.dir', setup: 'fc.ride.setup', traffic: 'fc.ride.tomtom', src: 'fc.ride.src', gkey: 'fc.ride.gkey' };
 // To the airport the crew taxi drops you at El Al Building 1 (אל על מבנה 1,
@@ -24,7 +24,6 @@ export const T3 = { lat: 32.0004, lng: 34.8707, label: 'Terminal 3' };
 const REPORT_URL = '';
 
 // App-style icons for the two navigation apps (drawn here, no logos copied).
-const ICON_WAZE = `<svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="9" fill="#33CCFF"/><path d="M21 9c6.6 0 11 4.6 11 10.3 0 4.2-2.4 7.4-6 9-1-1.6-3-1.8-4-.6h-5c-.8-1.4-3-1.6-4 .1-2.3-.7-3.8-2.2-4.4-4.1C7 23.4 7.5 21.6 8.9 21c-.2-6.3 4.6-12 12.1-12z" fill="#fff" stroke="#0E2A35" stroke-width="1.6" stroke-linejoin="round"/><circle cx="17.5" cy="17" r="1.5" fill="#0E2A35"/><circle cx="24.5" cy="17" r="1.5" fill="#0E2A35"/><path d="M17 21.5c2 2 6 2 8 0" fill="none" stroke="#0E2A35" stroke-width="1.6" stroke-linecap="round"/><circle cx="15" cy="29" r="2.6" fill="#0E2A35"/><circle cx="25.5" cy="29" r="2.6" fill="#0E2A35"/></svg>`;
 const ICON_GMAPS = `<svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="9" fill="#fff" stroke="#dadce0"/><path d="M0 26 26 0h5L0 31z" fill="#34A853" opacity=".25"/><path d="M14 40 40 14v6L20 40z" fill="#4285F4" opacity=".25"/><path d="M20 7c-5 0-9 3.9-9 8.8 0 6.4 9 16.2 9 16.2s9-9.8 9-16.2C29 10.9 25 7 20 7z" fill="#EA4335"/><path d="M20 7c-2.6 0-4.9 1-6.6 2.7l4.6 4.5c.5-.6 1.2-.9 2-.9V7z" fill="#4285F4"/><path d="M11 15.8c0 1.8.7 3.8 1.8 5.8l5.6-5.4a2.6 2.6 0 0 1-.4-2L13.4 9.7A8.6 8.6 0 0 0 11 15.8z" fill="#FBBC04"/><path d="M20 32s4.1-4.5 6.6-9.2L21.9 18c-.5.5-1.2.8-1.9.8-.6 0-1.2-.2-1.6-.6l-5.6 5.4C15.5 28 20 32 20 32z" fill="#34A853"/><circle cx="20" cy="15.8" r="3" fill="#fff"/></svg>`;
 
 // The taxi seen from above, nose up (rotated to its heading on the map):
@@ -358,7 +357,6 @@ function paintNow() {
     ? `<div class="rv-empty">No ride link. Add it in <b>Settings → Ride</b>.</div>`
     : `${!ds ? `<p class="muted small">Add your home address in Settings → Ride for the way home.</p>` : ''}
     <div class="ride-nav">
-      <a class="rv-act rv-app" id="ride-waze" target="_blank" rel="noopener">${ICON_WAZE}Waze</a>
       <a class="rv-act rv-app" id="ride-gmaps" target="_blank" rel="noopener">${ICON_GMAPS}Google Maps</a>
       ${(() => { const on = busy || Date.now() < spinUntil; return `<button class="rv-act${on ? ' is-spin' : ''}" type="button" data-ride-refresh><span class="rv-spin">↻</span>${on ? 'Refreshing…' : 'Refresh'}</button>`; })()}
     </div>
@@ -669,10 +667,9 @@ async function paintLive1() {
       else if (pts.length) map.setView(pts[0], 14);
     }
   }
-  // Waze / Google Maps: the trip itself, with their live traffic.
-  const w = $('ride-waze'), g = $('ride-gmaps');
-  if (ds && w && g) {
-    w.href = `https://waze.com/ul?ll=${ds.lat.toFixed(5)},${ds.lng.toFixed(5)}&navigate=yes`;
+  // Google Maps (the app): the trip itself, with its live traffic.
+  const g = $('ride-gmaps');
+  if (ds && g) {
     g.href = `https://www.google.com/maps/dir/?api=1${bFrom ? `&origin=${bFrom.lat.toFixed(5)},${bFrom.lng.toFixed(5)}` : ''}&destination=${ds.lat.toFixed(5)},${ds.lng.toFixed(5)}&travelmode=driving`;
   }
 
@@ -723,7 +720,8 @@ async function paintLive1() {
   }
   // Route options for the trip.
   const ob = $('ride-opts');
-  if (ob) ob.innerHTML = opts.length ? `
+  // On Google's map Google shows its own route choices: ours only on Map.
+  if (ob) ob.innerHTML = opts.length && get(K.src, 'map') !== 'google' ? `
     <div class="ride-lbl">${inCar ? 'Routes from here' : `Routes ${direction() === 'home' ? 'from Terminal 3 home' : `from ${from} to El Al Building 1`}`}</div>
     <div class="rv-opts">${opts.map((o, i) => `
       <button type="button" class="rv-opt${i === onward.sel ? ' is-on' : ''}" data-ride-opt="${i}">
@@ -781,7 +779,7 @@ function wire() {
       if (t.classList.contains('is-spin')) return;
       const t0 = Date.now(); spinUntil = t0 + 800;
       t.classList.add('is-spin'); t.lastChild.textContent = 'Refreshing…';
-      route = null; onward = null; map && (map._fitted = false);
+      route = null; onward = null; map && (map._fitted = false); embedKey = '';
       await poll(true);
       // At least one full turn, so a quick answer still shows it happened.
       setTimeout(() => {
@@ -791,7 +789,7 @@ function wire() {
       return;
     }
     if (t.dataset.rideOpt != null && onward) { onward.sel = +t.dataset.rideOpt; paintLive(); return; }
-    if (t.dataset.rideSrc) { put(K.src, t.dataset.rideSrc); embedKey = ''; paintEmbed(embedPts); if (t.dataset.rideSrc === 'map' && map) setTimeout(() => { map.invalidateSize(); paintLive(); }, 60); return; }
+    if (t.dataset.rideSrc) { put(K.src, t.dataset.rideSrc); embedKey = ''; paintEmbed(embedPts); paintLive(); if (t.dataset.rideSrc === 'map' && map) setTimeout(() => { map.invalidateSize(); paintLive(); }, 60); return; }
     if (t.hasAttribute('data-ride-full')) { fullMap(!$('ride-mapwrap').classList.contains('is-full')); return; }
     if (t.hasAttribute('data-ride-paste')) {
       try { const v = await navigator.clipboard.readText(); if ($('ride-link-in')) $('ride-link-in').value = v.trim(); } catch { toast('Paste with a long press'); }
