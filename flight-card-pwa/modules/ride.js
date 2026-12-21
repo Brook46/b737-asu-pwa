@@ -12,8 +12,9 @@
 // goes there): the link, the home address, and every driver met with the
 // pilot's stars, note, blacklist and the rides together.
 
-import { WORKER_BASE } from './proxy.js?v=419';
-import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=419';
+import { WORKER_BASE } from './proxy.js?v=430';
+import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=430';
+import { lt as puLt } from './pickup-alarm.js?v=430';
 
 const K = { link: 'fc.ride.link', home: 'fc.ride.home', drivers: 'fc.ride.drivers', dir: 'fc.ride.dir', setup: 'fc.ride.setup', traffic: 'fc.ride.tomtom', src: 'fc.ride.src', gkey: 'fc.ride.gkey' };
 // To the airport the crew taxi drops you at El Al Building 1 (אל על מבנה 1,
@@ -701,6 +702,12 @@ async function paintLive1() {
     return `<span class="ride-pill${spare < 15 ? ' warn' : ''}">${spare >= 0 ? `${spare} min before report` : `${-spare} min after report`}</span>`;
   };
   let html = '';
+  // The roster's pickup for this direction (Israel time).
+  const rpu = direction() === 'home' ? ctx.pickupHome : ctx.pickup;
+  if (rpu && rpu > now - 3 * 3600e3) {
+    html += `<div class="rv-sum-pu"><span class="rv-sum-l">${direction() === 'home' ? 'Home pickup' : 'Pickup'} from the roster</span>
+      <b>${puLt(rpu)}</b><span class="muted">Israel time</span></div>`;
+  }
   if (eta) {
     if (!ds) html = `<div class="rv-sum-empty">Add your home address in Settings → Ride.</div>`;
     else if (!bFrom) html = `<div class="rv-sum-empty">Waiting for your location…</div>`;

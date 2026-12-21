@@ -13,11 +13,11 @@
 // PWA side — the description's "Slip details (UTC)" line is the source
 // of truth for each leg's dep/arr times.
 
-import { parseIcal } from './ical.js?v=419';
-import { parseRoster } from './roster.js?v=419';
-import { WORKER_BASE } from './proxy.js?v=419';
-import { eventToDuty, mergeRuns, icalToMs } from './duties.js?v=419';
-import * as gapi from './gcal-api.js?v=419';
+import { parseIcal } from './ical.js?v=430';
+import { parseRoster } from './roster.js?v=430';
+import { WORKER_BASE } from './proxy.js?v=430';
+import { eventToDuty, mergeRuns, icalToMs } from './duties.js?v=430';
+import * as gapi from './gcal-api.js?v=430';
 
 const URL_STORAGE_KEY        = 'fc.gcal.url';
 const LAST_SYNC_STORAGE_KEY  = 'fc.gcal.lastSyncAt';
@@ -81,6 +81,35 @@ function eventUpdatedAt(ev) {
   }
   const r = ev.lastModified ? icalToMs(ev.lastModified) : null;
   return r && Number.isFinite(r.ms) ? r.ms : 0;
+}
+
+// The pickup times in the slip head, Israel time:
+//   Pickup (LT): 22.12 03:35 (transportation)
+//   Pickup home (LT): 21.12 01:05 (transportation)
+// "(transportation)" = the company's taxi; without it, just the time to be
+// on the way. The year comes from the event (a Dec → Jan turn is handled by
+// taking the year that puts the date nearest the event).
+export function parsePickups(text, anchorMs) {
+  const out = {};
+  const ay = new Date(Number.isFinite(anchorMs) ? anchorMs : Date.now()).getUTCFullYear();
+  const at = (d, m, hh, mm) => {
+    let best = null;
+    for (const y of [ay - 1, ay, ay + 1]) {
+      const stamp = `${y}${String(m).padStart(2, '0')}${String(d).padStart(2, '0')}T${String(hh).padStart(2, '0')}${mm}00`;
+      const r = icalToMs(stamp, 'Asia/Jerusalem');
+      if (!r || !Number.isFinite(r.ms)) continue;
+      if (!best || Math.abs(r.ms - (anchorMs || Date.now())) < Math.abs(best - (anchorMs || Date.now()))) best = r.ms;
+    }
+    return best;
+  };
+  for (const [re, k] of [[/Pickup \(LT\):\s*(\d{1,2})\.(\d{1,2})\s+(\d{1,2}):(\d{2})([^\r\n]*)/i, 'pickup'],
+                         [/Pickup home \(LT\):\s*(\d{1,2})\.(\d{1,2})\s+(\d{1,2}):(\d{2})([^\r\n]*)/i, 'pickup_home']]) {
+    const m = re.exec(String(text || ''));
+    if (!m) continue;
+    const t = at(+m[1], +m[2], +m[3], m[4]);
+    if (t) { out[k] = t; out[k + '_taxi'] = /transport/i.test(m[5]); }
+  }
+  return out;
 }
 
 export async function syncFromCalendar() {
@@ -150,6 +179,11 @@ function digest(events, source, ageSec) {
       // newer roster from an older copy of it (see eventUpdatedAt).
       const at = eventUpdatedAt(ev);
       if (at) for (const f of parsed.flights) f.roster_at = at;
+      // The pickup to work goes on the duty's first leg, the drive home on
+      // its last.
+      const pu = parsePickups(ev.description || '', icalTs(ev.dtstart));
+      if (pu.pickup) Object.assign(parsed.flights[0], { pickup: pu.pickup, pickup_taxi: pu.pickup_taxi });
+      if (pu.pickup_home) Object.assign(parsed.flights[parsed.flights.length - 1], { pickup_home: pu.pickup_home, pickup_home_taxi: pu.pickup_home_taxi });
       allFlights.push(...parsed.flights);
     }
     if (parsed && parsed.phones) Object.assign(allPhones, parsed.phones);

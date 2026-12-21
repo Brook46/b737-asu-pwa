@@ -13,6 +13,10 @@ const hDur = (h) => { const m = Math.round(Math.abs(h) * 60); return `${Math.flo
 const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 export const legKey = (l) => [l.flight, l.dep_date, l.dep_year, l.dep, l.arr].join('|');
+// Pickup times are Israel time, as the roster writes them.
+const LTF = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jerusalem', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const lt = (t) => LTF.format(new Date(t));
+const pickupsOf = (fdp) => ({ out: Number(fdp?.legs?.[0]?.leg?.pickup) || 0, home: Number(fdp?.legs?.[fdp.legs.length - 1]?.leg?.pickup_home) || 0 });
 const pct = (t, a, b) => `${Math.max(0, Math.min(100, ((t - a) / (b - a)) * 100)).toFixed(2)}%`;
 
 // One duty, drawn as what it is: report time (light), each leg (blue, with
@@ -74,6 +78,7 @@ export function todayHtml({ fdp, lim, spare, now = Date.now() }) {
       <span class="dl-when">${rel ? `<b>${rel}</b> ` : ''}<span>${date}</span></span>
       <span class="dl-route">${route}</span>${sp}
       <span class="dl-meta">${legs.length} leg${legs.length > 1 ? 's' : ''} · block ${hDur(block)} · duty ${hDur((fdp.release - a) / H)}</span>
+      ${puLine(fdp)}
     </div>
     <div class="dl-bar">${bar}</div>
     <div class="dl-times">${ticks.join('')}</div>`;
@@ -130,6 +135,15 @@ export function monthHtml({ fdps, now = Date.now() }) {
 // Day: one duty a page, side by side — swipe (or ‹ ›) to the one before or
 // after. `items` = [{ fdp, lim, spare }], oldest first. A Month row opens its
 // duty here (data-dl-duty = the duty's report time).
+// "Pickup 03:35 · Home pickup 01:05" (Israel time).
+function puLine(fdp) {
+  const { out, home } = pickupsOf(fdp);
+  if (!out && !home) return '';
+  const p = [];
+  if (out) p.push(`<span class="dl-pu">Pickup <b>${lt(out)}</b></span>`);
+  if (home) p.push(`<span class="dl-pu">Home pickup <b>${lt(home)}</b></span>`);
+  return `<span class="dl-pus">${p.join('')}<small>Israel time</small></span>`;
+}
 export function dayDeckHtml({ items, now = Date.now() }) {
   return `<div class="dl-deck">${(items || []).map((x, i) =>
     `<div class="dl-card" data-dl-card="${i}">${todayHtml({ fdp: x.fdp, lim: x.lim, spare: x.spare, now })}</div>`).join('')}</div>`;

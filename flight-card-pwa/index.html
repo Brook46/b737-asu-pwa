@@ -20,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./app.css?v=419" />
+  <link rel="stylesheet" href="./app.css?v=430" />
 </head>
 <body>
   <!-- Pinned as one block, so the flight strip never slides behind the bar. -->
@@ -120,6 +120,8 @@
         <span id="leg-arrow" class="leg-arrow" hidden>→</span>
         <button id="leg-arr" class="leg-apt" type="button" hidden aria-label="Destination airport info">—</button>
         <span id="leg-std" class="leg-std" hidden></span>
+        <!-- The roster's pickup (Israel time) and the alarm before it; gone 30 min after (paintPickup). -->
+        <span id="leg-pu" class="leg-pu" hidden></span>
       </span>
       <!-- Ben Gurion's own flight board for this leg (modules/tlv-board.js). -->
       <span id="leg-board" class="leg-board" hidden></span>
@@ -1248,6 +1250,6 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./app.js?v=419"></script>
+  <script type="module" src="./app.js?v=430"></script>
 </body>
 </html>
