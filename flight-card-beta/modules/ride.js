@@ -12,9 +12,9 @@
 // goes there): the link, the home address, and every driver met with the
 // pilot's stars, note, blacklist and the rides together.
 
-import { WORKER_BASE } from './proxy.js?v=423';
-import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=423';
-import { getAlarm, setAlarm, alarmAt, alarmLink, devHm, lt as puLt } from './pickup-alarm.js?v=423';
+import { WORKER_BASE } from './proxy.js?v=424';
+import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=424';
+import { getAlarm, setAlarm, alarmBtn, lt as puLt } from './pickup-alarm.js?v=424';
 
 const K = { link: 'fc.ride.link', home: 'fc.ride.home', drivers: 'fc.ride.drivers', dir: 'fc.ride.dir', setup: 'fc.ride.setup', traffic: 'fc.ride.tomtom', src: 'fc.ride.src', gkey: 'fc.ride.gkey' };
 // To the airport the crew taxi drops you at El Al Building 1 (אל על מבנה 1,
@@ -705,10 +705,9 @@ async function paintLive1() {
   // The roster's pickup for this direction (Israel time), with the alarm.
   const rpu = direction() === 'home' ? ctx.pickupHome : ctx.pickup;
   if (rpu && rpu > now - 3 * 3600e3) {
-    const canAl = !!alarmLink(rpu, now);
     html += `<div class="rv-sum-pu"><span class="rv-sum-l">${direction() === 'home' ? 'Home pickup' : 'Pickup'} from the roster</span>
       <b>${puLt(rpu)}</b><span class="muted">Israel time</span>
-      ${alarmBtn(rpu, 'rv-alarm' + (canAl || alarmSet(rpu) ? '' : ' is-later'), now)}</div>`;
+      ${alarmBtn(rpu, 'rv-alarm', now)}</div>`;
   }
   if (eta) {
     if (!ds) html = `<div class="rv-sum-empty">Add your home address in Settings → Ride.</div>`;
@@ -798,7 +797,6 @@ function wire() {
       put(K.dir, { v: t.dataset.rideDir, until: Date.now() + 2 * 3600e3 });
       route = null; onward = null; map && (map._fitted = false); embedKey = ''; paint(); return;
     }
-    if (t.dataset.puAlarm) { window.fcSetPickupAlarm?.(+t.dataset.puAlarm); setTimeout(() => paintLive(), 50); return; }
     if (t.hasAttribute('data-ride-refresh')) {
       if (t.classList.contains('is-spin')) return;
       const t0 = Date.now(); spinUntil = t0 + 800;
@@ -903,11 +901,9 @@ export function paintSettings() {
     <label class="muted small" for="ride-set-traffic">Or live traffic from TomTom — your own free key (optional)</label>
     <input id="ride-set-traffic" class="cal-url" type="text" value="${esc(trafficKey())}" placeholder="Paste the key from developer.tomtom.com" autocomplete="off" autocapitalize="off" spellcheck="false" />
     <p class="muted small">${trafficKey() ? 'Times and road colours include live traffic. The key stays on this iPad (and in your backup); routes go straight to TomTom.' : 'Without a key, times use normal road speeds; Waze and Google Maps still show live traffic.'}</p>
-    <label class="muted small" for="ride-set-alarm">Alarm before the roster's pickup (minutes)</label>
+    <label class="muted small" for="ride-set-alarm">Alarm time: minutes before the roster's pickup</label>
     <input id="ride-set-alarm" class="cal-url" type="number" min="0" max="240" step="5" inputmode="numeric" value="${esc(getAlarm().before)}" />
-    <label class="muted small" for="ride-set-alarm-sc">…set by your Shortcut (its name)</label>
-    <input id="ride-set-alarm-sc" class="cal-url" type="text" value="${esc(getAlarm().shortcut)}" placeholder="Flight Card Alarm" autocomplete="off" autocapitalize="off" spellcheck="false" />
-    <p class="muted small">One action, <b>Create Alarm</b>, its time set to <b>Shortcut Input</b>. The first tap on the alarm button shows the steps.</p>
+    <p class="muted small">Shown next to the pickup, to set in the Clock app.</p>
     <div class="settings-row-btns">
       <button class="btn primary" type="button" id="ride-set-save">Save</button>
       <button class="btn" type="button" id="ride-set-here">Home = where I am now</button>
@@ -918,7 +914,7 @@ export function paintSettings() {
     setLink(v);
     put(K.traffic, $('ride-set-traffic').value.trim());
     put(K.gkey, $('ride-set-gkey').value.trim());
-    { const b = parseInt($('ride-set-alarm').value, 10); setAlarm({ before: Number.isFinite(b) ? Math.max(0, Math.min(240, b)) : 45, shortcut: $('ride-set-alarm-sc').value.trim() || 'Flight Card Alarm' }); }
+    { const b = parseInt($('ride-set-alarm').value, 10); setAlarm({ before: Number.isFinite(b) ? Math.max(0, Math.min(240, b)) : 45 }); }
     route = null; onward = null; trafficErr = null;
     if (map && lyr.flow) { map.removeLayer(lyr.flow); delete lyr.flow; }
     const addr = $('ride-set-home').value.trim();

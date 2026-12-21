@@ -6273,11 +6273,5 @@ body.rv-map-full .ride-sheet { transform: none !important; }
   .leg-info .leg-route { flex-wrap: wrap !important; row-gap: 4px; max-width: 100%; }
   .leg-info .leg-pu { flex-basis: 100%; margin-left: 0; font-size: 16px; }
 }
-/* v423 — first-time alarm guide */
-.al-guide { position: fixed; inset: 0; z-index: 10050; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; padding: 20px; }
-.al-card { width: min(420px, 100%); background: var(--card, #1c2230); color: var(--fg); border-radius: 16px; padding: 18px 18px 14px; box-shadow: 0 12px 40px rgba(0,0,0,.4); }
-.al-card h3 { margin: 0 0 8px; display: flex; align-items: center; gap: 8px; font-size: 20px; color: #F27A1A; font-variant-numeric: tabular-nums; }
-.al-card h3 .al-ic { width: 20px; height: 20px; }
-.al-card p { margin: 0 0 10px; font-size: 14px; line-height: 1.4; }
-.al-card ol { margin: 0 0 14px; padding-left: 22px; font-size: 15px; line-height: 1.55; }
-.al-btns { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+/* v424 — the alarm time is a label: always orange, no button look */
+.al-btn { cursor: default; color: #F27A1A; border-color: rgba(242,122,26,.45); background: rgba(242,122,26,.08); }

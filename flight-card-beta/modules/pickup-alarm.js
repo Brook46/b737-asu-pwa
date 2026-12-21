@@ -69,9 +69,13 @@ export function markAlarm(pickup, at) {
     localStorage.setItem(KS, JSON.stringify(m));
   } catch {}
 }
-// The alarm control: the icon alone, or the icon and the time once set.
-export function alarmBtn(pickup, cls = '', now = Date.now()) {
+// The alarm time to set (a label, not a button): iOS gives a web app no
+// way to set an alarm or open the Clock app (clock-alarm:// failed on the
+// iPad, v422), and the pilot doesn't want a Shortcut (v423) — so the time
+// is shown and the pilot sets it in Clock.
+export function alarmBtn(pickup, cls = '', now = Date.now(), a = getAlarm()) {
   if (!(pickup > now)) return '';
-  const set = alarmSet(pickup);
-  return `<button type="button" class="al-btn${set ? ' is-set' : ''}${cls ? ' ' + cls : ''}" data-pu-alarm="${pickup}" title="${set ? 'Alarm set' : 'Set an alarm before the pickup'}">${ALARM_ICON}${set ? `<span>${devHm(set)}</span>` : ''}</button>`;
+  const t = alarmAt(pickup, a.before);
+  if (t <= now) return '';
+  return `<span class="al-btn${cls ? ' ' + cls : ''}" title="Alarm ${a.before} min before the pickup">${ALARM_ICON}<span>${devHm(t)}</span></span>`;
 }

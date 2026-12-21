@@ -911,5 +911,7 @@ test('pickup: read from the slip, alarm link', async () => {
   assert.equal(pa.alarmLink(p.pickup, now - 3 * 86400e3, { before: 60, shortcut: 'x' }), null);   // more than 24 h ahead
   assert.match(pa.alarmLink(p.pickup, now, { before: 45, shortcut: '' }), /name=Flight%20Card%20Alarm/);   // the default Shortcut
   assert.equal(pa.lt(p.pickup), '03:35');
+  assert.match(pa.alarmBtn(p.pickup, '', now, { before: 45 }), /<span class="al-btn"[^>]*>.*<span>\d\d:\d\d<\/span><\/span>$/);   // a label with the time, not a button
+  assert.equal(pa.alarmBtn(p.pickup, '', p.pickup + 1, { before: 45 }), '');
   assert.equal(pa.nextPickup([{ pickup: p.pickup }, { pickup_home: p.pickup_home }], now).at, p.pickup);
 });
