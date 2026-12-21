@@ -6321,3 +6321,26 @@ p.pu-note { margin: -6px 18px 14px; font-size: 13px; color: var(--fg-mute); }
 #pu-lead.is-bad { color: var(--danger); }
 .pw.is-bad .pw-band { background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.02)), rgba(255,59,48,.18); }
 .pu-row b { text-align: right; }
+/* v430 — the pickup sheet, simpler: header, one dial with local beside it,
+   one line under it. */
+.pu-card { width: min(380px, 100%); background: var(--bg-elev); border-radius: 18px; }
+.pu-head { padding: 14px 16px 6px; }
+.pu-head h3 small { display: none; }
+.pw-dial { margin: 6px 16px 4px; gap: 0; align-items: center; }
+.pw { height: 220px; border-radius: 0; background: none; box-shadow: none;
+  -webkit-mask-image: linear-gradient(transparent, #000 28%, #000 72%, transparent); mask-image: linear-gradient(transparent, #000 28%, #000 72%, transparent); }
+.pw-band { left: 0; right: 0; background: var(--bg-sunk); box-shadow: none; border-radius: 10px; }
+.pw.is-bad .pw-band { background: rgba(255,59,48,.16); }
+.pw-local { width: 76px; flex: none; background: none; box-shadow: none; padding: 0; gap: 0; align-items: flex-start; }
+.pw-local b { font-size: 22px; font-weight: 500; color: #F27A1A; }
+.pw-local span { font-size: 11px; letter-spacing: .04em; text-transform: none; font-weight: 500; }
+.pw-local em { margin-top: 2px; }
+.pw-col { width: 64px; }
+.pw-item, .pw-colon { font-size: 28px; }
+.pw-z { font-size: 14px; color: var(--fg-mute); }
+.pw-z em { font-size: 10px; }
+.pu-sum { margin: 4px 16px 16px; text-align: center; font-size: 14px; color: var(--fg-mute); }
+.pu-sum b { color: var(--fg); font-weight: 600; font-variant-numeric: tabular-nums; }
+.pu-sum b.is-bad { color: var(--danger); }
+.pu-sum .pu-std { display: block; margin-top: 2px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.pu-del { background: none; margin: -6px auto 12px; width: auto; padding: 6px 12px; font-size: 15px; }
