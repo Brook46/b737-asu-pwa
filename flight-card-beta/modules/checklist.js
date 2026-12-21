@@ -1,6 +1,6 @@
 // checklist.js — collapsible sections with auto-collapse when 100% ticked.
 
-import * as storage from './storage.js?v=427';
+import * as storage from './storage.js?v=428';
 
 let editMode = false;
 let onAllDoneChange = null;

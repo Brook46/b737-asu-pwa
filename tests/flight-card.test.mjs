@@ -918,3 +918,15 @@ test('pickup: read from the slip, layover default per airport', async () => {
   pa.setLead('BER', 0);
   assert.equal(pa.leadFor('BER'), 0);
 });
+
+// v428 — local time beside Z for layover pickups: country → zone.
+test('airport time zones', async () => {
+  const { zoneForTest: z, localHm } = await import('../flight-card-pwa/modules/airport-tz.js');
+  assert.equal(z('EHAM', 'NL', 52.3, 4.8), 'Europe/Amsterdam');
+  assert.equal(z('GCTS', 'ES', 28, -16.6), 'Atlantic/Canary');
+  assert.equal(z('LEMD', 'ES', 40.5, -3.6), 'Europe/Madrid');
+  assert.equal(z('LPPD', 'PT', 37.7, -25.7), 'Atlantic/Azores');
+  assert.equal(z('XXXX', 'ZZ', 0, 0), null);
+  assert.equal(localHm(Date.UTC(2026, 11, 24, 9, 30), 'Europe/Berlin'), '10:30');   // winter, UTC+1
+  assert.equal(localHm(Date.UTC(2026, 6, 24, 9, 30), 'Europe/Berlin'), '11:30');    // summer, UTC+2
+});
