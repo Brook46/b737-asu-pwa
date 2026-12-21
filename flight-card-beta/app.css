@@ -6259,19 +6259,22 @@ body.rv-map-full .ride-sheet { transform: none !important; }
 .leg-pu { margin-left: 10px; font-size: 19px; font-weight: 800; color: #F27A1A; font-variant-numeric: tabular-nums; line-height: 1; display: inline-flex; align-items: baseline; gap: 3px; }
 .leg-pu small { font-size: 10px; font-weight: 700; color: var(--fg-mute); letter-spacing: .04em; }
 .leg-pu[hidden] { display: none; }
-.al-btn { -webkit-appearance: none; appearance: none; display: inline-flex; align-items: center; gap: 4px; align-self: center;
-  margin-left: 6px; height: 26px; min-width: 26px; padding: 0 6px; justify-content: center; border-radius: 999px;
-  border: 1px solid var(--line, rgba(127,127,127,.35)); background: transparent; color: var(--fg-mute, #8a93a6);
-  font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
-.al-btn .al-ic { display: block; flex: none; }
-.al-btn.is-set { color: #F27A1A; border-color: rgba(242,122,26,.55); background: rgba(242,122,26,.10); }
-.al-btn.is-set span { font-variant-numeric: tabular-nums; }
-.rv-sum-pu .al-btn { margin-left: auto; height: 30px; padding: 0 10px; }
-.rv-sum-pu .al-btn.is-later { opacity: .55; }
-.dl-pus .al-btn { height: 22px; min-width: 22px; margin-left: 2px; }
-@media (max-width: 600px) {
+.rv-sum-pu .rv-sum-pu .dl-pus @media (max-width: 600px) {
   .leg-info .leg-route { flex-wrap: wrap !important; row-gap: 4px; max-width: 100%; }
   .leg-info .leg-pu { flex-basis: 100%; margin-left: 0; font-size: 16px; }
 }
-/* v424 — the alarm time is a label: always orange, no button look */
-.al-btn { cursor: default; color: #F27A1A; border-color: rgba(242,122,26,.45); background: rgba(242,122,26,.08); }
+/* v425 — the layover pickup, set per airport */
+.leg-pu.is-set-pu { cursor: pointer; border-bottom: 1px dashed rgba(242,122,26,.6); padding-bottom: 1px; }
+.leg-pu .pu-set { font-size: 13px; font-weight: 800; padding: 3px 9px; border-radius: 999px; border: 1px solid rgba(242,122,26,.6); align-self: center; }
+.leg-pu.is-set-pu:has(.pu-set) { border-bottom: 0; }
+.pu-sheet { position: fixed; inset: 0; z-index: 10050; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; padding: 20px; }
+.pu-card { width: min(440px, 100%); background: var(--card, #1c2230); color: var(--fg); border-radius: 16px; padding: 18px; box-shadow: 0 12px 40px rgba(0,0,0,.4); }
+.pu-card h3 { margin: 0 0 6px; font-size: 19px; }
+.pu-card p { margin: 0 0 12px; font-size: 14px; line-height: 1.4; }
+.pu-opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; margin-bottom: 14px; }
+.pu-opt { -webkit-appearance: none; appearance: none; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; border-radius: 10px;
+  border: 1px solid var(--line, rgba(127,127,127,.35)); background: transparent; color: var(--fg); font: inherit; cursor: pointer; }
+.pu-opt b { font-size: 16px; font-variant-numeric: tabular-nums; }
+.pu-opt small { font-size: 11px; color: var(--fg-mute); font-variant-numeric: tabular-nums; }
+.pu-opt.is-on { border-color: #F27A1A; background: rgba(242,122,26,.12); }
+.pu-btns { display: flex; gap: 8px; justify-content: flex-end; }

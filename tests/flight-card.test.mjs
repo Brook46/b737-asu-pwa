@@ -894,7 +894,7 @@ test('ride: Google polyline decodes', async () => {
 });
 
 // v420 — the roster's pickup (Israel time) from the slip head, and the alarm.
-test('pickup: read from the slip, alarm link', async () => {
+test('pickup: read from the slip, layover default per airport', async () => {
   const { parsePickups } = await import('../flight-card-pwa/modules/calendar.js');
   const slip = 'Updated at: 21.12.26 16:12\r\nPickup (LT): 22.12 03:35 (transportation)\r\nLanding (LT):23.12 15:30\r\nPickup home (LT): 23.12 15:40\r\n';
   const p = parsePickups(slip, Date.UTC(2026, 11, 22, 1, 35));
@@ -907,11 +907,14 @@ test('pickup: read from the slip, alarm link', async () => {
   assert.equal(new Date(q.pickup).toISOString(), '2027-01-01T03:00:00.000Z');
   const pa = await import('../flight-card-pwa/modules/pickup-alarm.js');
   const now = Date.UTC(2026, 11, 21, 18);
-  assert.match(pa.alarmLink(p.pickup, now, { before: 60, shortcut: 'Flight Card Alarm' }), /^shortcuts:\/\/run-shortcut\?name=Flight%20Card%20Alarm&input=text&text=\d\d%3A\d\d$/);
-  assert.equal(pa.alarmLink(p.pickup, now - 3 * 86400e3, { before: 60, shortcut: 'x' }), null);   // more than 24 h ahead
-  assert.match(pa.alarmLink(p.pickup, now, { before: 45, shortcut: '' }), /name=Flight%20Card%20Alarm/);   // the default Shortcut
   assert.equal(pa.lt(p.pickup), '03:35');
-  assert.match(pa.alarmBtn(p.pickup, '', now, { before: 45 }), /<span class="al-btn"[^>]*>.*<span>\d\d:\d\d<\/span><\/span>$/);   // a label with the time, not a button
-  assert.equal(pa.alarmBtn(p.pickup, '', p.pickup + 1, { before: 45 }), '');
   assert.equal(pa.nextPickup([{ pickup: p.pickup }, { pickup_home: p.pickup_home }], now).at, p.pickup);
+  // After a layover: the time before the STD is kept per airport.
+  const mem = {}; globalThis.localStorage ??= { getItem: k => mem[k] ?? null, setItem: (k, v) => { mem[k] = String(v); }, removeItem: k => { delete mem[k]; } };
+  assert.equal(pa.leadFor('BER'), 0);
+  pa.setLead('ber', 120);
+  assert.equal(pa.leadFor('BER'), 120);
+  assert.equal(pa.hmDur(120), '2:00');
+  pa.setLead('BER', 0);
+  assert.equal(pa.leadFor('BER'), 0);
 });

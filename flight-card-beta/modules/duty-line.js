@@ -78,7 +78,7 @@ export function todayHtml({ fdp, lim, spare, now = Date.now() }) {
       <span class="dl-when">${rel ? `<b>${rel}</b> ` : ''}<span>${date}</span></span>
       <span class="dl-route">${route}</span>${sp}
       <span class="dl-meta">${legs.length} leg${legs.length > 1 ? 's' : ''} · block ${hDur(block)} · duty ${hDur((fdp.release - a) / H)}</span>
-      ${puLine(fdp, now)}
+      ${puLine(fdp)}
     </div>
     <div class="dl-bar">${bar}</div>
     <div class="dl-times">${ticks.join('')}</div>`;
@@ -135,21 +135,15 @@ export function monthHtml({ fdps, now = Date.now() }) {
 // Day: one duty a page, side by side — swipe (or ‹ ›) to the one before or
 // after. `items` = [{ fdp, lim, spare }], oldest first. A Month row opens its
 // duty here (data-dl-duty = the duty's report time).
-// "Pickup 03:35 · Home 01:05" (Israel time) with an alarm button while the
-// pickup is ahead.
-function puLine(fdp, now) {
+// "Pickup 03:35 · Home pickup 01:05" (Israel time).
+function puLine(fdp) {
   const { out, home } = pickupsOf(fdp);
   if (!out && !home) return '';
   const p = [];
-  if (out) p.push(`<span class="dl-pu">Pickup <b>${lt(out)}</b></span>`
-    + (out > now && alarmBtnFn ? alarmBtnFn(out, 'dl-alarm', now) : ''));
+  if (out) p.push(`<span class="dl-pu">Pickup <b>${lt(out)}</b></span>`);
   if (home) p.push(`<span class="dl-pu">Home pickup <b>${lt(home)}</b></span>`);
   return `<span class="dl-pus">${p.join('')}<small>Israel time</small></span>`;
 }
-// The alarm control comes from app.js (pickup-alarm.js), so this module
-// stays free of storage.
-let alarmBtnFn = null;
-export const useAlarmButton = (fn) => { alarmBtnFn = fn; };
 export function dayDeckHtml({ items, now = Date.now() }) {
   return `<div class="dl-deck">${(items || []).map((x, i) =>
     `<div class="dl-card" data-dl-card="${i}">${todayHtml({ fdp: x.fdp, lim: x.lim, spare: x.spare, now })}</div>`).join('')}</div>`;
