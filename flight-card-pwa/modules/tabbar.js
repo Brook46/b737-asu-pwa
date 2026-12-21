@@ -21,6 +21,7 @@ export const ITEMS = [
   { id: 'logbook',   label: 'Logbook',   menu: 'logbook-btn', action: 'logbook' },
   { id: 'ftl',       label: 'Limits',    menu: 'ftl-btn',     action: 'ftl', title: 'Flight time limits' },
   { id: 'pay',       label: 'Pay',       menu: 'pay-btn',     action: 'pay', title: 'Pay check' },
+  { id: 'ride',      label: 'Ride',      menu: 'ride-btn',    action: 'ride', title: 'Ride to the airport' },
   { id: 'newflight', label: 'New flight', menu: 'new-flight', action: 'new-flight' },
   { id: 'print',     label: 'Print',     menu: 'print-btn',   action: 'checklist-print', title: 'Print checklist' },
   { id: 'radar',     label: 'Radar',     menu: 'radar-btn',   action: 'radar' },

@@ -12,8 +12,8 @@
 // goes there): the link, the home address, and every driver met with the
 // pilot's stars, note, blacklist and the rides together.
 
-import { WORKER_BASE } from './proxy.js?v=408';
-import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=408';
+import { WORKER_BASE } from './proxy.js?v=413';
+import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=413';
 
 const K = { link: 'fc.ride.link', home: 'fc.ride.home', drivers: 'fc.ride.drivers', dir: 'fc.ride.dir', setup: 'fc.ride.setup', traffic: 'fc.ride.tomtom' };
 // To the airport the crew taxi drops you at El Al Building 1 (אל על מבנה 1,
@@ -27,7 +27,28 @@ const REPORT_URL = '';
 const ICON_WAZE = `<svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="9" fill="#33CCFF"/><path d="M21 9c6.6 0 11 4.6 11 10.3 0 4.2-2.4 7.4-6 9-1-1.6-3-1.8-4-.6h-5c-.8-1.4-3-1.6-4 .1-2.3-.7-3.8-2.2-4.4-4.1C7 23.4 7.5 21.6 8.9 21c-.2-6.3 4.6-12 12.1-12z" fill="#fff" stroke="#0E2A35" stroke-width="1.6" stroke-linejoin="round"/><circle cx="17.5" cy="17" r="1.5" fill="#0E2A35"/><circle cx="24.5" cy="17" r="1.5" fill="#0E2A35"/><path d="M17 21.5c2 2 6 2 8 0" fill="none" stroke="#0E2A35" stroke-width="1.6" stroke-linecap="round"/><circle cx="15" cy="29" r="2.6" fill="#0E2A35"/><circle cx="25.5" cy="29" r="2.6" fill="#0E2A35"/></svg>`;
 const ICON_GMAPS = `<svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="9" fill="#fff" stroke="#dadce0"/><path d="M0 26 26 0h5L0 31z" fill="#34A853" opacity=".25"/><path d="M14 40 40 14v6L20 40z" fill="#4285F4" opacity=".25"/><path d="M20 7c-5 0-9 3.9-9 8.8 0 6.4 9 16.2 9 16.2s9-9.8 9-16.2C29 10.9 25 7 20 7z" fill="#EA4335"/><path d="M20 7c-2.6 0-4.9 1-6.6 2.7l4.6 4.5c.5-.6 1.2-.9 2-.9V7z" fill="#4285F4"/><path d="M11 15.8c0 1.8.7 3.8 1.8 5.8l5.6-5.4a2.6 2.6 0 0 1-.4-2L13.4 9.7A8.6 8.6 0 0 0 11 15.8z" fill="#FBBC04"/><path d="M20 32s4.1-4.5 6.6-9.2L21.9 18c-.5.5-1.2.8-1.9.8-.6 0-1.2-.2-1.6-.6l-5.6 5.4C15.5 28 20 32 20 32z" fill="#34A853"/><circle cx="20" cy="15.8" r="3" fill="#fff"/></svg>`;
 
+// The taxi seen from above, nose up (rotated to its heading on the map):
+// yellow body, dark glass, roof sign, chequered sides, lights.
+const taxiSvg = (on) => `<svg class="rv-taxi-svg${on ? ' on' : ''}" viewBox="0 0 26 46" aria-hidden="true">
+  <path d="M13 0 L17 4 H9 Z" fill="${on ? '#1E6FD9' : '#E8590C'}"/>
+  <rect x="1" y="7" width="3" height="3" rx="1" fill="#1a1a1a"/><rect x="22" y="7" width="3" height="3" rx="1" fill="#1a1a1a"/>
+  <rect x="3" y="5" width="20" height="40" rx="6.5" fill="${on ? '#F27A1A' : '#F7C500'}" stroke="#1a1a1a" stroke-width="1.4"/>
+  <rect x="5" y="5.8" width="4" height="2" rx="1" fill="#FFF8D0"/><rect x="17" y="5.8" width="4" height="2" rx="1" fill="#FFF8D0"/>
+  <path d="M6 14 Q13 10.5 20 14 L19 19 H7 Z" fill="#26323F"/>
+  <rect x="7" y="20" width="12" height="13" rx="2" fill="${on ? '#D9650C' : '#E5B200'}"/>
+  <rect x="9.5" y="24" width="7" height="4" rx="1" fill="#fff" stroke="#1a1a1a" stroke-width=".7"/>
+  <path d="M7 34 H19 L20 38 Q13 40.5 6 38 Z" fill="#26323F"/>
+  <g fill="#1a1a1a"><rect x="3.6" y="21" width="1.6" height="1.6"/><rect x="3.6" y="24.2" width="1.6" height="1.6"/><rect x="3.6" y="27.4" width="1.6" height="1.6"/>
+  <rect x="20.8" y="22.6" width="1.6" height="1.6"/><rect x="20.8" y="25.8" width="1.6" height="1.6"/><rect x="20.8" y="29" width="1.6" height="1.6"/></g>
+  <rect x="5" y="42.6" width="4" height="1.6" rx=".8" fill="#E0312B"/><rect x="17" y="42.6" width="4" height="1.6" rx=".8" fill="#E0312B"/>
+</svg>`;
+
 const $ = (id) => document.getElementById(id);
+const dist = (k) => k < 1 ? `${Math.max(50, Math.round(k * 1000 / 50) * 50)} m` : `${k < 10 ? k.toFixed(1) : Math.round(k)} km`;
+// You plus everyone else the ride page lists.
+const riders = () => 1 + cleanPassengers(last?.passengers).length;
+// The taxi's distance from you (GPS), or from the pickup without a fix.
+const taxiAway = (pos) => { const from = me || pickupPoint(); return pos && from ? km(pos, from) : null; };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const get = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
@@ -70,6 +91,40 @@ export function driverFrom(r) {
   const phone = String(r.phone || '').replace(/[^0-9+]/g, '');
   return { name, car, plate, phone };
 }
+// The ride page's passenger panel → names only: its title, "no passengers",
+// × and Close are dropped even when they come glued to a name.
+const NOISE = /×|נוסעים בנסיעה|לא נמצאו נוסעים להצגה|סגור|\bclose\b/gi;
+export function cleanPassengers(list) {
+  return (list || []).flatMap(x => String(x).split(NOISE))
+    .map(x => x.replace(/\s+/g, ' ').trim()).filter(x => x.length > 1);
+}
+
+// Usual traffic in central Israel (Ayalon, Route 1, 4, 6 into Ben Gurion),
+// as a factor on the free-flow time, by local weekday and hour: Sunday to
+// Thursday rush hours, a light Friday morning, Saturday free until the
+// evening rush back. Used when there's no live traffic (no TomTom key).
+const RUSH = {
+  work: [1.1,1.1,1.1,1.1,1.1,1.15,1.3,1.6,1.8,1.55,1.35,1.3,1.3,1.35,1.45,1.65,1.8,1.8,1.6,1.4,1.25,1.15,1.1,1.1],
+  fri:  [1.1,1.1,1.1,1.1,1.1,1.1,1.1,1.15,1.25,1.35,1.4,1.4,1.35,1.25,1.15,1.1,1.1,1.1,1.1,1.1,1.15,1.15,1.1,1.1],
+  sat:  [1.1,1.1,1.1,1.1,1.1,1.1,1.1,1.1,1.1,1.1,1.1,1.1,1.1,1.1,1.1,1.1,1.15,1.2,1.3,1.4,1.4,1.3,1.2,1.1],
+};
+export function usualTraffic(t) {
+  const f = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jerusalem', weekday: 'short', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(new Date(t));
+  const v = (k) => f.find(x => x.type === k)?.value;
+  const wd = v('weekday'), h = (+v('hour') % 24) + (+v('minute')) / 60;
+  const tbl = wd === 'Fri' ? RUSH.fri : wd === 'Sat' ? RUSH.sat : RUSH.work;
+  const i = Math.floor(h), k = h - i;
+  return tbl[i] + (tbl[(i + 1) % 24] - tbl[i]) * k;
+}
+// A route option's time at a departure time: live as TomTom gives it, or the
+// free-flow time with the usual traffic for that hour.
+function timed(o, t) {
+  if (!o) return null;
+  if (o.live) return { ...o, t: o.s, extra: o.delay || 0, kind: 'live' };
+  const tt = o.s * usualTraffic(t);
+  return { ...o, t: tt, extra: tt - o.s, kind: 'usual' };
+}
+
 export function driverKey(d) {
   const p = String(d.phone || '').replace(/\D/g, '').slice(-9);
   return p.length >= 9 ? 'p' + p : d.name ? 'n' + d.name.toLowerCase() : '';
@@ -138,14 +193,7 @@ async function poll(force = false) {
   const link = getLink();
   if (!link) { paint(); return; }
   if (!document.hidden && !busy) {
-    busy = true;
-    try {
-      const r = await fetch(`${WORKER_BASE}/ride?u=${encodeURIComponent(link)}`, { cache: 'no-store' });
-      last = await r.json();
-      if (!r.ok) last = { error: last.error || `Error ${r.status}` };
-      else remember(last);
-    } catch { last = { ...(last || {}), offline: true }; }
-    busy = false;
+    await fetchRide(link);
     // Only Now follows the taxi; the lists stay as they are (open rides stay
     // open), and a note being typed isn't redrawn under the finger.
     const typing = document.activeElement?.closest?.('#ride-body') && /TEXTAREA|INPUT/.test(document.activeElement.tagName);
@@ -154,6 +202,51 @@ async function poll(force = false) {
   // As the page does: every ~10 s with a live taxi, every few minutes without.
   const live = last?.pos?.trip && last.pos.lat;
   pollTm = setTimeout(poll, live ? 12000 : 120000);
+  glanceCb?.(glance());
+}
+async function fetchRide(link) {
+  busy = true;
+  try {
+    const r = await fetch(`${WORKER_BASE}/ride?u=${encodeURIComponent(link)}`, { cache: 'no-store' });
+    last = await r.json();
+    if (!r.ok) last = { error: last.error || `Error ${r.status}` };
+    else remember(last);
+  } catch { last = { ...(last || {}), offline: true }; }
+  busy = false;
+}
+
+// ---- the glance: the Ride button shows the ride without opening it ----
+// While a duty's report is under 4 h away (or just after release, for the
+// way home) the ride is checked in the background: every 2 min, every 15 s
+// once the taxi moves. The button then shows a yellow taxi (no driver yet),
+// an orange one with how many ride (driver assigned) and, once the taxi
+// moves, its distance from you as the label.
+let glanceCb = null, glanceCtx = null, glanceTm = 0;
+export function glance() {
+  const on = !!last?.active && !last?.error;
+  const pos = last?.pos?.trip && last.pos.lat ? last.pos : null;
+  const away = pos ? taxiAway(pos) : null;
+  return { on, riders: on ? riders() : 0, away: away != null ? dist(away) : '', svg: taxiSvg(on) };
+}
+export function startGlance(ctxFn, cb) {
+  glanceCtx = ctxFn; glanceCb = cb;
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) glanceTick(); });
+  glanceTick();
+}
+async function glanceTick() {
+  clearTimeout(glanceTm);
+  const c = glanceCtx?.() || {}, now = Date.now();
+  const near = !!getLink() && get(K.setup, false) && (
+    (c.report && now > c.report - 4 * 3600e3 && now < c.report + 1800e3) ||
+    (c.release && now > c.release - 1800e3 && now < c.release + 3 * 3600e3));
+  if (!near) { if (!isOpen()) { last = null; } glanceCb?.(glance()); glanceTm = setTimeout(glanceTick, 300000); return; }
+  if (!isOpen() && !document.hidden && !busy) {
+    ctx = { ...c };
+    await fetchRide(getLink());
+  }
+  glanceCb?.(glance());
+  const live = last?.pos?.trip && last.pos.lat;
+  glanceTm = setTimeout(glanceTick, live ? 15000 : 120000);
 }
 
 // A ride with a known driver goes into that driver's history, once, with
@@ -168,7 +261,8 @@ function remember(r) {
   Object.assign(p, Object.fromEntries(Object.entries(d).filter(([, v]) => v)));
   const trk = r.trk || getLink();
   const snap = { dir: direction(), name: d.name || p.name, car: d.car || p.car, plate: d.plate || p.plate };
-  if (r.passengers?.length) snap.with = r.passengers.slice(0, 8);
+  const pp = cleanPassengers(r.passengers);
+  if (pp.length) snap.with = pp.slice(0, 8);
   const ride = p.rides.find(x => x.trk === trk);
   if (!ride) p.rides.push({ trk, at: Date.now(), flight: ctx.flight || '', with: [], ...snap });
   else Object.assign(ride, snap);
@@ -215,7 +309,7 @@ function paint() {
         <button type="button" class="vs-btn" data-ride-view="rides">Rides</button>
         <button type="button" class="vs-btn" data-ride-view="drivers">Drivers</button>
       </div>
-      <div id="ride-now"><div id="ride-top"></div><div class="rv-mapwrap" id="ride-mapwrap"><div id="ride-map" class="ride-map"></div><div id="ride-eta" class="ride-eta"></div><div class="rv-mapbtns"><button type="button" class="rv-mapbtn" data-ride-full aria-label="Full screen">⤢</button></div></div><div id="ride-opts" class="rv-sec"></div><div id="ride-info"></div></div>
+      <div id="ride-now"><div id="ride-top"></div><div id="ride-eta" class="rv-sum"></div><div class="rv-mapwrap" id="ride-mapwrap"><div id="ride-map" class="ride-map"></div><div class="rv-mapbtns"><button type="button" class="rv-mapbtn" data-ride-full aria-label="Full screen">⤢</button></div></div><div id="ride-opts" class="rv-sec"></div><div id="ride-info"></div></div>
       <div id="ride-list"></div>`;
   }
   body.querySelectorAll('[data-ride-view]').forEach(b => b.classList.toggle('is-on', b.dataset.rideView === (prof ? 'drivers' : view)));
@@ -252,11 +346,13 @@ function paintNow() {
   const p = key ? drivers()[key] : null;
   const dir = direction(), ds = dest();
   $('ride-map').parentElement.hidden = !link;
+  $('ride-eta').hidden = !link;
+  const pp = cleanPassengers(r?.passengers);
   top.innerHTML = `
     ${p?.black ? `<div class="ride-black">⛔ Blacklisted driver: ${esc(display(p))}${p.note ? ` — ${esc(p.note)}` : ''}</div>` : ''}
     <div class="ride-dir view-switch">
       <button type="button" class="vs-btn${dir === 't3' ? ' is-on' : ''}" data-ride-dir="t3">To El Al Bldg 1</button>
-      <button type="button" class="vs-btn${dir === 'home' ? ' is-on' : ''}" data-ride-dir="home">Home</button>
+      <button type="button" class="vs-btn${dir === 'home' ? ' is-on' : ''}" data-ride-dir="home">T3 → Home</button>
     </div>`;
   info.innerHTML = !link
     ? `<div class="rv-empty">No ride link. Add it in <b>Settings → Ride</b>.</div>`
@@ -268,11 +364,11 @@ function paintNow() {
     </div>
     ${statusHtml(r)}
     ${d ? cardHtml(key, p || { ...d, rides: [] }, true) : ''}
-    ${r?.passengers?.length ? `<div class="rv-sec"><div class="ride-lbl">In the car</div><div class="rv-chips">${r.passengers.map(s => `<span class="rv-chip">${esc(s)}</span>`).join('')}</div></div>` : ''}
-    <details class="rv-sec ride-raw"><summary>From the ride page</summary>
+    ${pp.length ? `<div class="rv-sec"><div class="ride-lbl">In the car with you</div><div class="rv-chips">${pp.map(s => `<span class="rv-chip" dir="auto">${esc(s)}</span>`).join('')}</div></div>` : ''}
+    ${!r?.active ? '' : `<details class="rv-sec ride-raw"><summary>From the ride page</summary>
       <p class="muted small">What the ride page shows, as read. If the driver's name or car is wrong, send me this.</p>
       <pre>${esc([...(r?.title || []), '—', ...(r?.top || []), '—', ...(r?.bottom || []), '—', `phone ${r?.phone || ''}`, `pos ${JSON.stringify(r?.pos || null)}`].join('\n'))}</pre>
-    </details>`;
+    </details>`}`;
   mapInit();
 }
 
@@ -404,6 +500,10 @@ async function mapInit() {
     map = L.map(el, { zoomControl: false, attributionControl: true }).setView([ELAL.lat, ELAL.lng], 12);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
     map._fitted = false;
+    // Zooming moves every marker on the screen: the taxi mustn't glide then.
+    const c = map.getContainer();
+    map.on('zoomstart viewreset', () => c.classList.add('rv-noglide'));
+    map.on('zoomend', () => setTimeout(() => c.classList.remove('rv-noglide'), 50));
   }
   // Live traffic colours on the roads, with the pilot's TomTom key.
   const tk = trafficKey();
@@ -456,7 +556,6 @@ async function leg(cur, from, to, maxAge) {
   return cur && cur.to === k ? cur : null;
 }
 let trafficErr = null;
-const trafficNote = (r) => r.live ? (r.delay >= 60 ? ` · <span class="rv-traf">+${mins(r.delay)} traffic</span>` : ' · <span class="rv-traf ok">live traffic</span>') : '';
 
 // ---------- live: markers, routes, ETA ----------
 // Two legs: A, the taxi to where you're picked up (home on the way out,
@@ -494,7 +593,23 @@ async function paintLive1() {
     };
     const home = getHome();
     set('me', me, dot('me'));
-    set('taxi', pos, dot('taxi', `<i style="transform:rotate(${last?.pos?.dir || 0}deg)">▲</i>`));
+    // The taxi: one marker that glides to each new position and turns to
+    // its heading (a new icon each time would jump).
+    if (pos) {
+      const on = !!last?.active;
+      if (!lyr.taxi) lyr.taxi = L.marker([pos.lat, pos.lng], { zIndexOffset: 1000, icon: L.divIcon({ className: 'rv-taxi-ic', iconSize: [48, 48], iconAnchor: [24, 24],
+        html: `<div class="rv-taxi-rot"></div><b class="rv-taxi-n"></b><span class="rv-taxi-d"></span>` }) }).addTo(map);
+      else lyr.taxi.setLatLng([pos.lat, pos.lng]);
+      const el = lyr.taxi.getElement();
+      if (el) {
+        const rot = el.querySelector('.rv-taxi-rot');
+        if (rot.dataset.on !== String(on)) { rot.innerHTML = taxiSvg(on); rot.dataset.on = String(on); }
+        rot.style.transform = `rotate(${last?.pos?.dir || 0}deg)`;
+        const n = el.querySelector('.rv-taxi-n'), d = el.querySelector('.rv-taxi-d'), away = taxiAway(pos);
+        n.textContent = on ? riders() : ''; n.hidden = !on;
+        d.textContent = away != null ? dist(away) : ''; d.hidden = away == null;
+      }
+    } else if (lyr.taxi) { map.removeLayer(lyr.taxi); delete lyr.taxi; }
     set('t3', T3, dot('dest', 'T3'));
     set('elal', ELAL, dot('dest', 'LY'));
     set('home', home, dot('home', '⌂'));
@@ -529,38 +644,55 @@ async function paintLive1() {
 
   const where = ds === ELAL ? 'El Al Building 1' : 'home';
   const from = direction() === 'home' ? 'Terminal 3' : getHome() ? 'home' : 'here';
+  const now = Date.now();
+  // Times with traffic: the taxi's way from now, the trip from when it starts.
+  const tA = timed(A, now);
+  const pickAt = tA ? now + tA.t * 1000 : 0;
+  const startB = inCar ? now : tA ? pickAt + 120000 : now;
+  const opts = (onward?.opts || []).map(o => timed(o, startB));
+  const tB = onward ? opts[onward.sel] : null;
+  const fastest = opts.length ? Math.min(...opts.map(o => o.t)) : 0;
   const reportPill = (t) => {
-    if (ds !== ELAL || !ctx.report || ctx.report < Date.now() - 2 * 3600e3 || ctx.report > Date.now() + 6 * 3600e3) return '';
+    if (ds !== ELAL || !ctx.report || ctx.report < now - 2 * 3600e3 || ctx.report > now + 6 * 3600e3) return '';
     const spare = Math.round((ctx.report - t) / 60000);
     return `<span class="ride-pill${spare < 15 ? ' warn' : ''}">${spare >= 0 ? `${spare} min before report` : `${-spare} min after report`}</span>`;
   };
-  const block = (cls, lbl, t, sub, pill = '') => `<div class="rv-eta ${cls}"><span class="rv-eta-l"><i></i>${lbl}</span><span class="big">${hm(t)}</span><span class="muted small">${sub}</span>${pill}</div>`;
   let html = '';
   if (eta) {
-    if (!ds) html = `<span class="muted small">Add your home address in Settings → Ride.</span>`;
-    else if (!bFrom) html = `<span class="muted small">Waiting for your location…</span>`;
+    if (!ds) html = `<div class="rv-sum-empty">Add your home address in Settings → Ride.</div>`;
+    else if (!bFrom) html = `<div class="rv-sum-empty">Waiting for your location…</div>`;
     else {
-      const pickAt = A ? Date.now() + A.s * 1000 : 0;
-      if (A) html += block('a', `Taxi at ${direction() === 'home' ? 'Terminal 3' : 'pickup'}`, pickAt, `in ${mins(A.s)} · ${A.km.toFixed(1)} km${trafficNote(A)}`);
-      else if (!inCar && !pos) html += `<div class="rv-eta a muted small"><span class="rv-eta-l"><i></i>Taxi</span>Not on the way yet</div>`;
-      if (B) {
-        const at = inCar ? Date.now() + B.s * 1000 : A ? pickAt + 120000 + B.s * 1000 : Date.now() + B.s * 1000;
-        const sub = inCar ? `${mins(B.s)} · ${B.km.toFixed(1)} km` : A ? `${mins(B.s)} drive after pickup` : `${mins(B.s)} from ${from} if you leave now`;
-        html += block('b', `At ${where}`, at, sub + trafficNote(B), reportPill(at));
+      if (tB) {
+        const at = startB + tB.t * 1000;
+        const sub = inCar ? `${mins(tB.t)} to go · ${tB.km.toFixed(1)} km`
+          : tA ? `${mins(tB.t)} drive after pickup · ${tB.km.toFixed(1)} km`
+          : `Leave ${from} now · ${mins(tB.t)} · ${tB.km.toFixed(1)} km`;
+        html += `<div class="rv-sum-main">
+            <div class="rv-sum-when"><span class="rv-sum-l"><i class="b"></i>At ${where}</span><span class="rv-sum-t">${hm(at)}</span></div>
+            ${reportPill(at)}
+          </div>
+          <div class="rv-sum-sub">${sub}</div>`;
       }
-      if (trafficKey() && trafficErr && !(B?.live)) html += `<div class="rv-eta-warn">Live traffic unavailable (${esc(String(trafficErr))}) — normal road speeds</div>`;
+      const away = pos ? taxiAway(pos) : null;
+      const taxi = inCar ? `<b>In the taxi</b><span class="muted">on the way to ${where}</span>`
+        : tA ? `<b>Taxi at ${direction() === 'home' ? 'Terminal 3' : 'pickup'} ${hm(pickAt)}</b><span class="muted">in ${mins(tA.t)}${away != null ? ` · ${dist(away)} from you` : ''}</span>`
+        : last?.active && !pos ? `<b>Driver assigned</b><span class="muted">no position yet</span>`
+        : `<b>Taxi not on the way yet</b><span class="muted">times are if you leave now</span>`;
+      const on = !!last?.active;
+      html += `<div class="rv-sum-taxi"><span class="rv-sum-car">${taxiSvg(on)}${on ? `<b class="rv-taxi-n">${riders()}</b>` : ''}</span>${taxi}</div>`;
+      if (trafficKey() && trafficErr && !(tB?.kind === 'live')) html += `<div class="rv-eta-warn">Live traffic unavailable (${esc(String(trafficErr))}) — usual traffic for the hour</div>`;
+      else if (!trafficKey()) html += `<div class="rv-sum-note">Times include the usual traffic for the hour.</div>`;
     }
     eta.innerHTML = html;
   }
   // Route options for the trip.
   const ob = $('ride-opts');
-  if (ob) ob.innerHTML = onward && onward.opts.length ? `
+  if (ob) ob.innerHTML = opts.length ? `
     <div class="ride-lbl">${inCar ? 'Routes from here' : `Routes ${direction() === 'home' ? 'from Terminal 3 home' : `from ${from} to El Al Building 1`}`}</div>
-    <div class="rv-opts">${onward.opts.map((o, i) => `
+    <div class="rv-opts">${opts.map((o, i) => `
       <button type="button" class="rv-opt${i === onward.sel ? ' is-on' : ''}" data-ride-opt="${i}">
-        <span class="rv-opt-t">${mins(o.s)}${i === 0 ? '<em>Fastest</em>' : `<small>+${mins(o.s - onward.opts[0].s)}</small>`}</span>
+        <span class="rv-opt-t">${mins(o.t)}${o.t === fastest ? '<em>Fastest</em>' : `<small>+${mins(o.t - fastest)}</small>`}</span>
         <span class="rv-opt-s">${o.km.toFixed(1)} km${o.via ? ` · via <bdi>${esc(o.via)}</bdi>` : ''}</span>
-        ${o.live ? `<span class="rv-opt-s ${o.delay >= 60 ? 'rv-traf' : 'rv-traf ok'}">${o.delay >= 60 ? `+${mins(o.delay)} traffic` : 'traffic light'}</span>` : ''}
       </button>`).join('')}</div>` : '';
 }
 

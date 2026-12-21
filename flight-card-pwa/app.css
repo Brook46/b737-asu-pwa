@@ -6199,3 +6199,44 @@ body.rv-map-full .ride-sheet { transform: none !important; }
 .rv-opt-t small { font-size: 12px; font-weight: 600; color: var(--fg-mute); }
 .rv-opt-s { font-size: 12px; color: var(--fg-mute); }
 #ride-opts:empty { display: none; }
+
+/* Ride v5: the summary card above the map (no longer over it), traffic on
+   every time, Hebrew chips read right to left. */
+.rv-sum { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border-radius: 18px; background: var(--bg-sunk); }
+.rv-sum[hidden], .rv-sum:empty { display: none; }
+.rv-sum-main { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; }
+.rv-sum-when { display: flex; flex-direction: column; line-height: 1.05; }
+.rv-sum-l { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--fg-mute); }
+.rv-sum-t { font-size: 34px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.rv-sum .ride-pill { font-size: 13.5px; padding: 4px 11px; }
+.rv-sum-sub { font-size: 13.5px; color: var(--fg-mute); }
+.rv-sum-taxi { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 14px; }
+.rv-sum-taxi .muted { font-size: 13px; }
+.rv-sum-taxi .rv-traf { font-size: 13px; }
+.rv-sum i { display: inline-block; flex: none; width: 14px; height: 4px; border-radius: 2px; background: #1E6FD9; align-self: center; }
+.rv-sum i.a { background: repeating-linear-gradient(90deg, #E8590C 0 3px, transparent 3px 6px); }
+.rv-sum-note { font-size: 11.5px; color: var(--fg-mute); }
+.rv-sum-empty { font-size: 14px; color: var(--fg-mute); }
+.rv-chip { white-space: nowrap; }
+.rv-chips { gap: 6px 8px; }
+.ride-dir { align-self: stretch; display: grid; grid-template-columns: 1fr 1fr; }
+/* The taxi from above: glides between positions, turns to its heading. */
+.rv-taxi-ic { transition: transform 10s linear; }
+.rv-noglide .rv-taxi-ic { transition: none !important; }
+.rv-taxi-rot { width: 48px; height: 48px; display: grid; place-items: center; transition: transform .8s ease; filter: drop-shadow(0 2px 2px rgba(0,0,0,.35)); }
+.rv-taxi-svg { width: 26px; height: 46px; }
+.rv-sum-car { display: inline-grid; place-items: center; width: 24px; height: 18px; align-self: center; }
+.rv-sum-car .rv-taxi-svg { width: 11px; height: 20px; transform: rotate(90deg); }
+/* v411: riders badge and the distance to you, on the map and in the card. */
+.rv-taxi-ic { position: relative; }
+.rv-taxi-n { position: absolute; top: -2px; right: -4px; min-width: 18px; height: 18px; padding: 0 4px; box-sizing: border-box; border-radius: 9px; background: #1E6FD9; color: #fff; font: 800 11px/18px system-ui; text-align: center; border: 1.5px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+.rv-taxi-d { position: absolute; top: 47px; left: 50%; transform: translateX(-50%); white-space: nowrap; padding: 1px 7px; border-radius: 8px; background: #fff; color: #111; font: 700 11.5px/16px system-ui; box-shadow: 0 1px 4px rgba(0,0,0,.3); }
+.rv-taxi-n[hidden], .rv-taxi-d[hidden] { display: none; }
+.rv-sum-car { position: relative; width: 30px; }
+.rv-sum-car .rv-taxi-n { top: -5px; right: -6px; min-width: 15px; height: 15px; font-size: 9.5px; line-height: 15px; border-width: 1px; }
+.rv-sum-taxi { padding-top: 12px; }
+/* v412: the Ride button as a glance — the taxi, riders, distance. */
+.tab .rv-tbicon, .rv-tbicon { overflow: visible; max-width: none; position: relative; display: inline-grid; place-items: center; width: 24px; height: 24px; flex: none; }
+.rv-tbicon .rv-taxi-svg { width: 13px; height: 23px; filter: drop-shadow(0 1px 1px rgba(0,0,0,.25)); }
+.rv-tb-n { position: absolute; top: 0; right: -9px; min-width: 15px; height: 15px; padding: 0 3px; box-sizing: border-box; border-radius: 8px; background: #1E6FD9; color: #fff; font: 800 9.5px/15px system-ui; text-align: center; border: 1px solid var(--bg, #fff); }
+.tab.rv-tb-live > span:last-child { color: #D9650C; font-weight: 700; font-variant-numeric: tabular-nums; }
