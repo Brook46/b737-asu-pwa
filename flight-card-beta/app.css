@@ -6235,3 +6235,8 @@ body.rv-map-full .ride-sheet { transform: none !important; }
 .rv-sum-car { position: relative; width: 30px; }
 .rv-sum-car .rv-taxi-n { top: -5px; right: -6px; min-width: 15px; height: 15px; font-size: 9.5px; line-height: 15px; border-width: 1px; }
 .rv-sum-taxi { padding-top: 12px; }
+/* v412: the Ride button as a glance — the taxi, riders, distance. */
+.tab .rv-tbicon, .rv-tbicon { overflow: visible; max-width: none; position: relative; display: inline-grid; place-items: center; width: 24px; height: 24px; flex: none; }
+.rv-tbicon .rv-taxi-svg { width: 13px; height: 23px; filter: drop-shadow(0 1px 1px rgba(0,0,0,.25)); }
+.rv-tb-n { position: absolute; top: 0; right: -9px; min-width: 15px; height: 15px; padding: 0 3px; box-sizing: border-box; border-radius: 8px; background: #1E6FD9; color: #fff; font: 800 9.5px/15px system-ui; text-align: center; border: 1px solid var(--bg, #fff); }
+.tab.rv-tb-live > span:last-child { color: #D9650C; font-weight: 700; font-variant-numeric: tabular-nums; }

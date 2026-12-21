@@ -12,8 +12,8 @@
 // goes there): the link, the home address, and every driver met with the
 // pilot's stars, note, blacklist and the rides together.
 
-import { WORKER_BASE } from './proxy.js?v=411';
-import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=411';
+import { WORKER_BASE } from './proxy.js?v=412';
+import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=412';
 
 const K = { link: 'fc.ride.link', home: 'fc.ride.home', drivers: 'fc.ride.drivers', dir: 'fc.ride.dir', setup: 'fc.ride.setup', traffic: 'fc.ride.tomtom' };
 // To the airport the crew taxi drops you at El Al Building 1 (אל על מבנה 1,
@@ -193,14 +193,7 @@ async function poll(force = false) {
   const link = getLink();
   if (!link) { paint(); return; }
   if (!document.hidden && !busy) {
-    busy = true;
-    try {
-      const r = await fetch(`${WORKER_BASE}/ride?u=${encodeURIComponent(link)}`, { cache: 'no-store' });
-      last = await r.json();
-      if (!r.ok) last = { error: last.error || `Error ${r.status}` };
-      else remember(last);
-    } catch { last = { ...(last || {}), offline: true }; }
-    busy = false;
+    await fetchRide(link);
     // Only Now follows the taxi; the lists stay as they are (open rides stay
     // open), and a note being typed isn't redrawn under the finger.
     const typing = document.activeElement?.closest?.('#ride-body') && /TEXTAREA|INPUT/.test(document.activeElement.tagName);
@@ -209,6 +202,51 @@ async function poll(force = false) {
   // As the page does: every ~10 s with a live taxi, every few minutes without.
   const live = last?.pos?.trip && last.pos.lat;
   pollTm = setTimeout(poll, live ? 12000 : 120000);
+  glanceCb?.(glance());
+}
+async function fetchRide(link) {
+  busy = true;
+  try {
+    const r = await fetch(`${WORKER_BASE}/ride?u=${encodeURIComponent(link)}`, { cache: 'no-store' });
+    last = await r.json();
+    if (!r.ok) last = { error: last.error || `Error ${r.status}` };
+    else remember(last);
+  } catch { last = { ...(last || {}), offline: true }; }
+  busy = false;
+}
+
+// ---- the glance: the Ride button shows the ride without opening it ----
+// While a duty's report is under 4 h away (or just after release, for the
+// way home) the ride is checked in the background: every 2 min, every 15 s
+// once the taxi moves. The button then shows a yellow taxi (no driver yet),
+// an orange one with how many ride (driver assigned) and, once the taxi
+// moves, its distance from you as the label.
+let glanceCb = null, glanceCtx = null, glanceTm = 0;
+export function glance() {
+  const on = !!last?.active && !last?.error;
+  const pos = last?.pos?.trip && last.pos.lat ? last.pos : null;
+  const away = pos ? taxiAway(pos) : null;
+  return { on, riders: on ? riders() : 0, away: away != null ? dist(away) : '', svg: taxiSvg(on) };
+}
+export function startGlance(ctxFn, cb) {
+  glanceCtx = ctxFn; glanceCb = cb;
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) glanceTick(); });
+  glanceTick();
+}
+async function glanceTick() {
+  clearTimeout(glanceTm);
+  const c = glanceCtx?.() || {}, now = Date.now();
+  const near = !!getLink() && get(K.setup, false) && (
+    (c.report && now > c.report - 4 * 3600e3 && now < c.report + 1800e3) ||
+    (c.release && now > c.release - 1800e3 && now < c.release + 3 * 3600e3));
+  if (!near) { if (!isOpen()) { last = null; } glanceCb?.(glance()); glanceTm = setTimeout(glanceTick, 300000); return; }
+  if (!isOpen() && !document.hidden && !busy) {
+    ctx = { ...c };
+    await fetchRide(getLink());
+  }
+  glanceCb?.(glance());
+  const live = last?.pos?.trip && last.pos.lat;
+  glanceTm = setTimeout(glanceTick, live ? 15000 : 120000);
 }
 
 // A ride with a known driver goes into that driver's history, once, with
