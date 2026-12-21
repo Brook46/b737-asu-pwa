@@ -12,8 +12,8 @@
 // goes there): the link, the home address, and every driver met with the
 // pilot's stars, note, blacklist and the rides together.
 
-import { WORKER_BASE } from './proxy.js?v=410';
-import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=410';
+import { WORKER_BASE } from './proxy.js?v=411';
+import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=411';
 
 const K = { link: 'fc.ride.link', home: 'fc.ride.home', drivers: 'fc.ride.drivers', dir: 'fc.ride.dir', setup: 'fc.ride.setup', traffic: 'fc.ride.tomtom' };
 // To the airport the crew taxi drops you at El Al Building 1 (אל על מבנה 1,
@@ -29,13 +29,13 @@ const ICON_GMAPS = `<svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40"
 
 // The taxi seen from above, nose up (rotated to its heading on the map):
 // yellow body, dark glass, roof sign, chequered sides, lights.
-const TAXI_SVG = `<svg class="rv-taxi-svg" viewBox="0 0 26 46" aria-hidden="true">
-  <path d="M13 0 L17 4 H9 Z" fill="#E8590C"/>
+const taxiSvg = (on) => `<svg class="rv-taxi-svg${on ? ' on' : ''}" viewBox="0 0 26 46" aria-hidden="true">
+  <path d="M13 0 L17 4 H9 Z" fill="${on ? '#1E6FD9' : '#E8590C'}"/>
   <rect x="1" y="7" width="3" height="3" rx="1" fill="#1a1a1a"/><rect x="22" y="7" width="3" height="3" rx="1" fill="#1a1a1a"/>
-  <rect x="3" y="5" width="20" height="40" rx="6.5" fill="#F7C500" stroke="#1a1a1a" stroke-width="1.4"/>
+  <rect x="3" y="5" width="20" height="40" rx="6.5" fill="${on ? '#F27A1A' : '#F7C500'}" stroke="#1a1a1a" stroke-width="1.4"/>
   <rect x="5" y="5.8" width="4" height="2" rx="1" fill="#FFF8D0"/><rect x="17" y="5.8" width="4" height="2" rx="1" fill="#FFF8D0"/>
   <path d="M6 14 Q13 10.5 20 14 L19 19 H7 Z" fill="#26323F"/>
-  <rect x="7" y="20" width="12" height="13" rx="2" fill="#E5B200"/>
+  <rect x="7" y="20" width="12" height="13" rx="2" fill="${on ? '#D9650C' : '#E5B200'}"/>
   <rect x="9.5" y="24" width="7" height="4" rx="1" fill="#fff" stroke="#1a1a1a" stroke-width=".7"/>
   <path d="M7 34 H19 L20 38 Q13 40.5 6 38 Z" fill="#26323F"/>
   <g fill="#1a1a1a"><rect x="3.6" y="21" width="1.6" height="1.6"/><rect x="3.6" y="24.2" width="1.6" height="1.6"/><rect x="3.6" y="27.4" width="1.6" height="1.6"/>
@@ -44,6 +44,11 @@ const TAXI_SVG = `<svg class="rv-taxi-svg" viewBox="0 0 26 46" aria-hidden="true
 </svg>`;
 
 const $ = (id) => document.getElementById(id);
+const dist = (k) => k < 1 ? `${Math.max(50, Math.round(k * 1000 / 50) * 50)} m` : `${k < 10 ? k.toFixed(1) : Math.round(k)} km`;
+// You plus everyone else the ride page lists.
+const riders = () => 1 + cleanPassengers(last?.passengers).length;
+// The taxi's distance from you (GPS), or from the pickup without a fix.
+const taxiAway = (pos) => { const from = me || pickupPoint(); return pos && from ? km(pos, from) : null; };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const get = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
@@ -553,10 +558,19 @@ async function paintLive1() {
     // The taxi: one marker that glides to each new position and turns to
     // its heading (a new icon each time would jump).
     if (pos) {
-      if (!lyr.taxi) lyr.taxi = L.marker([pos.lat, pos.lng], { zIndexOffset: 1000, icon: L.divIcon({ className: 'rv-taxi-ic', iconSize: [48, 48], iconAnchor: [24, 24], html: `<div class="rv-taxi-rot">${TAXI_SVG}</div>` }) }).addTo(map);
+      const on = !!last?.active;
+      if (!lyr.taxi) lyr.taxi = L.marker([pos.lat, pos.lng], { zIndexOffset: 1000, icon: L.divIcon({ className: 'rv-taxi-ic', iconSize: [48, 48], iconAnchor: [24, 24],
+        html: `<div class="rv-taxi-rot"></div><b class="rv-taxi-n"></b><span class="rv-taxi-d"></span>` }) }).addTo(map);
       else lyr.taxi.setLatLng([pos.lat, pos.lng]);
-      const rot = lyr.taxi.getElement()?.querySelector('.rv-taxi-rot');
-      if (rot) rot.style.transform = `rotate(${last?.pos?.dir || 0}deg)`;
+      const el = lyr.taxi.getElement();
+      if (el) {
+        const rot = el.querySelector('.rv-taxi-rot');
+        if (rot.dataset.on !== String(on)) { rot.innerHTML = taxiSvg(on); rot.dataset.on = String(on); }
+        rot.style.transform = `rotate(${last?.pos?.dir || 0}deg)`;
+        const n = el.querySelector('.rv-taxi-n'), d = el.querySelector('.rv-taxi-d'), away = taxiAway(pos);
+        n.textContent = on ? riders() : ''; n.hidden = !on;
+        d.textContent = away != null ? dist(away) : ''; d.hidden = away == null;
+      }
     } else if (lyr.taxi) { map.removeLayer(lyr.taxi); delete lyr.taxi; }
     set('t3', T3, dot('dest', 'T3'));
     set('elal', ELAL, dot('dest', 'LY'));
@@ -621,11 +635,13 @@ async function paintLive1() {
           </div>
           <div class="rv-sum-sub">${sub}</div>`;
       }
+      const away = pos ? taxiAway(pos) : null;
       const taxi = inCar ? `<b>In the taxi</b><span class="muted">on the way to ${where}</span>`
-        : tA ? `<b>Taxi at ${direction() === 'home' ? 'Terminal 3' : 'pickup'} ${hm(pickAt)}</b><span class="muted">in ${mins(tA.t)} · ${tA.km.toFixed(1)} km</span>`
+        : tA ? `<b>Taxi at ${direction() === 'home' ? 'Terminal 3' : 'pickup'} ${hm(pickAt)}</b><span class="muted">in ${mins(tA.t)}${away != null ? ` · ${dist(away)} from you` : ''}</span>`
         : last?.active && !pos ? `<b>Driver assigned</b><span class="muted">no position yet</span>`
         : `<b>Taxi not on the way yet</b><span class="muted">times are if you leave now</span>`;
-      html += `<div class="rv-sum-taxi"><span class="rv-sum-car">${TAXI_SVG}</span>${taxi}</div>`;
+      const on = !!last?.active;
+      html += `<div class="rv-sum-taxi"><span class="rv-sum-car">${taxiSvg(on)}${on ? `<b class="rv-taxi-n">${riders()}</b>` : ''}</span>${taxi}</div>`;
       if (trafficKey() && trafficErr && !(tB?.kind === 'live')) html += `<div class="rv-eta-warn">Live traffic unavailable (${esc(String(trafficErr))}) — usual traffic for the hour</div>`;
       else if (!trafficKey()) html += `<div class="rv-sum-note">Times include the usual traffic for the hour.</div>`;
     }
