@@ -909,7 +909,7 @@ test('pickup: read from the slip, alarm link', async () => {
   const now = Date.UTC(2026, 11, 21, 18);
   assert.match(pa.alarmLink(p.pickup, now, { before: 60, shortcut: 'Flight Card Alarm' }), /^shortcuts:\/\/run-shortcut\?name=Flight%20Card%20Alarm&input=text&text=\d\d%3A\d\d$/);
   assert.equal(pa.alarmLink(p.pickup, now - 3 * 86400e3, { before: 60, shortcut: 'x' }), null);   // more than 24 h ahead
-  assert.equal(pa.alarmLink(p.pickup, now - 3 * 86400e3, { before: 45, shortcut: '' }), 'clock-alarm://');   // no Shortcut: the Clock app
+  assert.match(pa.alarmLink(p.pickup, now, { before: 45, shortcut: '' }), /name=Flight%20Card%20Alarm/);   // the default Shortcut
   assert.equal(pa.lt(p.pickup), '03:35');
   assert.equal(pa.nextPickup([{ pickup: p.pickup }, { pickup_home: p.pickup_home }], now).at, p.pickup);
 });

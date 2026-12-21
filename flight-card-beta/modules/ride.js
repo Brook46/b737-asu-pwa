@@ -12,9 +12,9 @@
 // goes there): the link, the home address, and every driver met with the
 // pilot's stars, note, blacklist and the rides together.
 
-import { WORKER_BASE } from './proxy.js?v=422';
-import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=422';
-import { getAlarm, setAlarm, alarmAt, alarmLink, devHm, lt as puLt } from './pickup-alarm.js?v=422';
+import { WORKER_BASE } from './proxy.js?v=423';
+import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=423';
+import { getAlarm, setAlarm, alarmAt, alarmLink, devHm, lt as puLt } from './pickup-alarm.js?v=423';
 
 const K = { link: 'fc.ride.link', home: 'fc.ride.home', drivers: 'fc.ride.drivers', dir: 'fc.ride.dir', setup: 'fc.ride.setup', traffic: 'fc.ride.tomtom', src: 'fc.ride.src', gkey: 'fc.ride.gkey' };
 // To the airport the crew taxi drops you at El Al Building 1 (אל על מבנה 1,
@@ -905,9 +905,9 @@ export function paintSettings() {
     <p class="muted small">${trafficKey() ? 'Times and road colours include live traffic. The key stays on this iPad (and in your backup); routes go straight to TomTom.' : 'Without a key, times use normal road speeds; Waze and Google Maps still show live traffic.'}</p>
     <label class="muted small" for="ride-set-alarm">Alarm before the roster's pickup (minutes)</label>
     <input id="ride-set-alarm" class="cal-url" type="number" min="0" max="240" step="5" inputmode="numeric" value="${esc(getAlarm().before)}" />
-    <p class="muted small">The alarm button opens the Clock app on Alarms and tells you the time to set.</p>
-    <label class="muted small" for="ride-set-alarm-sc">Optional: set it in one tap with your own Shortcut (its name)</label>
-    <input id="ride-set-alarm-sc" class="cal-url" type="text" value="${esc(getAlarm().shortcut)}" placeholder="Leave empty to open the Clock app" autocomplete="off" autocapitalize="off" spellcheck="false" />
+    <label class="muted small" for="ride-set-alarm-sc">…set by your Shortcut (its name)</label>
+    <input id="ride-set-alarm-sc" class="cal-url" type="text" value="${esc(getAlarm().shortcut)}" placeholder="Flight Card Alarm" autocomplete="off" autocapitalize="off" spellcheck="false" />
+    <p class="muted small">One action, <b>Create Alarm</b>, its time set to <b>Shortcut Input</b>. The first tap on the alarm button shows the steps.</p>
     <div class="settings-row-btns">
       <button class="btn primary" type="button" id="ride-set-save">Save</button>
       <button class="btn" type="button" id="ride-set-here">Home = where I am now</button>
@@ -918,7 +918,7 @@ export function paintSettings() {
     setLink(v);
     put(K.traffic, $('ride-set-traffic').value.trim());
     put(K.gkey, $('ride-set-gkey').value.trim());
-    { const b = parseInt($('ride-set-alarm').value, 10); setAlarm({ before: Number.isFinite(b) ? Math.max(0, Math.min(240, b)) : 45, shortcut: $('ride-set-alarm-sc').value.trim() }); }
+    { const b = parseInt($('ride-set-alarm').value, 10); setAlarm({ before: Number.isFinite(b) ? Math.max(0, Math.min(240, b)) : 45, shortcut: $('ride-set-alarm-sc').value.trim() || 'Flight Card Alarm' }); }
     route = null; onward = null; trafficErr = null;
     if (map && lyr.flow) { map.removeLayer(lyr.flow); delete lyr.flow; }
     const addr = $('ride-set-home').value.trim();

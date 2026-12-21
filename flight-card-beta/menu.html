@@ -673,10 +673,18 @@
       </ul>
 
       <h3>The alarm before the pickup</h3>
-      <p>Tap the <b>alarm-clock button</b> next to the pickup (at the top, on the duty, or in the Ride window). The Clock app opens on <b>Alarms</b>, and Flight Card shows the time to set: 45 minutes before the pickup unless you change it. Add the alarm there, then come back. The button then shows the alarm time, e.g. <i>02:35</i>.</p>
+      <p>iOS doesn't let a web app set an alarm or open the Clock app, but a Shortcut can. Make it once (the first tap on the alarm button shows these steps too):</p>
+      <ol>
+        <li>Open the <b>Shortcuts</b> app → <b>+</b> (new shortcut).</li>
+        <li>Name it <b>Flight Card Alarm</b> (tap the name at the top).</li>
+        <li>Add the action <b>Create Alarm</b> (search “alarm”).</li>
+        <li>Tap its time and choose <b>Shortcut Input</b>. Type a label if you like, e.g. <i>Pickup</i>. Tap <b>Done</b>.</li>
+      </ol>
+      <p>Then the <b>alarm-clock button</b> next to the pickup (at the top, on the duty, or in the Ride window) sets the alarm in one tap and shows its time, e.g. <i>02:35</i>.</p>
       <ul>
-        <li><b>How long before:</b> Settings → Ride → <i>Alarm before the roster's pickup</i>.</li>
-        <li><b>One tap instead (optional):</b> make a Shortcut in the Shortcuts app with one action, <b>Create Alarm</b>, its time set to <b>Shortcut Input</b>, and type its name in Settings → Ride. The button then sets the alarm itself, from 24 h before the alarm.</li>
+        <li><b>How long before:</b> Settings → Ride → <i>Alarm before the roster's pickup</i> (45 minutes unless you change it).</li>
+        <li><b>From 24 h before:</b> an iPad alarm is a time of day, so the button works from 24 hours before the alarm. Earlier, it tells you when.</li>
+        <li>The alarm is set in the iPad's own time, so it's right wherever you are.</li>
       </ul>
 
       <h3>The Ride window</h3>

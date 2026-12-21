@@ -1,15 +1,15 @@
 // The roster's pickup time (Israel time, from the calendar slip) and an
 // alarm a set time before it.
 //
-// A web app can't set the iPad's alarm itself. By default the button opens
-// the Clock app on its Alarms page (clock-alarm://) and says the time to
-// set. Optionally, with a one-action Shortcut the pilot made (Create Alarm,
-// time = Shortcut Input), the app hands it the time as HH:MM in the device's
-// own time and the alarm is set in one tap; a Clock alarm is a time of day,
-// so that way works only within the 24 h before.
+// iOS gives a web app no way to set an alarm or even to open the Clock app
+// (clock-alarm:// fails from Safari, v422). The one way is a Shortcut the
+// pilot makes once — one action, Create Alarm, time = Shortcut Input — that
+// the app runs with the alarm time as HH:MM in the device's own time. A
+// Clock alarm is a time of day, so it's offered within the 24 h before.
+// The first tap shows how to make it (app.js), then it's one tap.
 
 const K = 'fc.alarm';
-const DEF = { before: 45, shortcut: '' };
+const DEF = { before: 45, shortcut: 'Flight Card Alarm', ready: false };
 
 export function getAlarm() {
   try { return { ...DEF, ...(JSON.parse(localStorage.getItem(K) || '{}') || {}) }; } catch { return { ...DEF }; }
@@ -25,8 +25,6 @@ export const lt = (t) => LT.format(new Date(t));
 const pad = (n) => String(n).padStart(2, '0');
 export const devHm = (t) => { const d = new Date(t); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 
-// The Clock app, on its Alarms page.
-export const CLOCK = 'clock-alarm://';
 export function alarmAt(pickup, before = getAlarm().before) {
   return Number(pickup) - Math.max(0, Number(before) || 0) * 60000;
 }
@@ -35,9 +33,8 @@ export function alarmAt(pickup, before = getAlarm().before) {
 export function alarmLink(pickup, now = Date.now(), a = getAlarm()) {
   const t = alarmAt(pickup, a.before);
   if (!Number.isFinite(t) || t <= now) return null;
-  if (!String(a.shortcut || '').trim()) return CLOCK;
   if (t - now > 24 * 3600e3) return null;
-  return 'shortcuts://run-shortcut?name=' + encodeURIComponent(String(a.shortcut).trim())
+  return 'shortcuts://run-shortcut?name=' + encodeURIComponent(String(a.shortcut || DEF.shortcut).trim())
     + '&input=text&text=' + encodeURIComponent(devHm(t));
 }
 
