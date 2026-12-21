@@ -245,6 +245,7 @@
       <a href="#notes">Notes</a>
       <a href="#pa">PA</a>
       <a href="#asu">ASU</a>
+      <a href="#ride">Ride &amp; pickup</a>
       <a href="#more">More</a>
     </nav>
   </div>
@@ -656,10 +657,52 @@
       <div class="warn">For reference and training. Always follow the approved QRH and company procedures.</div>
     </section>
 
+    <!-- ================= RIDE ================= -->
+    <section id="ride">
+      <div class="part">Getting there</div>
+      <h2>Ride &amp; pickup</h2>
+      <p class="lead">The pickup time comes from the roster by itself. The Ride window follows the company taxi live, and an alarm can wake you a set time before the pickup.</p>
+
+      <h3>The pickup time</h3>
+      <p>Each flight in the roster calendar says when you're picked up, in Israel time, and when you're driven home after a turn. Flight Card shows it:</p>
+      <ul>
+        <li><b>On the duty strip</b> under the header: <i>Pickup 03:35 LT</i> before report, <i>Home pickup 01:05 LT</i> once you're on duty, and in <i>Next duty …</i> when the duty is further away.</li>
+        <li><b>On each duty in the timeline</b> (tap the strip to open it): <i>Pickup</i> and <i>Home pickup</i>, with ⏰ for the alarm.</li>
+        <li><b>On the Ride button</b>, if you put it on the bottom bar: from 12 h before, it reads <i>P/U 03:35</i>. Once a taxi is on its way, it turns orange with the number riding and how far the taxi is.</li>
+        <li><b>At the top of the Ride window</b>, with the alarm button.</li>
+      </ul>
+
+      <h3>The alarm before the pickup</h3>
+      <p>Flight Card can't set the iPad's alarm by itself, so it uses a one-action Shortcut. Make it once:</p>
+      <ol>
+        <li>Open the <b>Shortcuts</b> app → <b>+</b> (new shortcut).</li>
+        <li>Name it <b>Flight Card Alarm</b> (tap the name at the top).</li>
+        <li>Add the action <b>Create Alarm</b> (search “alarm”; on older iPadOS it's <i>Add New Alarm</i>).</li>
+        <li>Tap its time and choose <b>Shortcut Input</b>. Type a label if you like, e.g. <i>Pickup</i>. Tap <b>Done</b>.</li>
+      </ol>
+      <p>Then tap <b>⏰</b> on the duty or <b>⏰ Alarm 02:35</b> in the Ride window. Flight Card opens the Shortcut, which sets the alarm, and you're back.</p>
+      <ul>
+        <li><b>How long before:</b> Settings → Ride → <i>Alarm before the roster's pickup</i> (60 minutes unless you change it). The Shortcut's name can be changed there too.</li>
+        <li><b>From 24 h before:</b> an iPad alarm is a time of day, so the button works from 24 hours before the alarm. Earlier, it tells you when.</li>
+        <li>The alarm is set in the iPad's own time, so it's right wherever you are.</li>
+      </ul>
+
+      <h3>The Ride window</h3>
+      <ul>
+        <li><b>Set up once:</b> Settings → Ride → paste the ride link from the transport SMS, and type your home address.</li>
+        <li><b>Direction by itself:</b> at the airport it's <i>T3 → Home</i>, at home <i>To El Al Bldg 1</i>, otherwise by your duty. Tap the other one to change it for 2 hours.</li>
+        <li><b>Google's map</b> opens first, by car, with its live traffic. While the taxi comes, the route starts at the taxi. <b>Map</b> shows our own map with the taxi driving on it and the route choices.</li>
+        <li><b>Google's own times:</b> paste your Google key in Settings → Ride → <i>Google routes</i>, and the times on the card are Google's. Without it, they include the usual traffic for the hour.</li>
+        <li>Tap outside the window to close it.</li>
+      </ul>
+    </section>
+
     <!-- ================= MORE ================= -->
     <section id="more">
       <div class="part">Advanced</div>
       <h2>More</h2>
+      <details class="more"><summary>The duty strip and timeline</summary><div>The thin strip under the header is today's duty: pickup, report, the legs, now (red) and the FDP limit. Tap it to open: <b>Day</b> shows one duty; swipe sideways (or ‹ ›) to the duty before or after, and the whole app moves to that flight. <b>Month</b> is one list of every day; tap a day to open its duty. The flight button between the arrows brings everything back to now. <b>⌃</b> folds it.</div></details>
+      <details class="more"><summary>Connect with Google instead of the link</summary><div>Settings → Duty calendar → <b>Sign in to Google</b>, allow read-only access, and pick your roster calendar. Changes arrive as soon as Google has them. The sign-in lasts about an hour; then a tap on <b>Sign in again</b>. Keep the secret link too: it's used while you're signed out. Not on the list? <b>Ask for access</b> sends your name and address to the owner.</div></details>
       <details class="more"><summary>Flight time limits</summary><div>••• → <b>Flight time limits</b> checks each duty, rest and the totals against OM A chapter 7. Deadhead isn't counted.</div></details>
       <details class="more"><summary>Pay check</summary><div>••• → <b>Pay check</b> lists what to look for on your payslip each month: hours over the limit, late flights, short rest, call-outs and free days. First import a <b>pay rules file</b> (Rules and card one → Import rules file…), then fill in <b>card one</b> (base salary, rank, your rates). Both stay on this iPad and in your own backup only. <b>Share as PDF</b> makes a page to compare with the payslip.</div></details>
       <details class="more"><summary>Diversion ratings: your own rules</summary><div>Settings → <b>Route info</b>. Exclude countries or airports, or give them points, e.g. <code>Egypt -2</code> or <code>LCLK +1</code>. A country can be a name or a code.</div></details>

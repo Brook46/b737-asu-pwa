@@ -9,9 +9,9 @@
 //   history:  [ same shape as current, latest first, capped to HISTORY_MAX ]
 // }
 
-import { flipName } from './roster.js?v=419';
-import { dateTs, legTs } from './dates.js?v=419';
-import { CREW_KEYS, CREW_FIELDS, EXTRA_CPT_KEYS, EXTRA_FO_KEYS, CABIN_KEYS, intoSlots } from './crew.js?v=419';
+import { flipName } from './roster.js?v=420';
+import { dateTs, legTs } from './dates.js?v=420';
+import { CREW_KEYS, CREW_FIELDS, EXTRA_CPT_KEYS, EXTRA_FO_KEYS, CABIN_KEYS, intoSlots } from './crew.js?v=420';
 // The relief-pilot slots before v18 (see the v18 migration).
 const RELIEF_KEYS = ['rp1', 'rp2', 'rp3'];
 
@@ -1427,6 +1427,7 @@ function mergeLeg(target, source) {
   }
   for (const k of ['flight','tail','dep','arr','flight_time','ctot',
                    'dep_date','dep_time','arr_date','arr_time','dep_year','arr_year',
+                   'pickup','pickup_taxi','pickup_home','pickup_home_taxi',
                    ...CREW_FIELDS]) {
     if (pinned[k]) continue;
     if (source[k] != null && source[k] !== '') target[k] = source[k];

@@ -13,6 +13,10 @@ const hDur = (h) => { const m = Math.round(Math.abs(h) * 60); return `${Math.flo
 const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 export const legKey = (l) => [l.flight, l.dep_date, l.dep_year, l.dep, l.arr].join('|');
+// Pickup times are Israel time, as the roster writes them.
+const LTF = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jerusalem', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const lt = (t) => LTF.format(new Date(t));
+const pickupsOf = (fdp) => ({ out: Number(fdp?.legs?.[0]?.leg?.pickup) || 0, home: Number(fdp?.legs?.[fdp.legs.length - 1]?.leg?.pickup_home) || 0 });
 const pct = (t, a, b) => `${Math.max(0, Math.min(100, ((t - a) / (b - a)) * 100)).toFixed(2)}%`;
 
 // One duty, drawn as what it is: report time (light), each leg (blue, with
@@ -74,6 +78,7 @@ export function todayHtml({ fdp, lim, spare, now = Date.now() }) {
       <span class="dl-when">${rel ? `<b>${rel}</b> ` : ''}<span>${date}</span></span>
       <span class="dl-route">${route}</span>${sp}
       <span class="dl-meta">${legs.length} leg${legs.length > 1 ? 's' : ''} · block ${hDur(block)} · duty ${hDur((fdp.release - a) / H)}</span>
+      ${puLine(fdp, now)}
     </div>
     <div class="dl-bar">${bar}</div>
     <div class="dl-times">${ticks.join('')}</div>`;
@@ -130,6 +135,17 @@ export function monthHtml({ fdps, now = Date.now() }) {
 // Day: one duty a page, side by side — swipe (or ‹ ›) to the one before or
 // after. `items` = [{ fdp, lim, spare }], oldest first. A Month row opens its
 // duty here (data-dl-duty = the duty's report time).
+// "Pickup 03:35 · Home 01:05" (Israel time) with an alarm button while the
+// pickup is ahead.
+function puLine(fdp, now) {
+  const { out, home } = pickupsOf(fdp);
+  if (!out && !home) return '';
+  const p = [];
+  if (out) p.push(`<span class="dl-pu">Pickup <b>${lt(out)}</b></span>`
+    + (out > now ? `<button type="button" class="dl-alarm" data-dl-alarm="${out}" title="Alarm before the pickup">⏰</button>` : ''));
+  if (home) p.push(`<span class="dl-pu">Home pickup <b>${lt(home)}</b></span>`);
+  return `<span class="dl-pus">${p.join('')}<small>Israel time</small></span>`;
+}
 export function dayDeckHtml({ items, now = Date.now() }) {
   return `<div class="dl-deck">${(items || []).map((x, i) =>
     `<div class="dl-card" data-dl-card="${i}">${todayHtml({ fdp: x.fdp, lim: x.lim, spare: x.spare, now })}</div>`).join('')}</div>`;
@@ -142,13 +158,18 @@ export function stripHtml({ fdp, lim, now = Date.now(), near = true, next = null
     if (!next) return '';
     const d = new Date(next.report);
     const route = [next.legs[0].leg.dep, ...next.legs.map(t => t.leg.arr)].filter(Boolean).join('–');
-    return `<span class="dls-lbl">Next duty <b>${WD[d.getUTCDay()]} ${d.getUTCDate()} ${MON[d.getUTCMonth()].slice(0, 3)}</b> · ${esc(route)} · report ${hm(next.report)}Z</span><span class="dls-chev" aria-hidden="true">▾</span>`;
+    const po = pickupsOf(next).out;
+    return `<span class="dls-lbl">Next duty <b>${WD[d.getUTCDay()]} ${d.getUTCDate()} ${MON[d.getUTCMonth()].slice(0, 3)}</b> · ${esc(route)} · ${po ? `pickup <b>${lt(po)}</b> LT` : `report ${hm(next.report)}Z`}</span><span class="dls-chev" aria-hidden="true">▾</span>`;
   }
   const a = fdp.report, b = Math.max(fdp.release, Number.isFinite(lim?.limit) ? lim.limit : fdp.release) + 15 * 60000;
   const blks = fdp.legs.map(t => `<i class="dls-blk${t.flown ? ' is-flown' : ''}" style="left:${pct(t.start, a, b)};width:calc(${pct(t.end, a, b)} - ${pct(t.start, a, b)})"></i>`).join('');
   const nowMk = now >= a && now <= b ? `<i class="dls-now" style="left:${pct(now, a, b)}"></i>` : '';
   const limMk = Number.isFinite(lim?.limit) ? `<i class="dls-lim" style="left:${pct(lim.limit, a, b)}"></i>` : '';
-  return `<span class="dls-lbl">Report <b>${hm(a)}</b></span><span class="dls-bar">${blks}${limMk}${nowMk}</span>`
+  // Before report: the pickup first; once on duty: the pickup home last.
+  const { out, home } = pickupsOf(fdp);
+  return (out && now < fdp.report ? `<span class="dls-lbl dls-pu">Pickup <b>${lt(out)}</b> LT</span>` : '')
+    + `<span class="dls-lbl">Report <b>${hm(a)}</b></span><span class="dls-bar">${blks}${limMk}${nowMk}</span>`
     + (Number.isFinite(lim?.limit) ? `<span class="dls-lbl">Limit <b class="dls-red">${hm(lim.limit)}</b></span>` : '')
+    + (home && now >= fdp.report ? `<span class="dls-lbl dls-pu">Home pickup <b>${lt(home)}</b> LT</span>` : '')
     + `<span class="dls-chev" aria-hidden="true">▾</span>`;
 }

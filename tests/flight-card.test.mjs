@@ -892,3 +892,23 @@ test('ride: Google polyline decodes', async () => {
   const r = await import('../flight-card-pwa/modules/ride.js');
   assert.deepEqual(r.decodePolyline('_p~iF~ps|U_ulLnnqC_mqNvxq`@'), [[38.5, -120.2], [40.7, -120.95], [43.252, -126.453]]);
 });
+
+// v420 — the roster's pickup (Israel time) from the slip head, and the alarm.
+test('pickup: read from the slip, alarm link', async () => {
+  const { parsePickups } = await import('../flight-card-pwa/modules/calendar.js');
+  const slip = 'Updated at: 21.12.26 16:12\r\nPickup (LT): 22.12 03:35 (transportation)\r\nLanding (LT):23.12 15:30\r\nPickup home (LT): 23.12 15:40\r\n';
+  const p = parsePickups(slip, Date.UTC(2026, 11, 22, 1, 35));
+  assert.equal(new Date(p.pickup).toISOString(), '2026-12-22T01:35:00.000Z');   // 03:35 Israel = 01:35Z
+  assert.equal(p.pickup_taxi, true);
+  assert.equal(new Date(p.pickup_home).toISOString(), '2026-12-23T13:40:00.000Z');
+  assert.equal(p.pickup_home_taxi, false);
+  // A slip dated 01.01 in an event anchored on 31 Dec takes the next year.
+  const q = parsePickups('Pickup (LT): 01.01 05:00', Date.UTC(2026, 11, 31, 22));
+  assert.equal(new Date(q.pickup).toISOString(), '2027-01-01T03:00:00.000Z');
+  const pa = await import('../flight-card-pwa/modules/pickup-alarm.js');
+  const now = Date.UTC(2026, 11, 21, 18);
+  assert.match(pa.alarmLink(p.pickup, now, { before: 60, shortcut: 'Flight Card Alarm' }), /^shortcuts:\/\/run-shortcut\?name=Flight%20Card%20Alarm&input=text&text=\d\d%3A\d\d$/);
+  assert.equal(pa.alarmLink(p.pickup, now - 3 * 86400e3, { before: 60, shortcut: 'x' }), null);   // more than 24 h ahead
+  assert.equal(pa.lt(p.pickup), '03:35');
+  assert.equal(pa.nextPickup([{ pickup: p.pickup }, { pickup_home: p.pickup_home }], now).at, p.pickup);
+});
