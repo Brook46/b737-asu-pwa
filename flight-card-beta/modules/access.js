@@ -6,7 +6,7 @@
 // The owner's device proves itself once with a Google token for the owner's
 // account and keeps a device key — not under fc.*, so it's never in a backup.
 
-import { WORKER_BASE } from './proxy.js?v=421';
+import { WORKER_BASE } from './proxy.js?v=422';
 
 const REQ = 'fc.access.req';            // the asker's own request (id, name, email, status)
 const OWNER = 'access.ownerKey';        // this device is the owner's
