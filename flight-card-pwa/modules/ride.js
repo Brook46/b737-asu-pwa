@@ -12,10 +12,10 @@
 // goes there): the link, the home address, and every driver met with the
 // pilot's stars, note, blacklist and the rides together.
 
-import { WORKER_BASE } from './proxy.js?v=413';
-import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=413';
+import { WORKER_BASE } from './proxy.js?v=419';
+import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=419';
 
-const K = { link: 'fc.ride.link', home: 'fc.ride.home', drivers: 'fc.ride.drivers', dir: 'fc.ride.dir', setup: 'fc.ride.setup', traffic: 'fc.ride.tomtom' };
+const K = { link: 'fc.ride.link', home: 'fc.ride.home', drivers: 'fc.ride.drivers', dir: 'fc.ride.dir', setup: 'fc.ride.setup', traffic: 'fc.ride.tomtom', src: 'fc.ride.src', gkey: 'fc.ride.gkey' };
 // To the airport the crew taxi drops you at El Al Building 1 (אל על מבנה 1,
 // OSM); from the airport it picks you up at Terminal 3 arrivals.
 export const ELAL = { lat: 31.99237, lng: 34.89410, label: 'El Al Building 1' };
@@ -24,7 +24,6 @@ export const T3 = { lat: 32.0004, lng: 34.8707, label: 'Terminal 3' };
 const REPORT_URL = '';
 
 // App-style icons for the two navigation apps (drawn here, no logos copied).
-const ICON_WAZE = `<svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="9" fill="#33CCFF"/><path d="M21 9c6.6 0 11 4.6 11 10.3 0 4.2-2.4 7.4-6 9-1-1.6-3-1.8-4-.6h-5c-.8-1.4-3-1.6-4 .1-2.3-.7-3.8-2.2-4.4-4.1C7 23.4 7.5 21.6 8.9 21c-.2-6.3 4.6-12 12.1-12z" fill="#fff" stroke="#0E2A35" stroke-width="1.6" stroke-linejoin="round"/><circle cx="17.5" cy="17" r="1.5" fill="#0E2A35"/><circle cx="24.5" cy="17" r="1.5" fill="#0E2A35"/><path d="M17 21.5c2 2 6 2 8 0" fill="none" stroke="#0E2A35" stroke-width="1.6" stroke-linecap="round"/><circle cx="15" cy="29" r="2.6" fill="#0E2A35"/><circle cx="25.5" cy="29" r="2.6" fill="#0E2A35"/></svg>`;
 const ICON_GMAPS = `<svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="9" fill="#fff" stroke="#dadce0"/><path d="M0 26 26 0h5L0 31z" fill="#34A853" opacity=".25"/><path d="M14 40 40 14v6L20 40z" fill="#4285F4" opacity=".25"/><path d="M20 7c-5 0-9 3.9-9 8.8 0 6.4 9 16.2 9 16.2s9-9.8 9-16.2C29 10.9 25 7 20 7z" fill="#EA4335"/><path d="M20 7c-2.6 0-4.9 1-6.6 2.7l4.6 4.5c.5-.6 1.2-.9 2-.9V7z" fill="#4285F4"/><path d="M11 15.8c0 1.8.7 3.8 1.8 5.8l5.6-5.4a2.6 2.6 0 0 1-.4-2L13.4 9.7A8.6 8.6 0 0 0 11 15.8z" fill="#FBBC04"/><path d="M20 32s4.1-4.5 6.6-9.2L21.9 18c-.5.5-1.2.8-1.9.8-.6 0-1.2-.2-1.6-.6l-5.6 5.4C15.5 28 20 32 20 32z" fill="#34A853"/><circle cx="20" cy="15.8" r="3" fill="#fff"/></svg>`;
 
 // The taxi seen from above, nose up (rotated to its heading on the map):
@@ -141,6 +140,8 @@ let inCar = false, wired = false, busy = false;
 
 export async function open(context = {}) {
   ctx = context;
+  put(K.src, 'google');                 // Google's map first, each time
+  embedKey = '';
   wire();
   showOverlay('ride-overlay'); raiseOverlay('ride-overlay');
   paint();
@@ -164,15 +165,22 @@ function close() {
 }
 const isOpen = () => !$('ride-overlay')?.classList.contains('hidden');
 
+// To El Al or home, by itself: where you are (the taxi comes to you) —
+// at the airport means home, at home means El Al; without a fix, the duty —
+// before report to El Al, from an hour before release home. A tap on the
+// switch holds for 2 h.
 function direction() {
   const d = get(K.dir, null);
   if (d && d.until > Date.now()) return d.v;
-  // Before (or just after) report: to the airport. After the duty: home.
+  const h = getHome();
+  if (me && (km(me, T3) < 4 || km(me, ELAL) < 4)) return 'home';
+  if (me && h && km(me, h) < 2) return 't3';
   const now = Date.now();
   if (ctx.report && now < ctx.report + 3600e3) return 't3';
   if (ctx.release && now > ctx.release - 3600e3) return 'home';
   return 't3';
 }
+let shownDir = '';
 function dest() {
   if (direction() === 'home') { const h = getHome(); return h ? { ...h, label: 'Home' } : null; }
   return ELAL;
@@ -182,6 +190,7 @@ function startGps() {
   if (!navigator.geolocation || watchId != null) return;
   watchId = navigator.geolocation.watchPosition((p) => {
     me = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy, at: Date.now() };
+    if (shownDir && direction() !== shownDir && view === 'now' && !prof) { route = null; onward = null; if (map) map._fitted = false; embedKey = ''; paint(); return; }
     paintLive();
   }, () => {}, { enableHighAccuracy: true, maximumAge: 15000, timeout: 30000 });
 }
@@ -309,7 +318,7 @@ function paint() {
         <button type="button" class="vs-btn" data-ride-view="rides">Rides</button>
         <button type="button" class="vs-btn" data-ride-view="drivers">Drivers</button>
       </div>
-      <div id="ride-now"><div id="ride-top"></div><div id="ride-eta" class="rv-sum"></div><div class="rv-mapwrap" id="ride-mapwrap"><div id="ride-map" class="ride-map"></div><div class="rv-mapbtns"><button type="button" class="rv-mapbtn" data-ride-full aria-label="Full screen">⤢</button></div></div><div id="ride-opts" class="rv-sec"></div><div id="ride-info"></div></div>
+      <div id="ride-now"><div id="ride-top"></div><div id="ride-eta" class="rv-sum"></div><div class="rv-mapwrap" id="ride-mapwrap"><div id="ride-map" class="ride-map"></div><iframe id="ride-embed" class="ride-map rv-embed" title="Live map" hidden referrerpolicy="no-referrer-when-downgrade" allow="geolocation"></iframe><div class="rv-mapsrc view-switch" role="tablist"><button type="button" class="vs-btn" data-ride-src="map">Map</button><button type="button" class="vs-btn" data-ride-src="google">Google</button></div><div class="rv-mapbtns"><button type="button" class="rv-mapbtn" data-ride-full aria-label="Full screen">⤢</button></div></div><div id="ride-opts" class="rv-sec"></div><div id="ride-info"></div></div>
       <div id="ride-list"></div>`;
   }
   body.querySelectorAll('[data-ride-view]').forEach(b => b.classList.toggle('is-on', b.dataset.rideView === (prof ? 'drivers' : view)));
@@ -345,6 +354,7 @@ function paintNow() {
   const key = d ? driverKey(d) : '';
   const p = key ? drivers()[key] : null;
   const dir = direction(), ds = dest();
+  shownDir = dir;
   $('ride-map').parentElement.hidden = !link;
   $('ride-eta').hidden = !link;
   const pp = cleanPassengers(r?.passengers);
@@ -358,7 +368,6 @@ function paintNow() {
     ? `<div class="rv-empty">No ride link. Add it in <b>Settings → Ride</b>.</div>`
     : `${!ds ? `<p class="muted small">Add your home address in Settings → Ride for the way home.</p>` : ''}
     <div class="ride-nav">
-      <a class="rv-act rv-app" id="ride-waze" target="_blank" rel="noopener">${ICON_WAZE}Waze</a>
       <a class="rv-act rv-app" id="ride-gmaps" target="_blank" rel="noopener">${ICON_GMAPS}Google Maps</a>
       ${(() => { const on = busy || Date.now() < spinUntil; return `<button class="rv-act${on ? ' is-spin' : ''}" type="button" data-ride-refresh><span class="rv-spin">↻</span>${on ? 'Refreshing…' : 'Refresh'}</button>`; })()}
     </div>
@@ -522,7 +531,41 @@ const dot = (cls, html = '') => L.divIcon({ className: '', iconSize: [26, 26], i
 // from the iPad to TomTom. Without one, or if TomTom fails: the free OSRM
 // route at normal road speeds.
 export function trafficKey() { return get(K.traffic, ''); }
+export function googleKey() { return get(K.gkey, ''); }
+// Google's encoded polyline → [[lat, lng], …].
+export function decodePolyline(s) {
+  const out = []; let i = 0, lat = 0, lng = 0;
+  const next = () => { let r = 0, sh = 0, b; do { b = s.charCodeAt(i++) - 63; r |= (b & 31) << sh; sh += 5; } while (b >= 32); return r & 1 ? ~(r >> 1) : r >> 1; };
+  while (i < s.length) { lat += next(); lng += next(); out.push([lat / 1e5, lng / 1e5]); }
+  return out;
+}
+// With the pilot's Google key (Settings → Ride): Google's own routes and
+// live-traffic times, the same as Google Maps shows, straight from the iPad.
+async function googleRoutes(from, to, key) {
+  const pt = (p) => ({ location: { latLng: { latitude: p.lat, longitude: p.lng } } });
+  // The most accurate traffic model (Google Maps' own); if Google refuses it
+  // with alternatives, the standard traffic-aware one.
+  const ask = (pref) => fetch('https://routes.googleapis.com/directions/v2:computeRoutes', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': key,
+      'X-Goog-FieldMask': 'routes.duration,routes.staticDuration,routes.distanceMeters,routes.polyline.encodedPolyline,routes.description' },
+    body: JSON.stringify({ origin: pt(from), destination: pt(to), travelMode: 'DRIVE', routingPreference: pref, computeAlternativeRoutes: true, languageCode: 'he' }),
+  });
+  let r = await ask('TRAFFIC_AWARE_OPTIMAL');
+  if (r.status === 400) r = await ask('TRAFFIC_AWARE');
+  if (!r.ok) { trafficErr = `Google ${r.status}`; return null; }
+  const rs = (await r.json()).routes || [];
+  if (!rs.length) return null;
+  trafficErr = null;
+  return rs.map(rt => {
+    const s = parseInt(rt.duration, 10) || 0, st = parseInt(rt.staticDuration, 10) || s;
+    return { s, km: (rt.distanceMeters || 0) / 1000, delay: Math.max(0, s - st), live: true, src: 'google',
+      via: rt.description || '', line: decodePolyline(rt.polyline?.encodedPolyline || '') };
+  });
+}
 async function routeOptions(from, to) {
+  const gk = googleKey();
+  if (gk) { try { const g = await googleRoutes(from, to, gk); if (g) return g; } catch { trafficErr = 'offline'; } }
   const key = trafficKey();
   if (key) {
     try {
@@ -635,13 +678,13 @@ async function paintLive1() {
       else if (pts.length) map.setView(pts[0], 14);
     }
   }
-  // Waze / Google Maps: the trip itself, with their live traffic.
-  const w = $('ride-waze'), g = $('ride-gmaps');
-  if (ds && w && g) {
-    w.href = `https://waze.com/ul?ll=${ds.lat.toFixed(5)},${ds.lng.toFixed(5)}&navigate=yes`;
+  // Google Maps (the app): the trip itself, with its live traffic.
+  const g = $('ride-gmaps');
+  if (ds && g) {
     g.href = `https://www.google.com/maps/dir/?api=1${bFrom ? `&origin=${bFrom.lat.toFixed(5)},${bFrom.lng.toFixed(5)}` : ''}&destination=${ds.lat.toFixed(5)},${ds.lng.toFixed(5)}&travelmode=driving`;
   }
 
+  paintEmbed({ pos, pu, bFrom, ds, inCar });
   const where = ds === ELAL ? 'El Al Building 1' : 'home';
   const from = direction() === 'home' ? 'Terminal 3' : getHome() ? 'home' : 'here';
   const now = Date.now();
@@ -680,14 +723,16 @@ async function paintLive1() {
         : `<b>Taxi not on the way yet</b><span class="muted">times are if you leave now</span>`;
       const on = !!last?.active;
       html += `<div class="rv-sum-taxi"><span class="rv-sum-car">${taxiSvg(on)}${on ? `<b class="rv-taxi-n">${riders()}</b>` : ''}</span>${taxi}</div>`;
-      if (trafficKey() && trafficErr && !(tB?.kind === 'live')) html += `<div class="rv-eta-warn">Live traffic unavailable (${esc(String(trafficErr))}) — usual traffic for the hour</div>`;
+      if ((googleKey() || trafficKey()) && trafficErr && !(tB?.kind === 'live')) html += `<div class="rv-eta-warn">Live traffic unavailable (${esc(String(trafficErr))}) — usual traffic for the hour</div>`;
+      else if (tB?.src === 'google') html += `<div class="rv-sum-note">Times and routes from Google, with live traffic.</div>`;
       else if (!trafficKey()) html += `<div class="rv-sum-note">Times include the usual traffic for the hour.</div>`;
     }
     eta.innerHTML = html;
   }
   // Route options for the trip.
   const ob = $('ride-opts');
-  if (ob) ob.innerHTML = opts.length ? `
+  // On Google's map Google shows its own route choices: ours only on Map.
+  if (ob) ob.innerHTML = opts.length && get(K.src, 'google') !== 'google' ? `
     <div class="ride-lbl">${inCar ? 'Routes from here' : `Routes ${direction() === 'home' ? 'from Terminal 3 home' : `from ${from} to El Al Building 1`}`}</div>
     <div class="rv-opts">${opts.map((o, i) => `
       <button type="button" class="rv-opt${i === onward.sel ? ' is-on' : ''}" data-ride-opt="${i}">
@@ -696,11 +741,42 @@ async function paintLive1() {
       </button>`).join('')}</div>` : '';
 }
 
+// ---------- Google inside the window ----------
+// Google's own route map, by car only, with its live-traffic time, in the
+// window instead of handing off to the app (no key). Google can't take our
+// own marker, so the taxi is the route's start while it comes to you (where
+// it is, and Google's time to reach you); then the trip to the destination.
+// Loaded again when an end moves ~400 m, at most every 45 s.
+let embedKey = '', embedAt = 0, embedPts = {};
+const ll = (p) => `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`;
+function paintEmbed(pts) {
+  embedPts = pts || {};
+  let src = get(K.src, 'google');
+  if (src !== 'map') src = 'google';
+  const f = $('ride-embed'), m = $('ride-map');
+  document.querySelectorAll('[data-ride-src]').forEach(b => b.classList.toggle('is-on', b.dataset.rideSrc === src));
+  if (!f || !m) return;
+  f.hidden = src === 'map'; m.style.visibility = src === 'map' ? '' : 'hidden';
+  if (src === 'map') return;
+  const { pos, pu, bFrom, ds, inCar } = embedPts;
+  const coming = !inCar && pos && pu;
+  const from = coming ? pos : bFrom, to = coming ? pu : ds;
+  if (!from || !to) return;
+  const r = (p) => `${(p.lat * 250).toFixed(0)},${(p.lng * 250).toFixed(0)}`;
+  const key = `${coming ? 't' : 'd'}|${r(from)}|${r(to)}`;
+  const [k0, , k2] = key.split('|'), [e0, , e2] = embedKey.split('|');
+  if (key === embedKey || (coming && k0 === e0 && k2 === e2 && Date.now() - embedAt < 45000)) return;
+  embedKey = key; embedAt = Date.now();
+  f.src = `https://maps.google.com/maps?saddr=${ll(from)}&daddr=${ll(to)}&dirflg=d&output=embed`;
+}
+
 // ---------- events ----------
 function wire() {
   if (wired) return;
   wired = true;
   $('ride-close')?.addEventListener('click', close);
+  // A tap outside the window (on the dimmed app behind it) closes it.
+  $('ride-overlay')?.addEventListener('click', (e) => { if (e.target === e.currentTarget) close(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && isOpen()) poll(); });
   const body = $('ride-body');
   body.addEventListener('click', async (e) => {
@@ -710,14 +786,14 @@ function wire() {
     if (t.dataset.rideProf) { prof = t.dataset.rideProf; paint(); $('ride-body').scrollTop = 0; return; }
     if (t.hasAttribute('data-ride-back')) { prof = ''; view = 'drivers'; paint(); return; }
     if (t.dataset.rideDir) {
-      put(K.dir, { v: t.dataset.rideDir, until: Date.now() + 6 * 3600e3 });
-      route = null; onward = null; map && (map._fitted = false); paint(); return;
+      put(K.dir, { v: t.dataset.rideDir, until: Date.now() + 2 * 3600e3 });
+      route = null; onward = null; map && (map._fitted = false); embedKey = ''; paint(); return;
     }
     if (t.hasAttribute('data-ride-refresh')) {
       if (t.classList.contains('is-spin')) return;
       const t0 = Date.now(); spinUntil = t0 + 800;
       t.classList.add('is-spin'); t.lastChild.textContent = 'Refreshing…';
-      route = null; onward = null; map && (map._fitted = false);
+      route = null; onward = null; map && (map._fitted = false); embedKey = '';
       await poll(true);
       // At least one full turn, so a quick answer still shows it happened.
       setTimeout(() => {
@@ -727,6 +803,7 @@ function wire() {
       return;
     }
     if (t.dataset.rideOpt != null && onward) { onward.sel = +t.dataset.rideOpt; paintLive(); return; }
+    if (t.dataset.rideSrc) { put(K.src, t.dataset.rideSrc); embedKey = ''; paintEmbed(embedPts); paintLive(); if (t.dataset.rideSrc === 'map' && map) setTimeout(() => { map.invalidateSize(); paintLive(); }, 60); return; }
     if (t.hasAttribute('data-ride-full')) { fullMap(!$('ride-mapwrap').classList.contains('is-full')); return; }
     if (t.hasAttribute('data-ride-paste')) {
       try { const v = await navigator.clipboard.readText(); if ($('ride-link-in')) $('ride-link-in').value = v.trim(); } catch { toast('Paste with a long press'); }
@@ -810,7 +887,10 @@ export function paintSettings() {
     <label class="muted small" for="ride-set-home">Home address, for the way back</label>
     <input id="ride-set-home" class="cal-url" type="text" value="${esc(h?.label || '')}" placeholder="Street, number, city" autocomplete="street-address" />
     <p class="muted small" id="ride-set-msg">${h ? `Saved: ${esc(h.label)}` : 'Not set'}</p>
-    <label class="muted small" for="ride-set-traffic">Live traffic — your own free TomTom key (optional)</label>
+    <label class="muted small" for="ride-set-gkey">Google routes — your Google Maps key (Routes API)</label>
+    <input id="ride-set-gkey" class="cal-url" type="text" value="${esc(googleKey())}" placeholder="Paste the key from your Google Cloud project" autocomplete="off" autocapitalize="off" spellcheck="false" />
+    <p class="muted small">${googleKey() ? 'Times and route choices come from Google, the same as its map. The key stays on this iPad (and in your backup); routes go straight to Google.' : 'With it, the times and route choices are Google\'s own, with live traffic.'}</p>
+    <label class="muted small" for="ride-set-traffic">Or live traffic from TomTom — your own free key (optional)</label>
     <input id="ride-set-traffic" class="cal-url" type="text" value="${esc(trafficKey())}" placeholder="Paste the key from developer.tomtom.com" autocomplete="off" autocapitalize="off" spellcheck="false" />
     <p class="muted small">${trafficKey() ? 'Times and road colours include live traffic. The key stays on this iPad (and in your backup); routes go straight to TomTom.' : 'Without a key, times use normal road speeds; Waze and Google Maps still show live traffic.'}</p>
     <div class="settings-row-btns">
@@ -822,6 +902,7 @@ export function paintSettings() {
     if (v && !/^https:\/\/webapps\.appbyweb\.net\/.+[?&]k=/.test(v)) { toast('That isn\'t a ride link'); return; }
     setLink(v);
     put(K.traffic, $('ride-set-traffic').value.trim());
+    put(K.gkey, $('ride-set-gkey').value.trim());
     route = null; onward = null; trafficErr = null;
     if (map && lyr.flow) { map.removeLayer(lyr.flow); delete lyr.flow; }
     const addr = $('ride-set-home').value.trim();
