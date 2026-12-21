@@ -10,7 +10,7 @@ export const TOURS = [
     id: 'duty-strip-1',
     steps: [
       { sel: '#dl-strip', title: 'Your duty, one line',
-        text: 'Under the header: report, your legs, now (red) and the FDP limit. Tap it for Today, or Month for every day ahead; Earlier goes back.' },
+        text: 'Under the header: report, your legs, now (red) and the FDP limit. Tap it to open: swipe sideways to the duty before or after (the flight comes with it), or Month for every day.' },
       { sel: '#ready-line', title: 'Ready ticks',
         text: 'Weather, NOTAMs, diagrams and backup, each ✓ or ○ with what\'s missing. Tap one to fix it.' },
       { sel: '#more-menu > summary', title: 'A tidier ••• menu',

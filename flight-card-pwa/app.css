@@ -3822,6 +3822,7 @@ body[data-phase="air"] #glance { display: none; }
 
 /* ---------- Duty timeline (modules/duty-line.js) ---------- */
 /* A slim strip at the foot of the header; tap to open the full view. */
+.duty-line { touch-action: manipulation; }   /* no double-tap wait: a swipe right after opening counts */
 .duty-line { grid-column: 1 / -1; margin: 2px -10px -6px; border-top: 0.5px solid color-mix(in srgb, var(--accent) 35%, transparent); }
 .duty-line[hidden] { display: none; }
 .dl-strip {
@@ -3858,9 +3859,9 @@ body[data-phase="air"] #glance { display: none; }
 .duty-line[data-view="month"] .dl-steps { display: none; }
 
 /* Day: a duty a page; swipe sideways to the one before or after. */
-.dl-deck { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; scrollbar-width: none; overscroll-behavior-x: contain; }
+.dl-deck { display: flex; overflow-x: hidden; touch-action: pan-y; scrollbar-width: none; cursor: grab; }   /* swiped by the app (iOS ignored the first swipe on a new scroller) */
 .dl-deck::-webkit-scrollbar { display: none; }
-.dl-card { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; padding: 12px 2px 0; box-sizing: border-box; }
+.dl-card { flex: 0 0 100%; min-width: 0; padding: 12px 2px 0; box-sizing: border-box; }
 .dl-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin-bottom: 8px; }
 .dl-when { font-size: 13px; color: var(--fg-mute); }
 .dl-when b { color: var(--fg); font-weight: 700; }
