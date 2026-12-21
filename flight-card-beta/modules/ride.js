@@ -12,9 +12,9 @@
 // goes there): the link, the home address, and every driver met with the
 // pilot's stars, note, blacklist and the rides together.
 
-import { WORKER_BASE } from './proxy.js?v=420';
-import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=420';
-import { getAlarm, setAlarm, alarmAt, alarmLink, devHm, lt as puLt } from './pickup-alarm.js?v=420';
+import { WORKER_BASE } from './proxy.js?v=421';
+import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=421';
+import { getAlarm, setAlarm, alarmAt, alarmLink, devHm, lt as puLt } from './pickup-alarm.js?v=421';
 
 const K = { link: 'fc.ride.link', home: 'fc.ride.home', drivers: 'fc.ride.drivers', dir: 'fc.ride.dir', setup: 'fc.ride.setup', traffic: 'fc.ride.tomtom', src: 'fc.ride.src', gkey: 'fc.ride.gkey' };
 // To the airport the crew taxi drops you at El Al Building 1 (אל על מבנה 1,
@@ -705,10 +705,10 @@ async function paintLive1() {
   // The roster's pickup for this direction (Israel time), with the alarm.
   const rpu = direction() === 'home' ? ctx.pickupHome : ctx.pickup;
   if (rpu && rpu > now - 3 * 3600e3) {
-    const al = getAlarm(), at = alarmAt(rpu, al.before), canAl = !!alarmLink(rpu, now, al);
+    const canAl = !!alarmLink(rpu, now);
     html += `<div class="rv-sum-pu"><span class="rv-sum-l">${direction() === 'home' ? 'Home pickup' : 'Pickup'} from the roster</span>
       <b>${puLt(rpu)}</b><span class="muted">Israel time</span>
-      ${rpu > now ? `<button type="button" class="rv-act rv-alarm${canAl ? '' : ' is-later'}" data-ride-alarm="${rpu}">⏰ Alarm ${devHm(at)}</button>` : ''}</div>`;
+      ${alarmBtn(rpu, 'rv-alarm' + (canAl || alarmSet(rpu) ? '' : ' is-later'), now)}</div>`;
   }
   if (eta) {
     if (!ds) html = `<div class="rv-sum-empty">Add your home address in Settings → Ride.</div>`;
@@ -798,7 +798,7 @@ function wire() {
       put(K.dir, { v: t.dataset.rideDir, until: Date.now() + 2 * 3600e3 });
       route = null; onward = null; map && (map._fitted = false); embedKey = ''; paint(); return;
     }
-    if (t.dataset.rideAlarm) { window.fcSetPickupAlarm?.(+t.dataset.rideAlarm); return; }
+    if (t.dataset.puAlarm) { window.fcSetPickupAlarm?.(+t.dataset.puAlarm); setTimeout(() => paintLive(), 50); return; }
     if (t.hasAttribute('data-ride-refresh')) {
       if (t.classList.contains('is-spin')) return;
       const t0 = Date.now(); spinUntil = t0 + 800;

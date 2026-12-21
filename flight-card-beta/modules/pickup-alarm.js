@@ -50,3 +50,27 @@ export function nextPickup(legs, now = Date.now()) {
   }
   return best;
 }
+
+// A clean alarm-clock icon (stroke, currentColor).
+export const ALARM_ICON = '<svg class="al-ic" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="7.5"/><path d="M12 9.5V13l2.4 1.6"/><path d="M4.5 4.8 2.8 6.5M19.5 4.8l1.7 1.7"/></svg>';
+
+// Alarms the pilot has set, by pickup: { [pickupMs]: alarmMs }. The app
+// can't read the Clock app, so "set" means the Shortcut was run from here.
+const KS = 'fc.alarm.set';
+export function alarmSet(pickup) {
+  try { const m = JSON.parse(localStorage.getItem(KS) || '{}') || {}; return Number(m[pickup]) || 0; } catch { return 0; }
+}
+export function markAlarm(pickup, at) {
+  try {
+    const m = JSON.parse(localStorage.getItem(KS) || '{}') || {}, now = Date.now();
+    for (const k of Object.keys(m)) if (+k < now - 86400e3) delete m[k];   // old pickups go
+    m[pickup] = at;
+    localStorage.setItem(KS, JSON.stringify(m));
+  } catch {}
+}
+// The alarm control: the icon alone, or the icon and the time once set.
+export function alarmBtn(pickup, cls = '', now = Date.now()) {
+  if (!(pickup > now)) return '';
+  const set = alarmSet(pickup);
+  return `<button type="button" class="al-btn${set ? ' is-set' : ''}${cls ? ' ' + cls : ''}" data-pu-alarm="${pickup}" title="${set ? 'Alarm set' : 'Set an alarm before the pickup'}">${ALARM_ICON}${set ? `<span>${devHm(set)}</span>` : ''}</button>`;
+}

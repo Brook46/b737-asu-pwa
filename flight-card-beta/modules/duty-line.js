@@ -142,10 +142,14 @@ function puLine(fdp, now) {
   if (!out && !home) return '';
   const p = [];
   if (out) p.push(`<span class="dl-pu">Pickup <b>${lt(out)}</b></span>`
-    + (out > now ? `<button type="button" class="dl-alarm" data-dl-alarm="${out}" title="Alarm before the pickup">⏰</button>` : ''));
+    + (out > now && alarmBtnFn ? alarmBtnFn(out, 'dl-alarm', now) : ''));
   if (home) p.push(`<span class="dl-pu">Home pickup <b>${lt(home)}</b></span>`);
   return `<span class="dl-pus">${p.join('')}<small>Israel time</small></span>`;
 }
+// The alarm control comes from app.js (pickup-alarm.js), so this module
+// stays free of storage.
+let alarmBtnFn = null;
+export const useAlarmButton = (fn) => { alarmBtnFn = fn; };
 export function dayDeckHtml({ items, now = Date.now() }) {
   return `<div class="dl-deck">${(items || []).map((x, i) =>
     `<div class="dl-card" data-dl-card="${i}">${todayHtml({ fdp: x.fdp, lim: x.lim, spare: x.spare, now })}</div>`).join('')}</div>`;
@@ -158,18 +162,13 @@ export function stripHtml({ fdp, lim, now = Date.now(), near = true, next = null
     if (!next) return '';
     const d = new Date(next.report);
     const route = [next.legs[0].leg.dep, ...next.legs.map(t => t.leg.arr)].filter(Boolean).join('–');
-    const po = pickupsOf(next).out;
-    return `<span class="dls-lbl">Next duty <b>${WD[d.getUTCDay()]} ${d.getUTCDate()} ${MON[d.getUTCMonth()].slice(0, 3)}</b> · ${esc(route)} · ${po ? `pickup <b>${lt(po)}</b> LT` : `report ${hm(next.report)}Z`}</span><span class="dls-chev" aria-hidden="true">▾</span>`;
+    return `<span class="dls-lbl">Next duty <b>${WD[d.getUTCDay()]} ${d.getUTCDate()} ${MON[d.getUTCMonth()].slice(0, 3)}</b> · ${esc(route)} · report ${hm(next.report)}Z</span><span class="dls-chev" aria-hidden="true">▾</span>`;
   }
   const a = fdp.report, b = Math.max(fdp.release, Number.isFinite(lim?.limit) ? lim.limit : fdp.release) + 15 * 60000;
   const blks = fdp.legs.map(t => `<i class="dls-blk${t.flown ? ' is-flown' : ''}" style="left:${pct(t.start, a, b)};width:calc(${pct(t.end, a, b)} - ${pct(t.start, a, b)})"></i>`).join('');
   const nowMk = now >= a && now <= b ? `<i class="dls-now" style="left:${pct(now, a, b)}"></i>` : '';
   const limMk = Number.isFinite(lim?.limit) ? `<i class="dls-lim" style="left:${pct(lim.limit, a, b)}"></i>` : '';
-  // Before report: the pickup first; once on duty: the pickup home last.
-  const { out, home } = pickupsOf(fdp);
-  return (out && now < fdp.report ? `<span class="dls-lbl dls-pu">Pickup <b>${lt(out)}</b> LT</span>` : '')
-    + `<span class="dls-lbl">Report <b>${hm(a)}</b></span><span class="dls-bar">${blks}${limMk}${nowMk}</span>`
+  return `<span class="dls-lbl">Report <b>${hm(a)}</b></span><span class="dls-bar">${blks}${limMk}${nowMk}</span>`
     + (Number.isFinite(lim?.limit) ? `<span class="dls-lbl">Limit <b class="dls-red">${hm(lim.limit)}</b></span>` : '')
-    + (home && now >= fdp.report ? `<span class="dls-lbl dls-pu">Home pickup <b>${lt(home)}</b> LT</span>` : '')
     + `<span class="dls-chev" aria-hidden="true">▾</span>`;
 }
