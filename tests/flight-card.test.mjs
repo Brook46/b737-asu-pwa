@@ -886,3 +886,9 @@ test('ride: passengers apart, usual traffic', async () => {
   assert.ok(r.usualTraffic(sun8) > 1.6, String(r.usualTraffic(sun8)));
   assert.ok(r.usualTraffic(sat4) < 1.15);
 });
+
+// v416 — Ride: Google's route line comes as an encoded polyline.
+test('ride: Google polyline decodes', async () => {
+  const r = await import('../flight-card-pwa/modules/ride.js');
+  assert.deepEqual(r.decodePolyline('_p~iF~ps|U_ulLnnqC_mqNvxq`@'), [[38.5, -120.2], [40.7, -120.95], [43.252, -126.453]]);
+});

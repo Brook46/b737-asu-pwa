@@ -12,10 +12,10 @@
 // goes there): the link, the home address, and every driver met with the
 // pilot's stars, note, blacklist and the rides together.
 
-import { WORKER_BASE } from './proxy.js?v=415';
-import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=415';
+import { WORKER_BASE } from './proxy.js?v=416';
+import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=416';
 
-const K = { link: 'fc.ride.link', home: 'fc.ride.home', drivers: 'fc.ride.drivers', dir: 'fc.ride.dir', setup: 'fc.ride.setup', traffic: 'fc.ride.tomtom', src: 'fc.ride.src' };
+const K = { link: 'fc.ride.link', home: 'fc.ride.home', drivers: 'fc.ride.drivers', dir: 'fc.ride.dir', setup: 'fc.ride.setup', traffic: 'fc.ride.tomtom', src: 'fc.ride.src', gkey: 'fc.ride.gkey' };
 // To the airport the crew taxi drops you at El Al Building 1 (אל על מבנה 1,
 // OSM); from the airport it picks you up at Terminal 3 arrivals.
 export const ELAL = { lat: 31.99237, lng: 34.89410, label: 'El Al Building 1' };
@@ -522,7 +522,41 @@ const dot = (cls, html = '') => L.divIcon({ className: '', iconSize: [26, 26], i
 // from the iPad to TomTom. Without one, or if TomTom fails: the free OSRM
 // route at normal road speeds.
 export function trafficKey() { return get(K.traffic, ''); }
+export function googleKey() { return get(K.gkey, ''); }
+// Google's encoded polyline → [[lat, lng], …].
+export function decodePolyline(s) {
+  const out = []; let i = 0, lat = 0, lng = 0;
+  const next = () => { let r = 0, sh = 0, b; do { b = s.charCodeAt(i++) - 63; r |= (b & 31) << sh; sh += 5; } while (b >= 32); return r & 1 ? ~(r >> 1) : r >> 1; };
+  while (i < s.length) { lat += next(); lng += next(); out.push([lat / 1e5, lng / 1e5]); }
+  return out;
+}
+// With the pilot's Google key (Settings → Ride): Google's own routes and
+// live-traffic times, the same as Google Maps shows, straight from the iPad.
+async function googleRoutes(from, to, key) {
+  const pt = (p) => ({ location: { latLng: { latitude: p.lat, longitude: p.lng } } });
+  // The most accurate traffic model (Google Maps' own); if Google refuses it
+  // with alternatives, the standard traffic-aware one.
+  const ask = (pref) => fetch('https://routes.googleapis.com/directions/v2:computeRoutes', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': key,
+      'X-Goog-FieldMask': 'routes.duration,routes.staticDuration,routes.distanceMeters,routes.polyline.encodedPolyline,routes.description' },
+    body: JSON.stringify({ origin: pt(from), destination: pt(to), travelMode: 'DRIVE', routingPreference: pref, computeAlternativeRoutes: true, languageCode: 'he' }),
+  });
+  let r = await ask('TRAFFIC_AWARE_OPTIMAL');
+  if (r.status === 400) r = await ask('TRAFFIC_AWARE');
+  if (!r.ok) { trafficErr = `Google ${r.status}`; return null; }
+  const rs = (await r.json()).routes || [];
+  if (!rs.length) return null;
+  trafficErr = null;
+  return rs.map(rt => {
+    const s = parseInt(rt.duration, 10) || 0, st = parseInt(rt.staticDuration, 10) || s;
+    return { s, km: (rt.distanceMeters || 0) / 1000, delay: Math.max(0, s - st), live: true, src: 'google',
+      via: rt.description || '', line: decodePolyline(rt.polyline?.encodedPolyline || '') };
+  });
+}
 async function routeOptions(from, to) {
+  const gk = googleKey();
+  if (gk) { try { const g = await googleRoutes(from, to, gk); if (g) return g; } catch { trafficErr = 'offline'; } }
   const key = trafficKey();
   if (key) {
     try {
@@ -681,7 +715,8 @@ async function paintLive1() {
         : `<b>Taxi not on the way yet</b><span class="muted">times are if you leave now</span>`;
       const on = !!last?.active;
       html += `<div class="rv-sum-taxi"><span class="rv-sum-car">${taxiSvg(on)}${on ? `<b class="rv-taxi-n">${riders()}</b>` : ''}</span>${taxi}</div>`;
-      if (trafficKey() && trafficErr && !(tB?.kind === 'live')) html += `<div class="rv-eta-warn">Live traffic unavailable (${esc(String(trafficErr))}) — usual traffic for the hour</div>`;
+      if ((googleKey() || trafficKey()) && trafficErr && !(tB?.kind === 'live')) html += `<div class="rv-eta-warn">Live traffic unavailable (${esc(String(trafficErr))}) — usual traffic for the hour</div>`;
+      else if (tB?.src === 'google') html += `<div class="rv-sum-note">Times and routes from Google, with live traffic.</div>`;
       else if (!trafficKey()) html += `<div class="rv-sum-note">Times include the usual traffic for the hour.</div>`;
     }
     eta.innerHTML = html;
@@ -840,7 +875,10 @@ export function paintSettings() {
     <label class="muted small" for="ride-set-home">Home address, for the way back</label>
     <input id="ride-set-home" class="cal-url" type="text" value="${esc(h?.label || '')}" placeholder="Street, number, city" autocomplete="street-address" />
     <p class="muted small" id="ride-set-msg">${h ? `Saved: ${esc(h.label)}` : 'Not set'}</p>
-    <label class="muted small" for="ride-set-traffic">Live traffic — your own free TomTom key (optional)</label>
+    <label class="muted small" for="ride-set-gkey">Google routes — your Google Maps key (Routes API)</label>
+    <input id="ride-set-gkey" class="cal-url" type="text" value="${esc(googleKey())}" placeholder="Paste the key from your Google Cloud project" autocomplete="off" autocapitalize="off" spellcheck="false" />
+    <p class="muted small">${googleKey() ? 'Times and route choices come from Google, the same as its map. The key stays on this iPad (and in your backup); routes go straight to Google.' : 'With it, the times and route choices are Google\'s own, with live traffic.'}</p>
+    <label class="muted small" for="ride-set-traffic">Or live traffic from TomTom — your own free key (optional)</label>
     <input id="ride-set-traffic" class="cal-url" type="text" value="${esc(trafficKey())}" placeholder="Paste the key from developer.tomtom.com" autocomplete="off" autocapitalize="off" spellcheck="false" />
     <p class="muted small">${trafficKey() ? 'Times and road colours include live traffic. The key stays on this iPad (and in your backup); routes go straight to TomTom.' : 'Without a key, times use normal road speeds; Waze and Google Maps still show live traffic.'}</p>
     <div class="settings-row-btns">
@@ -852,6 +890,7 @@ export function paintSettings() {
     if (v && !/^https:\/\/webapps\.appbyweb\.net\/.+[?&]k=/.test(v)) { toast('That isn\'t a ride link'); return; }
     setLink(v);
     put(K.traffic, $('ride-set-traffic').value.trim());
+    put(K.gkey, $('ride-set-gkey').value.trim());
     route = null; onward = null; trafficErr = null;
     if (map && lyr.flow) { map.removeLayer(lyr.flow); delete lyr.flow; }
     const addr = $('ride-set-home').value.trim();
