@@ -12,8 +12,8 @@
 // goes there): the link, the home address, and every driver met with the
 // pilot's stars, note, blacklist and the rides together.
 
-import { WORKER_BASE } from './proxy.js?v=418';
-import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=418';
+import { WORKER_BASE } from './proxy.js?v=419';
+import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=419';
 
 const K = { link: 'fc.ride.link', home: 'fc.ride.home', drivers: 'fc.ride.drivers', dir: 'fc.ride.dir', setup: 'fc.ride.setup', traffic: 'fc.ride.tomtom', src: 'fc.ride.src', gkey: 'fc.ride.gkey' };
 // To the airport the crew taxi drops you at El Al Building 1 (אל על מבנה 1,
@@ -165,15 +165,22 @@ function close() {
 }
 const isOpen = () => !$('ride-overlay')?.classList.contains('hidden');
 
+// To El Al or home, by itself: where you are (the taxi comes to you) —
+// at the airport means home, at home means El Al; without a fix, the duty —
+// before report to El Al, from an hour before release home. A tap on the
+// switch holds for 2 h.
 function direction() {
   const d = get(K.dir, null);
   if (d && d.until > Date.now()) return d.v;
-  // Before (or just after) report: to the airport. After the duty: home.
+  const h = getHome();
+  if (me && (km(me, T3) < 4 || km(me, ELAL) < 4)) return 'home';
+  if (me && h && km(me, h) < 2) return 't3';
   const now = Date.now();
   if (ctx.report && now < ctx.report + 3600e3) return 't3';
   if (ctx.release && now > ctx.release - 3600e3) return 'home';
   return 't3';
 }
+let shownDir = '';
 function dest() {
   if (direction() === 'home') { const h = getHome(); return h ? { ...h, label: 'Home' } : null; }
   return ELAL;
@@ -183,6 +190,7 @@ function startGps() {
   if (!navigator.geolocation || watchId != null) return;
   watchId = navigator.geolocation.watchPosition((p) => {
     me = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy, at: Date.now() };
+    if (shownDir && direction() !== shownDir && view === 'now' && !prof) { route = null; onward = null; if (map) map._fitted = false; embedKey = ''; paint(); return; }
     paintLive();
   }, () => {}, { enableHighAccuracy: true, maximumAge: 15000, timeout: 30000 });
 }
@@ -346,6 +354,7 @@ function paintNow() {
   const key = d ? driverKey(d) : '';
   const p = key ? drivers()[key] : null;
   const dir = direction(), ds = dest();
+  shownDir = dir;
   $('ride-map').parentElement.hidden = !link;
   $('ride-eta').hidden = !link;
   const pp = cleanPassengers(r?.passengers);
@@ -766,6 +775,8 @@ function wire() {
   if (wired) return;
   wired = true;
   $('ride-close')?.addEventListener('click', close);
+  // A tap outside the window (on the dimmed app behind it) closes it.
+  $('ride-overlay')?.addEventListener('click', (e) => { if (e.target === e.currentTarget) close(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && isOpen()) poll(); });
   const body = $('ride-body');
   body.addEventListener('click', async (e) => {
@@ -775,7 +786,7 @@ function wire() {
     if (t.dataset.rideProf) { prof = t.dataset.rideProf; paint(); $('ride-body').scrollTop = 0; return; }
     if (t.hasAttribute('data-ride-back')) { prof = ''; view = 'drivers'; paint(); return; }
     if (t.dataset.rideDir) {
-      put(K.dir, { v: t.dataset.rideDir, until: Date.now() + 6 * 3600e3 });
+      put(K.dir, { v: t.dataset.rideDir, until: Date.now() + 2 * 3600e3 });
       route = null; onward = null; map && (map._fitted = false); embedKey = ''; paint(); return;
     }
     if (t.hasAttribute('data-ride-refresh')) {
