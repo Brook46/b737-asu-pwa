@@ -6220,3 +6220,10 @@ body.rv-map-full .ride-sheet { transform: none !important; }
 .rv-chip { white-space: nowrap; }
 .rv-chips { gap: 6px 8px; }
 .ride-dir { align-self: stretch; display: grid; grid-template-columns: 1fr 1fr; }
+/* The taxi from above: glides between positions, turns to its heading. */
+.rv-taxi-ic { transition: transform 10s linear; }
+.rv-noglide .rv-taxi-ic { transition: none !important; }
+.rv-taxi-rot { width: 48px; height: 48px; display: grid; place-items: center; transition: transform .8s ease; filter: drop-shadow(0 2px 2px rgba(0,0,0,.35)); }
+.rv-taxi-svg { width: 26px; height: 46px; }
+.rv-sum-car { display: inline-grid; place-items: center; width: 24px; height: 18px; align-self: center; }
+.rv-sum-car .rv-taxi-svg { width: 11px; height: 20px; transform: rotate(90deg); }

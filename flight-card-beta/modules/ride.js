@@ -12,8 +12,8 @@
 // goes there): the link, the home address, and every driver met with the
 // pilot's stars, note, blacklist and the rides together.
 
-import { WORKER_BASE } from './proxy.js?v=409';
-import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=409';
+import { WORKER_BASE } from './proxy.js?v=410';
+import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=410';
 
 const K = { link: 'fc.ride.link', home: 'fc.ride.home', drivers: 'fc.ride.drivers', dir: 'fc.ride.dir', setup: 'fc.ride.setup', traffic: 'fc.ride.tomtom' };
 // To the airport the crew taxi drops you at El Al Building 1 (אל על מבנה 1,
@@ -26,6 +26,22 @@ const REPORT_URL = '';
 // App-style icons for the two navigation apps (drawn here, no logos copied).
 const ICON_WAZE = `<svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="9" fill="#33CCFF"/><path d="M21 9c6.6 0 11 4.6 11 10.3 0 4.2-2.4 7.4-6 9-1-1.6-3-1.8-4-.6h-5c-.8-1.4-3-1.6-4 .1-2.3-.7-3.8-2.2-4.4-4.1C7 23.4 7.5 21.6 8.9 21c-.2-6.3 4.6-12 12.1-12z" fill="#fff" stroke="#0E2A35" stroke-width="1.6" stroke-linejoin="round"/><circle cx="17.5" cy="17" r="1.5" fill="#0E2A35"/><circle cx="24.5" cy="17" r="1.5" fill="#0E2A35"/><path d="M17 21.5c2 2 6 2 8 0" fill="none" stroke="#0E2A35" stroke-width="1.6" stroke-linecap="round"/><circle cx="15" cy="29" r="2.6" fill="#0E2A35"/><circle cx="25.5" cy="29" r="2.6" fill="#0E2A35"/></svg>`;
 const ICON_GMAPS = `<svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="9" fill="#fff" stroke="#dadce0"/><path d="M0 26 26 0h5L0 31z" fill="#34A853" opacity=".25"/><path d="M14 40 40 14v6L20 40z" fill="#4285F4" opacity=".25"/><path d="M20 7c-5 0-9 3.9-9 8.8 0 6.4 9 16.2 9 16.2s9-9.8 9-16.2C29 10.9 25 7 20 7z" fill="#EA4335"/><path d="M20 7c-2.6 0-4.9 1-6.6 2.7l4.6 4.5c.5-.6 1.2-.9 2-.9V7z" fill="#4285F4"/><path d="M11 15.8c0 1.8.7 3.8 1.8 5.8l5.6-5.4a2.6 2.6 0 0 1-.4-2L13.4 9.7A8.6 8.6 0 0 0 11 15.8z" fill="#FBBC04"/><path d="M20 32s4.1-4.5 6.6-9.2L21.9 18c-.5.5-1.2.8-1.9.8-.6 0-1.2-.2-1.6-.6l-5.6 5.4C15.5 28 20 32 20 32z" fill="#34A853"/><circle cx="20" cy="15.8" r="3" fill="#fff"/></svg>`;
+
+// The taxi seen from above, nose up (rotated to its heading on the map):
+// yellow body, dark glass, roof sign, chequered sides, lights.
+const TAXI_SVG = `<svg class="rv-taxi-svg" viewBox="0 0 26 46" aria-hidden="true">
+  <path d="M13 0 L17 4 H9 Z" fill="#E8590C"/>
+  <rect x="1" y="7" width="3" height="3" rx="1" fill="#1a1a1a"/><rect x="22" y="7" width="3" height="3" rx="1" fill="#1a1a1a"/>
+  <rect x="3" y="5" width="20" height="40" rx="6.5" fill="#F7C500" stroke="#1a1a1a" stroke-width="1.4"/>
+  <rect x="5" y="5.8" width="4" height="2" rx="1" fill="#FFF8D0"/><rect x="17" y="5.8" width="4" height="2" rx="1" fill="#FFF8D0"/>
+  <path d="M6 14 Q13 10.5 20 14 L19 19 H7 Z" fill="#26323F"/>
+  <rect x="7" y="20" width="12" height="13" rx="2" fill="#E5B200"/>
+  <rect x="9.5" y="24" width="7" height="4" rx="1" fill="#fff" stroke="#1a1a1a" stroke-width=".7"/>
+  <path d="M7 34 H19 L20 38 Q13 40.5 6 38 Z" fill="#26323F"/>
+  <g fill="#1a1a1a"><rect x="3.6" y="21" width="1.6" height="1.6"/><rect x="3.6" y="24.2" width="1.6" height="1.6"/><rect x="3.6" y="27.4" width="1.6" height="1.6"/>
+  <rect x="20.8" y="22.6" width="1.6" height="1.6"/><rect x="20.8" y="25.8" width="1.6" height="1.6"/><rect x="20.8" y="29" width="1.6" height="1.6"/></g>
+  <rect x="5" y="42.6" width="4" height="1.6" rx=".8" fill="#E0312B"/><rect x="17" y="42.6" width="4" height="1.6" rx=".8" fill="#E0312B"/>
+</svg>`;
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -441,6 +457,10 @@ async function mapInit() {
     map = L.map(el, { zoomControl: false, attributionControl: true }).setView([ELAL.lat, ELAL.lng], 12);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
     map._fitted = false;
+    // Zooming moves every marker on the screen: the taxi mustn't glide then.
+    const c = map.getContainer();
+    map.on('zoomstart viewreset', () => c.classList.add('rv-noglide'));
+    map.on('zoomend', () => setTimeout(() => c.classList.remove('rv-noglide'), 50));
   }
   // Live traffic colours on the roads, with the pilot's TomTom key.
   const tk = trafficKey();
@@ -530,7 +550,14 @@ async function paintLive1() {
     };
     const home = getHome();
     set('me', me, dot('me'));
-    set('taxi', pos, dot('taxi', `<i style="transform:rotate(${last?.pos?.dir || 0}deg)">▲</i>`));
+    // The taxi: one marker that glides to each new position and turns to
+    // its heading (a new icon each time would jump).
+    if (pos) {
+      if (!lyr.taxi) lyr.taxi = L.marker([pos.lat, pos.lng], { zIndexOffset: 1000, icon: L.divIcon({ className: 'rv-taxi-ic', iconSize: [48, 48], iconAnchor: [24, 24], html: `<div class="rv-taxi-rot">${TAXI_SVG}</div>` }) }).addTo(map);
+      else lyr.taxi.setLatLng([pos.lat, pos.lng]);
+      const rot = lyr.taxi.getElement()?.querySelector('.rv-taxi-rot');
+      if (rot) rot.style.transform = `rotate(${last?.pos?.dir || 0}deg)`;
+    } else if (lyr.taxi) { map.removeLayer(lyr.taxi); delete lyr.taxi; }
     set('t3', T3, dot('dest', 'T3'));
     set('elal', ELAL, dot('dest', 'LY'));
     set('home', home, dot('home', '⌂'));
@@ -573,9 +600,6 @@ async function paintLive1() {
   const opts = (onward?.opts || []).map(o => timed(o, startB));
   const tB = onward ? opts[onward.sel] : null;
   const fastest = opts.length ? Math.min(...opts.map(o => o.t)) : 0;
-  const trafTxt = (o) => !o ? '' : o.extra >= 120
-    ? `<span class="rv-traf">${o.kind === 'live' ? 'traffic' : 'usual traffic'} +${mins(o.extra)}</span>`
-    : `<span class="rv-traf ok">${o.kind === 'live' ? 'live traffic, light' : 'light traffic'}</span>`;
   const reportPill = (t) => {
     if (ds !== ELAL || !ctx.report || ctx.report < now - 2 * 3600e3 || ctx.report > now + 6 * 3600e3) return '';
     const spare = Math.round((ctx.report - t) / 60000);
@@ -595,15 +619,15 @@ async function paintLive1() {
             <div class="rv-sum-when"><span class="rv-sum-l"><i class="b"></i>At ${where}</span><span class="rv-sum-t">${hm(at)}</span></div>
             ${reportPill(at)}
           </div>
-          <div class="rv-sum-sub">${sub} · ${trafTxt(tB)}</div>`;
+          <div class="rv-sum-sub">${sub}</div>`;
       }
       const taxi = inCar ? `<b>In the taxi</b><span class="muted">on the way to ${where}</span>`
-        : tA ? `<b>Taxi at ${direction() === 'home' ? 'Terminal 3' : 'pickup'} ${hm(pickAt)}</b><span class="muted">in ${mins(tA.t)} · ${tA.km.toFixed(1)} km</span>${trafTxt(tA)}`
+        : tA ? `<b>Taxi at ${direction() === 'home' ? 'Terminal 3' : 'pickup'} ${hm(pickAt)}</b><span class="muted">in ${mins(tA.t)} · ${tA.km.toFixed(1)} km</span>`
         : last?.active && !pos ? `<b>Driver assigned</b><span class="muted">no position yet</span>`
         : `<b>Taxi not on the way yet</b><span class="muted">times are if you leave now</span>`;
-      html += `<div class="rv-sum-taxi"><i class="a"></i>${taxi}</div>`;
+      html += `<div class="rv-sum-taxi"><span class="rv-sum-car">${TAXI_SVG}</span>${taxi}</div>`;
       if (trafficKey() && trafficErr && !(tB?.kind === 'live')) html += `<div class="rv-eta-warn">Live traffic unavailable (${esc(String(trafficErr))}) — usual traffic for the hour</div>`;
-      else if (!trafficKey()) html += `<div class="rv-sum-note">Traffic: the usual for ${new Date(startB).toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'Asia/Jerusalem' })} at ${hm(startB)}. For live traffic add a free TomTom key in Settings → Ride.</div>`;
+      else if (!trafficKey()) html += `<div class="rv-sum-note">Times include the usual traffic for the hour.</div>`;
     }
     eta.innerHTML = html;
   }
@@ -615,7 +639,6 @@ async function paintLive1() {
       <button type="button" class="rv-opt${i === onward.sel ? ' is-on' : ''}" data-ride-opt="${i}">
         <span class="rv-opt-t">${mins(o.t)}${o.t === fastest ? '<em>Fastest</em>' : `<small>+${mins(o.t - fastest)}</small>`}</span>
         <span class="rv-opt-s">${o.km.toFixed(1)} km${o.via ? ` · via <bdi>${esc(o.via)}</bdi>` : ''}</span>
-        <span class="rv-opt-s">${trafTxt(o)}</span>
       </button>`).join('')}</div>` : '';
 }
 
