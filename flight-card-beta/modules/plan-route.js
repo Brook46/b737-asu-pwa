@@ -186,6 +186,14 @@ export function stepsOf(p) {
   }
   return out;
 }
+// The filed flight level at s nm (no climb or descent), and how far a height
+// is from it: { fl, d } in feet, to the nearest 100; + is above.
+export function offLevel(steps, s, altFt) {
+  if (!steps.length) return null;
+  let fl = steps[0].fl;
+  for (const x of steps) if (x.s <= s) fl = x.fl;
+  return { fl, d: Math.round((altFt - fl * 100) / 100) * 100 };
+}
 // The planned altitude (feet) at s nm of a route `total` long: a typical
 // climb (0.3 nm per 100 ft) and descent (3 nm per 1,000 ft) round the filed
 // levels, each step taken from its fix at 5 nm per 1,000 ft.

@@ -979,6 +979,9 @@ test('filed levels', async () => {
   assert.equal(p.plannedFt(st, 300, total), 34000);
   assert.equal(p.plannedFt(st, 600, total), 36000);
   assert.equal(p.plannedFt(st, 1200, total), 0);
+  assert.deepEqual(p.offLevel(st, 300, 35240), { fl: 340, d: 1200 });
+  assert.deepEqual(p.offLevel(st, 600, 35000), { fl: 360, d: -1000 });
+  assert.equal(p.offLevel([], 0, 100), null);
   assert.deepEqual(p.stepsOf({ pts, text: 'BBBBB CCCCC' }), []);
 });
 
