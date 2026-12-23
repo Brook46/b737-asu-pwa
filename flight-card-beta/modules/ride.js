@@ -12,9 +12,9 @@
 // goes there): the link, the home address, and every driver met with the
 // pilot's stars, note, blacklist and the rides together.
 
-import { WORKER_BASE } from './proxy.js?v=431';
-import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=431';
-import { lt as puLt } from './pickup-alarm.js?v=431';
+import { WORKER_BASE } from './proxy.js?v=432';
+import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=432';
+import { lt as puLt } from './pickup-alarm.js?v=432';
 
 const K = { link: 'fc.ride.link', home: 'fc.ride.home', drivers: 'fc.ride.drivers', dir: 'fc.ride.dir', setup: 'fc.ride.setup', traffic: 'fc.ride.tomtom', src: 'fc.ride.src', gkey: 'fc.ride.gkey' };
 // To the airport the crew taxi drops you at El Al Building 1 (אל על מבנה 1,
@@ -356,7 +356,7 @@ function paint() {
   // First time: the link and home address here, once. After that, Settings.
   if (!get(K.setup, false)) { body.innerHTML = setupHtml(); return; }
   if (!$('ride-map')) {
-    body.innerHTML = `<div id="ride-now"><div id="ride-top"></div><div id="ride-eta" class="rv-sum"></div><div class="rv-mapwrap" id="ride-mapwrap"><div id="ride-map" class="ride-map"></div><div id="ride-gmap" class="ride-map rv-gmap" hidden></div><iframe id="ride-embed" class="ride-map rv-embed" title="Live map" hidden referrerpolicy="no-referrer-when-downgrade" allow="geolocation"></iframe><div class="rv-mapsrc view-switch" role="tablist"><button type="button" class="vs-btn" data-ride-src="map">Map</button><button type="button" class="vs-btn" data-ride-src="google">Google</button></div><div class="rv-mapbtns"><button type="button" class="rv-mapbtn" data-ride-full aria-label="Full screen">⤢</button></div></div><div id="ride-opts" class="rv-sec"></div><div id="ride-info"></div></div>
+    body.innerHTML = `<div id="ride-now"><div id="ride-top"></div><div id="ride-eta" class="rv-sum"></div><div id="ride-drv" class="rv-drv" hidden></div><div class="rv-mapwrap" id="ride-mapwrap"><div id="ride-map" class="ride-map"></div><div id="ride-gmap" class="ride-map rv-gmap" hidden></div><iframe id="ride-embed" class="ride-map rv-embed" title="Live map" hidden referrerpolicy="no-referrer-when-downgrade" allow="geolocation"></iframe><div class="rv-mapsrc view-switch" role="tablist"><button type="button" class="vs-btn" data-ride-src="map">Map</button><button type="button" class="vs-btn" data-ride-src="google">Google</button></div><div class="rv-mapbtns"><button type="button" class="rv-mapbtn" data-ride-full aria-label="Full screen">⤢</button></div></div><div id="ride-opts" class="rv-sec"></div><div id="ride-info"></div></div>
       <div id="ride-list"></div>
       <div class="rv-tabs view-switch" role="tablist">
         <button type="button" class="vs-btn" data-ride-view="now">Now</button>
@@ -400,6 +400,10 @@ function paintNow() {
   shownDir = dir;
   $('ride-map').parentElement.hidden = !link;
   $('ride-eta').hidden = !link;
+  // Who's driving, right above the map: name, car number, phone (tap to call).
+  const who = d ? { ...d, ...(p || {}), no: d.no || p?.no || '' } : null, drv = $('ride-drv');
+  drv.hidden = !link || !who || !(who.name || who.nick || who.no || who.phone);
+  drv.innerHTML = drv.hidden ? '' : `<b dir="auto">${esc(who.nick || who.name || 'Driver')}</b>${carNo(who.no)}${who.phone ? `<a href="tel:${esc(who.phone)}" aria-label="Call the driver"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="currentColor"><path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg>${esc(who.phone)}</a>` : ''}`;
   const pp = cleanPassengers(r?.passengers);
   top.innerHTML = `
     ${p?.black ? `<div class="ride-black">⛔ Blacklisted driver: ${esc(display(p))}${p.note ? ` — ${esc(p.note)}` : ''}</div>` : ''}

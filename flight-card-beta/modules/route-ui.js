@@ -8,16 +8,16 @@
 // before departure until arrival (autoUpdate, called on the app's 10-minute
 // tick) — so whatever was last fetched is on the device for the flight.
 
-import * as storage from './storage.js?v=431';
-import * as ri from './route-info.js?v=431';
-import { legTs, nearestHm, legPlanActual } from './dates.js?v=431';
-import * as wxm from './wx.js?v=431';
-import * as nb from './notam-brief.js?v=431';
-import { toast, showOverlay, hideOverlay, raiseOverlay } from './ui.js?v=431';
-import * as plan from './plan-route.js?v=431';
-import * as ely from './ely-traffic.js?v=431';
-import * as al from './altn.js?v=431';
-import * as spoof from './spoof.js?v=431';
+import * as storage from './storage.js?v=432';
+import * as ri from './route-info.js?v=432';
+import { legTs, nearestHm, legPlanActual } from './dates.js?v=432';
+import * as wxm from './wx.js?v=432';
+import * as nb from './notam-brief.js?v=432';
+import { toast, showOverlay, hideOverlay, raiseOverlay } from './ui.js?v=432';
+import * as plan from './plan-route.js?v=432';
+import * as ely from './ely-traffic.js?v=432';
+import * as al from './altn.js?v=432';
+import * as spoof from './spoof.js?v=432';
 
 const FRESH_MS = 15 * 60 * 1000;
 const H = 3600000;
@@ -113,7 +113,7 @@ let avoidMod = null;
 const avoidMemo = new Map();
 async function avoidFor(a, b, keep) {
   try {
-    avoidMod ||= await import('./avoid.js?v=431');
+    avoidMod ||= await import('./avoid.js?v=432');
     const k = `${a.lat.toFixed(2)},${a.lon.toFixed(2)}>${b.lat.toFixed(2)},${b.lon.toFixed(2)}`;
     if (avoidMemo.has(k)) return avoidMemo.get(k);
     const r = avoidMod.avoidRoute(a, b);
@@ -1747,7 +1747,7 @@ async function saveDiagrams(leg) {
   if (contextFor(leg, legTs(leg.dep_date, leg.dep_time, leg.dep_year)) !== 'plan') return;
   diagramsBusy = true;
   try {
-    const ad = await import('./atis-diagram.js?v=431');
+    const ad = await import('./atis-diagram.js?v=432');
     for (const ap of await endAirports(leg)) {
       if (ad.hasGeo(ap.icao)) continue;
       await ad.airportGeo(ap.icao, ap.lat, ap.lon).catch(() => null);
@@ -1773,7 +1773,7 @@ export async function readiness(leg) {
   }
   let noMap = [];
   try {
-    const ad = await import('./atis-diagram.js?v=431');
+    const ad = await import('./atis-diagram.js?v=432');
     noMap = (await endAirports(leg)).filter(ap => !ad.hasGeo(ap.icao)).map(ap => ap.icao);
   } catch {}
   return {
@@ -2378,7 +2378,7 @@ async function paintCpdlc(g) {
   const el = $('ri-cpdlc');
   if (!el) return;
   if (!state) { el.hidden = true; return; }
-  try { cpdlcMod ||= await import('./cpdlc.js?v=431'); } catch { el.hidden = true; return; }
+  try { cpdlcMod ||= await import('./cpdlc.js?v=432'); } catch { el.hidden = true; return; }
   const m = state.model, B = m.B;
   const air = !!(g && g.airborne);
   const tag = (id) => {
@@ -2462,7 +2462,7 @@ function spoofStatus(m, g, now = Date.now()) {
 async function paintSpoof(g) {
   const el = $('ri-spoof');
   if (!el || !state) return;
-  try { cpdlcMod ||= await import('./cpdlc.js?v=431'); } catch { return; }
+  try { cpdlcMod ||= await import('./cpdlc.js?v=432'); } catch { return; }
   const m = state.model, r = spoofStatus(m, g);
   let html = '', cls = '';
   if (r && r.st) {
@@ -2492,7 +2492,7 @@ async function paintSpoof(g) {
 // screen, or null when it isn't flying or no FIR is listed.
 export async function spoofNow(leg, g) {
   if (!spoof.active().length || !leg || !leg.dep || !leg.arr || !legIsNow(leg)) return null;
-  try { cpdlcMod ||= await import('./cpdlc.js?v=431'); } catch { return null; }
+  try { cpdlcMod ||= await import('./cpdlc.js?v=432'); } catch { return null; }
   const r = spoofStatus(await nearModel(leg), g);
   const st = r && r.st;
   return st ? { ...st, text: spoof.words(st), key: st.state + ':' + st.id } : null;

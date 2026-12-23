@@ -6349,7 +6349,7 @@ p.pu-note { margin: -6px 18px 14px; font-size: 13px; color: var(--fg-mute); }
 .leg-pu .pu-loc { color: var(--fg-mute); }
 .pw-local b { color: var(--fg); }
 /* v431 — Ride: the tabs at the bottom, car number, live Google map */
-.ride-sheet .rv-tabs { position: sticky; bottom: -1px; z-index: 5; margin-top: 4px; background: var(--bg-sunk); box-shadow: 0 0 0 7px var(--bg-elev), 0 26px 0 7px var(--bg-elev); }
+.ride-sheet .rv-tabs { position: sticky; bottom: -1px; z-index: 5; margin-top: 4px; background: linear-gradient(var(--bg-sunk), var(--bg-sunk)), var(--bg-elev); box-shadow: 0 0 0 7px var(--bg-elev), 0 26px 0 7px var(--bg-elev); }
 .rv-no { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 7px; background: #F7C500; color: #111; font: 800 14px/1.4 system-ui; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .rv-gmap { position: absolute; inset: 0; width: 100%; }
 .rv-gmap[hidden] { display: none; }
@@ -6391,3 +6391,9 @@ p.pu-note { margin: -6px 18px 14px; font-size: 13px; color: var(--fg-mute); }
 .ri-step circle { fill: #fff; stroke: #1E6FD9; stroke-width: 2; }
 .ri-step rect { fill: #1E6FD9; }
 .ri-step text { fill: #fff; font: 700 9.5px system-ui; text-anchor: middle; }
+/* v432 — the driver right above the map */
+.rv-drv { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; padding: 10px 16px; border-radius: 14px; background: var(--bg-sunk); }
+.rv-drv[hidden] { display: none; }
+.rv-drv > b { font-size: 19px; font-weight: 800; }
+.rv-drv > a { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; text-decoration: none; }
+@media (max-width: 600px) { .rv-drv { flex-wrap: nowrap; gap: 6px 8px; padding: 10px 12px; } .rv-drv > b { font-size: 17px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .rv-drv > a { font-size: 13.5px; padding: 6px 9px; white-space: nowrap; } }
