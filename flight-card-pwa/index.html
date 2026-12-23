@@ -20,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./app.css?v=433" />
+  <link rel="stylesheet" href="./app.css?v=434" />
 </head>
 <body>
   <!-- Pinned as one block, so the flight strip never slides behind the bar. -->
@@ -696,6 +696,13 @@
         </div>
       </details>
 
+      <details class="set-row" id="set-altview">
+        <summary><span class="set-name">Altitude side view</span><span class="set-status" id="set-st-altview"></span></summary>
+        <div class="set-body">
+        <p class="muted small">The filed levels and your GPS altitude, over the top of the Route info map. Off, the map keeps its level marks.</p>
+        <div class="fs-side-pick" role="group" aria-label="Altitude side view" id="altview-pick"></div>
+        </div>
+      </details>
       <details class="set-row" id="set-spoof">
         <summary><span class="set-name">Spoofing FIRs</span><span class="set-status" id="set-st-spoof"></span></summary>
         <div class="set-body">
@@ -1262,6 +1269,6 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./app.js?v=433"></script>
+  <script type="module" src="./app.js?v=434"></script>
 </body>
 </html>

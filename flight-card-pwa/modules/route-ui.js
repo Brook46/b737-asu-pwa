@@ -8,16 +8,16 @@
 // before departure until arrival (autoUpdate, called on the app's 10-minute
 // tick) — so whatever was last fetched is on the device for the flight.
 
-import * as storage from './storage.js?v=433';
-import * as ri from './route-info.js?v=433';
-import { legTs, nearestHm, legPlanActual } from './dates.js?v=433';
-import * as wxm from './wx.js?v=433';
-import * as nb from './notam-brief.js?v=433';
-import { toast, showOverlay, hideOverlay, raiseOverlay } from './ui.js?v=433';
-import * as plan from './plan-route.js?v=433';
-import * as ely from './ely-traffic.js?v=433';
-import * as al from './altn.js?v=433';
-import * as spoof from './spoof.js?v=433';
+import * as storage from './storage.js?v=434';
+import * as ri from './route-info.js?v=434';
+import { legTs, nearestHm, legPlanActual } from './dates.js?v=434';
+import * as wxm from './wx.js?v=434';
+import * as nb from './notam-brief.js?v=434';
+import { toast, showOverlay, hideOverlay, raiseOverlay } from './ui.js?v=434';
+import * as plan from './plan-route.js?v=434';
+import * as ely from './ely-traffic.js?v=434';
+import * as al from './altn.js?v=434';
+import * as spoof from './spoof.js?v=434';
 
 const FRESH_MS = 15 * 60 * 1000;
 const H = 3600000;
@@ -113,7 +113,7 @@ let avoidMod = null;
 const avoidMemo = new Map();
 async function avoidFor(a, b, keep) {
   try {
-    avoidMod ||= await import('./avoid.js?v=433');
+    avoidMod ||= await import('./avoid.js?v=434');
     const k = `${a.lat.toFixed(2)},${a.lon.toFixed(2)}>${b.lat.toFixed(2)},${b.lon.toFixed(2)}`;
     if (avoidMemo.has(k)) return avoidMemo.get(k);
     const r = avoidMod.avoidRoute(a, b);
@@ -233,7 +233,7 @@ async function build(leg, { doFetch = false } = {}) {
   return {
     mode,
     dbDate: db.v,
-    leg, A, B, route, tm, pool, steps: filed ? plan.stepsOf(filed) : [], gaps: gaps.filter(g => g.to - g.from > 40),
+    leg, A, B, route, tm, pool, filedSteps: filed ? plan.stepsOf(filed) : [], steps: filed ? plan.cruiseSteps(plan.stepsOf(filed), route.total) : [], gaps: gaps.filter(g => g.to - g.from > 40),
     // The alternate is always on the map and in the list.
     shown: (() => { const sh = ri.pickShown(pool, route, 5); return [...sh, ...pool.filter(c => isAltn(c.ap, leg) && !sh.includes(c))]; })(),
     fetchedAt: cache?.at || 0,
@@ -322,7 +322,7 @@ function loadMsa() {
   if (msaDb) return Promise.resolve(msaDb);
   return fetch('./data/msadb.json').then(r => r.ok ? r.json() : null).then(d => (msaDb = d)).catch(() => null);
 }
-const PROF_PX = 62;       // the side view's height (.ri-prof)
+const PROF_PX = 92;       // the side view's height (.ri-prof)
 const MAP_PEEK = 36;      // px of what's below the map left showing under it
 const MAP_MIN_PX = 240;   // a phone on its side: the map, then scroll for the rest
 
@@ -347,7 +347,7 @@ function drawMap(frame) {
   const { model, list, world, md } = state;
   const H2 = mapHeight(frame), wPx = frame.getBoundingClientRect().width;
   // The side view lies over the map's top: frame the route below it.
-  const prof = (model.steps || []).length || altTrack(model, null).length;
+  const prof = profileOn() && ((model.steps || []).length || altTrack(model, null).length);
   frame.outerHTML = mapSvg(model, list, world, md, H2, prof && wPx ? Math.min(0.28, PROF_PX * MAP_W / wPx / H2) : 0);
   const svg = $('ri-map');
   if (svg) { wireZoom(svg); pinScale(svg, mapGeom.W); relabel(); paintExtra(); }
@@ -484,14 +484,13 @@ function mapSvg(m, list, world, md, H2 = MAP_H, topPad = 0) {
     const cx = big.reduce((t, p) => t + p[0], 0) / big.length, cy = big.reduce((t, p) => t + p[1], 0) / big.length;
     return `<g class="ri-sig ri-sig-${sigClass(sg.hazard)}" data-sig="${esc(sg.id)}"><path d="${d}"/><g class="ri-sig-lbl" transform="translate(${cx.toFixed(1)},${cy.toFixed(1)})"><text>${esc(sigShort(sg))}</text></g></g>`;
   }).join('');
-  // Altitude steps of the filed route: a dot where each level starts (the
-  // first one at the top of climb) with the level beside it.
+  // The cruise levels, the same as in the side view: a dot where each one
+  // starts, with the level.
   const cum = m.route.pts;
   const steps = (m.steps || []).map((x, i) => {
-    const s = i ? x.s : Math.min(x.fl * 0.3, m.route.total / 2);
+    const s = stepAt(m, i);
     const p = cum.reduce((b, q) => Math.abs(q.s - s) < Math.abs(b.s - s) ? q : b, cum[0]);
-    const up = i && x.fl > m.steps[i - 1].fl ? '↑' : i ? '↓' : '';
-    const txt = `${up}FL${x.fl}`, w = txt.length * 6 + 8;
+    const txt = `FL${x.fl}`, w = txt.length * 6 + 8;
     return `<g class="ri-step" transform="translate(${proj.x(p.lon).toFixed(1)},${proj.y(p.lat).toFixed(1)})"><g><circle r="3.6"/><rect x="6" y="-19" width="${w}" height="14" rx="4"/><text x="${6 + w / 2}" y="-8.6">${txt}</text></g></g>`;
   }).join('');
   mapGeom = { W, H: H2, proj, view, pins: pinData, sig: sigGeo };
@@ -1751,7 +1750,7 @@ async function saveDiagrams(leg) {
   if (contextFor(leg, legTs(leg.dep_date, leg.dep_time, leg.dep_year)) !== 'plan') return;
   diagramsBusy = true;
   try {
-    const ad = await import('./atis-diagram.js?v=433');
+    const ad = await import('./atis-diagram.js?v=434');
     for (const ap of await endAirports(leg)) {
       if (ad.hasGeo(ap.icao)) continue;
       await ad.airportGeo(ap.icao, ap.lat, ap.lon).catch(() => null);
@@ -1777,7 +1776,7 @@ export async function readiness(leg) {
   }
   let noMap = [];
   try {
-    const ad = await import('./atis-diagram.js?v=433');
+    const ad = await import('./atis-diagram.js?v=434');
     noMap = (await endAirports(leg)).filter(ap => !ad.hasGeo(ap.icao)).map(ap => ap.icao);
   } catch {}
   return {
@@ -2382,7 +2381,7 @@ async function paintCpdlc(g) {
   const el = $('ri-cpdlc');
   if (!el) return;
   if (!state) { el.hidden = true; return; }
-  try { cpdlcMod ||= await import('./cpdlc.js?v=433'); } catch { el.hidden = true; return; }
+  try { cpdlcMod ||= await import('./cpdlc.js?v=434'); } catch { el.hidden = true; return; }
   const m = state.model, B = m.B;
   const air = !!(g && g.airborne);
   const tag = (id) => {
@@ -2466,7 +2465,7 @@ function spoofStatus(m, g, now = Date.now()) {
 async function paintSpoof(g) {
   const el = $('ri-spoof');
   if (!el || !state) return;
-  try { cpdlcMod ||= await import('./cpdlc.js?v=433'); } catch { return; }
+  try { cpdlcMod ||= await import('./cpdlc.js?v=434'); } catch { return; }
   const m = state.model, r = spoofStatus(m, g);
   let html = '', cls = '';
   if (r && r.st) {
@@ -2502,7 +2501,7 @@ async function paintSpoof(g) {
 // screen, or null when it isn't flying or no FIR is listed.
 export async function spoofNow(leg, g) {
   if (!spoof.active().length || !leg || !leg.dep || !leg.arr || !legIsNow(leg)) return null;
-  try { cpdlcMod ||= await import('./cpdlc.js?v=433'); } catch { return null; }
+  try { cpdlcMod ||= await import('./cpdlc.js?v=434'); } catch { return null; }
   // With Route info open its own GPS fix is the fresher one.
   if (gpsFix && Date.now() - gpsFix.at < 90000) g = gpsFix;
   const r = spoofStatus(await nearModel(leg), g);
@@ -2511,9 +2510,24 @@ export async function spoofNow(leg, g) {
 }
 
 // ---------- Side view ----------
-// A see-through strip over the top of the map, take-off left, landing right: the filed
-// levels (blue) with a line at each step, the altitude flown so far from GPS
-// (orange), and how far off the plan you are now.
+// A see-through strip over the top of the map, the same way
+// round as the map (westbound, take-off is on the right):
+// the filed cruise levels (blue) with each change's fix, the altitude flown
+// so far from GPS (orange), and one line saying how far off the filed level
+// you are and what comes next. Tap a level: the map goes to where it starts.
+// Settings → Altitude side view turns it off (the marks on the map stay).
+const PROF_KEY = 'fc.altView';
+export const profileOn = () => { try { return localStorage.getItem(PROF_KEY) !== '0'; } catch { return true; } };
+export function setProfile(on) {
+  try { localStorage.setItem(PROF_KEY, on ? '1' : '0'); } catch {}
+  const frame = $('ri-map')?.parentElement;
+  if (!frame || !state) return;
+  viewAnim++; previewing = null;
+  paintProfile(gpsFix);
+  drawMap(frame);                      // framed with or without room for it
+}
+// Where a level starts: the first one once climbed to, the rest at their fix.
+const stepAt = (m, i) => { const x = m.steps[i]; return i ? x.s : Math.max(x.s, plan.tocOf(x.fl, m.route.total)); };
 function altTrack(m, g) {
   const id = idOf(m.leg);
   let t = null;
@@ -2532,50 +2546,83 @@ function altTrack(m, g) {
 function paintProfile(g) {
   const el = $('ri-prof');
   if (!el || !state) return;
+  if (!profileOn()) { el.hidden = true; el.innerHTML = ''; el.dataset.html = ''; return; }
+  el.hidden = false;
   const m = state.model, steps = m.steps || [], total = m.route.total, flown = altTrack(m, g);
   let html = '', empty = false;
   if (!steps.length && !flown.length) {
     empty = true;
-    html = `<div class="ri-prof-none">${m.route.filed ? 'No levels in the pasted route (like N0450F360)' : 'Paste the filed route to see its altitude steps'}</div>`;
+    html = `<div class="ri-prof-none">${m.route.filed ? 'No levels in the pasted route (like N0450F360)' : 'Paste the filed route to see its levels'}</div>`;
   } else {
+    // Drawn in real pixels: a line of words, the picture, the fixes below.
+    const W = Math.max(200, el.clientWidth), H = PROF_PX, top = 38, base = H - 15;
     // The cruise levels get most of the height, so a step or being a little
     // off the level shows; the climb and descent below them are squeezed.
     const lv = steps.length ? steps.map(x => x.fl) : [Math.max(100, ...flown.map(p => p[1] / 100))];
-    const lo = Math.min(...lv) - 40, hi = Math.max(...lv) + 30;
-    const X = (s) => (s / total * 1000).toFixed(1);
-    const Y = (ft) => { const fl = Math.max(0, ft / 100); return (100 - Math.min(80, fl <= lo ? fl / lo * 28 : 28 + (fl - lo) / (hi - lo) * 46)).toFixed(1); };
-    let plan1 = '';
-    if (steps.length) for (let i = 0; i <= 240; i++) { const s = total * i / 240; plan1 += (i ? 'L' : 'M') + X(s) + ',' + Y(plan.plannedFt(steps, s, total)); }
+    const lo = Math.min(...lv) - 20, hi = Math.max(...lv) + 10;
+    const rp = m.route.pts, west = rp[rp.length - 1].lon < rp[0].lon;
+    const xOf = (s) => 6 + (west ? 1 - s / total : s / total) * (W - 12);
+    const yOf = (ft) => { const fl = Math.max(0, ft / 100), h = base - top; return Math.max(top - 6, base - (fl <= lo ? fl / lo * h * 0.4 : h * 0.4 + (fl - lo) / (hi - lo) * h * 0.6)); };
+    const P = (s, ft) => `${xOf(s).toFixed(1)},${yOf(ft).toFixed(1)}`;
+    let line = '';
+    if (steps.length) for (let i = 0; i <= 300; i++) { const s = total * i / 300; line += (i ? 'L' : 'M') + P(s, plan.plannedFt(steps, s, total)); }
     const runs = cpdlcMod ? spoof.runsOf(routeFirs(m), spoof.active()) : [];
-    html = `<svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
-        ${runs.map(r => `<rect class="p-spoof" x="${X(r.from)}" y="0" width="${X(r.to - r.from)}" height="100"/>`).join('')}
-        ${plan1 ? `<path class="p-fill" d="${plan1}L1000,100L0,100Z"/>` : ''}
-        ${steps.slice(1).map(x => `<line class="p-step" x1="${X(x.s)}" x2="${X(x.s)}" y1="0" y2="100"/>`).join('')}
-        ${plan1 ? `<path class="p-plan" d="${plan1}"/>` : ''}
-        ${flown.length > 1 ? `<path class="p-flown" d="M${flown.map(p => `${X(p[0])},${Y(p[1])}`).join('L')}"/>` : ''}
+    let near = g && g.airborne && g.altFt > 0 ? gpsAlong(m, g) : null;
+    if (near && near.off > believable(m)) near = null;
+    const cur = near ? steps.reduce((b, x, i) => (i === 0 || stepAt(m, i) <= near.s ? i : b), -1) : -1;
+    html = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true">
+        ${runs.map(r => `<rect class="p-spoof" x="${Math.min(xOf(r.from), xOf(r.to)).toFixed(1)}" y="${top - 8}" width="${Math.abs(xOf(r.to) - xOf(r.from)).toFixed(1)}" height="${base - top + 8}"/>`).join('')}
+        ${line ? `<path class="p-fill" d="${line}L${P(total, 0)}L${P(0, 0)}Z"/>` : ''}
+        <line class="p-base" x1="6" x2="${W - 6}" y1="${base}" y2="${base}"/>
+        ${line ? `<path class="p-plan" d="${line}"/>` : ''}
+        ${flown.length > 1 ? `<path class="p-flown" d="M${flown.map(p => P(p[0], p[1])).join('L')}"/>` : ''}
+        ${steps.slice(1).map(x => `<circle class="p-dot" cx="${xOf(x.s).toFixed(1)}" cy="${yOf(plan.plannedFt(steps, x.s, total)).toFixed(1)}" r="3"/>`).join('')}
       </svg>`;
-    // Each level over the middle of its stretch.
-    html += steps.map((x, i) => {
-      const a = i ? x.s : Math.min(x.fl * 0.3, total / 2), b = steps[i + 1] ? steps[i + 1].s : Math.max(a, total - x.fl * 0.3);
-      if ((b - a) / total < 0.06) return '';
-      return `<span class="ri-prof-l" style="left:${((a + b) / 2 / total * 100).toFixed(1)}%;top:calc(${Y(x.fl * 100)}% - 13px)">FL${x.fl}</span>`;
-    }).join('');
-    const near = g && g.airborne && g.altFt > 0 ? gpsAlong(m, g) : null;
-    if (near && near.off <= believable(m)) {
-      // A small aircraft at its GPS height, and beside it how far above or
-      // below the filed level that is.
-      const x = near.s / total * 100, o = plan.offLevel(steps, near.s, g.altFt), ft = (n) => Math.abs(n).toLocaleString('en-US');
-      const txt = !o ? `${ft(Math.round(g.altFt / 100) * 100)} ft` : Math.abs(o.d) < 200 ? `on FL${o.fl}` : `${o.d > 0 ? '▲' : '▼'} ${ft(o.d)} ft ${o.d > 0 ? 'above' : 'below'} FL${o.fl}`;
+    // Each level over its stretch and, under each change, its fix — both
+    // left out only where they'd run into the one before.
+    const [cL, cR] = west ? [m.B.icao, m.A.icao] : [m.A.icao, m.B.icao];
+    html += `<span class="ri-prof-fix is-end" style="left:6px">${esc(cL)}</span><span class="ri-prof-fix is-end" style="right:6px">${esc(cR)}</span>`;
+    let lEnd = -9, nEnd = 42;
+    const order = steps.map((x, i) => i);
+    if (west) order.reverse();
+    for (const i of order) {
+      const x = steps[i], ends = [xOf(i ? x.s : plan.tocOf(x.fl, total)), xOf(steps[i + 1] ? steps[i + 1].s : Math.max(x.s, total - plan.tocOf(x.fl, total)))];
+      const b = Math.max(...ends), w = 44;
+      let mid = Math.min(W - w / 2 - 2, Math.max((ends[0] + ends[1]) / 2, lEnd + w / 2 + 2));
+      // Not under the aircraft: beside it, where the stretch has room.
+      const ax = near ? xOf(near.s) : NaN;
+      if (Math.abs(mid - ax) < 40) mid = ax + 42 + w / 2 <= b ? ax + 42 : ax - 42 - w / 2 >= Math.max(Math.min(...ends), lEnd) ? ax - 42 : mid;
+      if (mid - w / 2 <= b + 6) {
+        html += `<button type="button" class="ri-prof-l${i === cur ? ' is-cur' : ''}" data-ri-step="${i}" aria-label="FL${x.fl} from ${esc(x.n)}: show on the map" style="left:${mid.toFixed(1)}px;top:${(yOf(x.fl * 100) - 17).toFixed(1)}px">FL${x.fl}</button>`;
+        lEnd = mid + w / 2;
+      }
+      const nw = x.n.length * 7 + 6, na = xOf(x.s) - nw / 2;
+      if (i && na > nEnd && na + nw < W - 42) { html += `<span class="ri-prof-fix" style="left:${na.toFixed(1)}px;width:${nw}px">${esc(x.n)}</span>`; nEnd = na + nw; }
+    }
+    if (near) {
+      const x = xOf(near.s), ft = (n) => Math.abs(n).toLocaleString('en-US');
       const [p0, p1] = flown.length > 1 ? flown.slice(-2) : [[0, 0], [0, 0]], dv = p1[1] - p0[1], tilt = dv > 400 ? -14 : dv < -400 ? 14 : 0;
-      html += `<span class="ri-prof-ac" style="left:${x.toFixed(1)}%;top:${Y(g.altFt)}%"><svg viewBox="0 0 30 14" width="30" height="14" aria-hidden="true" style="transform:rotate(${tilt}deg)"><path d="M1 1.2h3.2L8 6h14c3.4 0 6.6 1.3 7 2.6-.3 1.5-3.6 2.2-7 2.2H8C4.5 10.800 3 9.300 2.600 7.600z"/><path d="M12 8.200h6L11.500 13H9z"/></svg></span>`
-        + `<span class="ri-prof-cmp${o && Math.abs(o.d) >= 200 ? (o.d > 0 ? ' is-up' : ' is-dn') : ''}" style="${x > 55 ? `right:calc(${(100 - x).toFixed(1)}% + 20px)` : `left:calc(${x.toFixed(1)}% + 20px)`}">${txt}</span>`;
+      html += `<span class="ri-prof-ac" style="left:${x.toFixed(1)}px;top:${yOf(g.altFt).toFixed(1)}px"><svg viewBox="0 0 30 14" width="30" height="14" aria-hidden="true" style="transform:${west ? 'scaleX(-1) ' : ''}rotate(${tilt}deg)"><path d="M1 1.2h3.2L8 6h14c3.4 0 6.6 1.3 7 2.6-.3 1.5-3.6 2.2-7 2.2H8C4.5 10.800 3 9.300 2.600 7.600z"/><path d="M12 8.200h6L11.500 13H9z"/></svg></span>`;
+      // Against the level as filed, and only in the cruise: in the climb and
+      // the descent it's just the altitude.
+      const all = m.filedSteps || steps, o = plan.offLevel(all, near.s, g.altFt);
+      const cruise = o && near.s >= plan.tocOf(o.fl, total) && near.s <= total - plan.tocOf(o.fl, total);
+      const now = !cruise ? `${ft(Math.round(g.altFt / 100) * 100)} ft` : Math.abs(o.d) < 200 ? `On FL${o.fl}` : `${o.d > 0 ? '▲' : '▼'} ${ft(o.d)} ft ${o.d > 0 ? 'above' : 'below'} FL${o.fl}`;
+      const nx = steps.find((q, i) => i && q.s > near.s), nm = nx ? nx.s - near.s : 0, min = nx && g.gs > 100 ? Math.round(nm / g.gs * 60) : 0;
+      html += `<div class="ri-prof-now"><b${cruise && Math.abs(o.d) >= 200 ? ' class="is-off"' : ''}>${now}</b>${nx ? `<span>Next FL${nx.fl} at ${esc(nx.n)} · ${min ? `${min} min` : `${Math.round(nm)} nm`}</span>` : ''}</div>`;
     }
   }
   if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
   el.classList.toggle('is-empty', empty);
   if (empty) el.dataset.riPlan = 'open'; else delete el.dataset.riPlan;
-  el.title = empty ? '' : 'Planned levels (climb and descent typical) and GPS altitude — GPS height isn\'t pressure altitude, 1,000 ft or more apart is normal';
-  el.hidden = false;
+  el.title = empty ? '' : 'Filed levels (climb and descent typical) and GPS altitude — GPS height isn\'t pressure altitude, 1,000 ft or more apart is normal';
+}
+// A level tapped in the side view: the map moves to where it starts.
+function zoomToStep(i) {
+  if (!mapGeom || !state?.model.steps[i]) return;
+  const s = stepAt(state.model, i), p = state.model.route.pts.reduce((b, q) => Math.abs(q.s - s) < Math.abs(b.s - s) ? q : b);
+  const w = mapGeom.W * 0.4, h = w * mapGeom.H / mapGeom.W;
+  animateViewBox(clampView({ x: mapGeom.proj.x(p.lon) - w / 2, y: mapGeom.proj.y(p.lat) - h * 0.58, w, h }), 380);
 }
 // The FIRs of the route on the map while the list is open: each faintly,
 // the picked one filled and named, with its stretch of the route bold.
@@ -3451,6 +3498,8 @@ export function wire() {
       return;
     }
     if (e.target.closest('[data-ri-cpdlc]')) { setCpdlcOpen(!cpdlcOpen); return; }
+    const stp = e.target.closest('[data-ri-step]');
+    if (stp) { zoomToStep(+stp.dataset.riStep); return; }
     const pb = e.target.closest('[data-ri-plan]');
     if (pb) { planAction(pb.dataset.riPlan); return; }
     const ab = e.target.closest('[data-ri-altn]');

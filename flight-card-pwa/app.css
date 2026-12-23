@@ -6372,22 +6372,28 @@ p.pu-note { margin: -6px 18px 14px; font-size: 13px; color: var(--fg-mute); }
 /* v431 — the altitude side view on top of the map, and the step marks */
 .ri-mapbox { position: relative; }
 /* Over the map, short of the zoom buttons; a drag goes through to the map. */
-.ri-prof { position: absolute; left: 0; right: 50px; top: 0; height: 62px; z-index: 2; pointer-events: none; overflow: hidden; border-top-left-radius: var(--radius-ctl); }
+.ri-prof { position: absolute; left: 0; right: 50px; top: 0; height: 92px; z-index: 2; pointer-events: none; overflow: hidden; border-top-left-radius: var(--radius-ctl); }
 .ri-prof.is-empty { left: 8px; right: auto; top: 8px; height: auto; border-radius: 999px; padding: 6px 12px; background: var(--bg-elev); pointer-events: auto; cursor: pointer; max-width: calc(100% - 66px); }
 .ri-prof[hidden] { display: none; }
-.ri-prof > svg { display: block; width: 100%; height: 100%; }
-.ri-prof .p-plan { fill: none; stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.ri-prof > svg { display: block; }
+.ri-prof .p-plan { fill: none; stroke: var(--accent); stroke-width: 2.4; stroke-linejoin: round; }
+.ri-prof .p-base { stroke: var(--fg); opacity: .25; stroke-width: 1; }
+.ri-prof .p-dot { fill: #fff; stroke: var(--accent); stroke-width: 2; }
 .ri-prof .p-fill { fill: var(--accent); opacity: .13; }
 .ri-prof .p-flown { fill: none; stroke: #F27A1A; stroke-width: 2.2; vector-effect: non-scaling-stroke; }
 .ri-prof .p-spoof { fill: rgba(255,59,48,.13); }
-.ri-prof .p-step { stroke: var(--fg); opacity: .45; stroke-width: 1; stroke-dasharray: 2 3; vector-effect: non-scaling-stroke; }
-.ri-prof-l, .ri-prof-cmp { position: absolute; font-size: 11.5px; font-weight: 800; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; text-shadow: 0 0 3px var(--bg-elev), 0 0 3px var(--bg-elev), 0 0 5px var(--bg-elev); }
-.ri-prof-l { transform: translateX(-50%); color: var(--accent); }
+.ri-prof-l, .ri-prof-fix, .ri-prof-now { position: absolute; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; text-shadow: 0 0 3px var(--bg-elev), 0 0 3px var(--bg-elev), 0 0 5px var(--bg-elev); }
+.ri-prof-l { -webkit-appearance: none; appearance: none; border: 0; background: none; padding: 0; width: 44px; height: 15px; margin-left: -22px; font: 800 12px/15px system-ui; text-align: center; color: var(--accent); pointer-events: auto; cursor: pointer; }
+.ri-prof-l::after { content: ''; position: absolute; inset: -8px -4px -16px; }
+.ri-prof-l.is-cur { background: var(--accent); color: #fff; border-radius: 5px; text-shadow: none; }
+.ri-prof-fix { bottom: 2px; font-size: 10.5px; font-weight: 700; text-align: center; color: var(--fg); }
+.ri-prof-fix.is-end { opacity: .7; }
+.ri-prof-now { left: 6px; top: 4px; display: flex; gap: 10px; align-items: baseline; font-size: 12.5px; font-weight: 600; color: var(--fg); padding: 3px 7px; border-radius: 7px; background: color-mix(in srgb, var(--bg-elev) 78%, transparent); text-shadow: none; }
+.ri-prof-now b { font-weight: 800; }
+.ri-prof-now b.is-off { color: #F27A1A; }
 .ri-prof-ac { position: absolute; width: 30px; height: 14px; margin: -8px 0 0 -15px; }
 .ri-prof-ac svg { display: block; overflow: visible; }
 .ri-prof-ac path { fill: #F27A1A; stroke: #fff; stroke-width: 1.4; paint-order: stroke; stroke-linejoin: round; }
-.ri-prof-cmp { bottom: 2px; color: var(--fg); font-size: 12.5px; padding: 3px 7px; border-radius: 7px; background: color-mix(in srgb, var(--bg-elev) 78%, transparent); text-shadow: none; }
-.ri-prof-cmp.is-up, .ri-prof-cmp.is-dn { color: #F27A1A; }
 .ri-prof-none { font-size: 12.5px; font-weight: 600; color: var(--accent); }
 .ri-step { pointer-events: none; }
 .ri-step > g { transform: scale(var(--ri-k, 1)); }

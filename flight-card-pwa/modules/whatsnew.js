@@ -10,7 +10,7 @@ export const TOURS = [
     id: 'levels-spoof-1',
     steps: [
       { sel: '#ri-prof', title: 'Altitude side view',
-        text: 'In flight: paste the filed route with its levels, and each step shows on the map and in a strip over the top of it. The small plane shows how far above or below the filed level you are, from GPS.' },
+        text: 'In flight: paste the filed route with its levels, and each step shows on the map and in a strip over the top of it. The small plane is you, from GPS. Tap a level to see it on the map; Settings turns the strip off.' },
       { sel: '#leg-spoof', title: 'Spoofing FIRs',
         text: 'Settings → Spoofing FIRs: tap the ones you know. In flight the header says when one is ahead, when you\'re inside and when you\'re out.' },
     ],

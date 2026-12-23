@@ -12,9 +12,9 @@
 // goes there): the link, the home address, and every driver met with the
 // pilot's stars, note, blacklist and the rides together.
 
-import { WORKER_BASE } from './proxy.js?v=433';
-import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=433';
-import { lt as puLt } from './pickup-alarm.js?v=433';
+import { WORKER_BASE } from './proxy.js?v=434';
+import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=434';
+import { lt as puLt } from './pickup-alarm.js?v=434';
 
 const K = { link: 'fc.ride.link', home: 'fc.ride.home', drivers: 'fc.ride.drivers', dir: 'fc.ride.dir', setup: 'fc.ride.setup', traffic: 'fc.ride.tomtom', src: 'fc.ride.src', gkey: 'fc.ride.gkey' };
 // To the airport the crew taxi drops you at El Al Building 1 (אל על מבנה 1,
