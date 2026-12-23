@@ -930,3 +930,71 @@ test('airport time zones', async () => {
   assert.equal(localHm(Date.UTC(2026, 11, 24, 9, 30), 'Europe/Berlin'), '10:30');   // winter, UTC+1
   assert.equal(localHm(Date.UTC(2026, 6, 24, 9, 30), 'Europe/Berlin'), '11:30');    // summer, UTC+2
 });
+
+// v431 — the real ride page is a grid: a row of headings, then their values.
+// (Made-up names and numbers.)
+test('ride page grid: driver, car number, count', async () => {
+  const r = await import('../flight-card-pwa/modules/ride.js');
+  const page = { top: ['—', 'ויזה 12345', '—', 'נוסעים', 'זמן משוער', 'מרחק ק"מ', '2', '-', '-'],
+    bottom: ['מס נהג', 'שם נהג', 'לחץ לחיוג', '777', 'ישראלי ישראל', '—'], phone: '050-0000000', passengers: ['א כהן', 'דנה לוי'] };
+  const d = r.driverFrom(page);
+  assert.equal(d.name, 'ישראל ישראלי');
+  assert.equal(d.no, '777');
+  assert.equal(d.plate, '');
+  assert.equal(r.ridersOf(page), 2);
+  assert.equal(r.ridersOf({ passengers: ['דנה לוי'] }), 1);
+  assert.equal(r.ridersOf({}), 1);
+  assert.equal(r.pageGrid({ top: ['נוסעים', 'זמן משוער', 'מרחק ק"מ', '1', '14:20', '3.5'] }).eta, '14:20');
+});
+
+// v431 — a VOR-only field with thunderstorms in the TAF isn't an 8, whatever
+// an old or fine METAR says, near it or not.
+test('diversion rating: worse of METAR and TAF, no ILS', async () => {
+  const ri = await import('../flight-card-pwa/modules/route-info.js');
+  const now = Date.now(), s = now / 1000, H = 3600;
+  const ap = { icao: 'XXXX', cc: 'GR', elev: 50, size: 1, ils: false, nav: [['VOR-DME', 'XX', 112]], rwy: [['18/36', 11000, 148, 180, 1, 'ASP', 0, 0]], lat: 38, lon: 21 };
+  const taf = { from: s - 6 * H, to: s + 18 * H, f: [
+    { from: s - 6 * H, to: s + 18 * H, wdir: 90, wspd: 12, visib: '6+', wx: '', clouds: [{ cover: 'BKN', base: 2000 }] },
+    { from: s - 2 * H, to: s + 4 * H, chg: 'TEMPO', prob: 40, visib: 1.24, wx: 'TSRA', clouds: [{ cover: 'BKN', base: 2000 }] }] };
+  const metar = (ageH) => ({ time: s - ageH * H, wdir: 0, wspd: 0, visib: 3.11, wx: '-RA', clouds: [{ cover: 'BKN', base: 3000 }] });
+  for (const mode of ['near', 'plan']) for (const age of [0.3, 3]) {
+    const r = ri.rate(ap, { distNm: 5, eta: now + 30 * 60e3, wxEntry: { metar: metar(age), taf }, mode });
+    assert.ok(r.score <= 6, `${mode} ${age} h: ${r.score}`);
+    assert.equal(r.wx.src, 'TAF');
+    assert.ok(r.lost.some(l => /No ILS/.test(l.what)));
+  }
+  const noList = ri.rate({ ...ap, ils: true }, { distNm: 5, eta: now, wxEntry: { metar: metar(0.3) }, mode: 'browse' });
+  assert.ok(!noList.lost.some(l => /No ILS/.test(l.what)));
+});
+
+// v431 — altitude steps from the pasted route.
+test('filed levels', async () => {
+  const p = await import('../flight-card-pwa/modules/plan-route.js');
+  const pts = [['AAAA', 0], ['BBBBB', 3], ['CCCCC', 8], ['DDDDD', 14], ['ZZZZ', 20]].map(([n, lon]) => ({ n, lat: 0, lon }));
+  const st = p.stepsOf({ pts, text: '-N0450F340 DCT BBBBB UL53 CCCCC/N0450F360 DCT LOSTT/N0440F380 DCT DDDDD ZZZZ' });
+  assert.deepEqual(st.map(x => [x.n, x.fl]), [['AAAA', 340], ['CCCCC', 360], ['DDDDD', 380]]);
+  assert.equal(p.levelOf('K0830S1130'), 371);
+  const total = 1200;
+  assert.equal(p.plannedFt(st, 0, total), 0);
+  assert.equal(p.plannedFt(st, 300, total), 34000);
+  assert.equal(p.plannedFt(st, 600, total), 36000);
+  assert.equal(p.plannedFt(st, 1200, total), 0);
+  assert.deepEqual(p.stepsOf({ pts, text: 'BBBBB CCCCC' }), []);
+});
+
+// v431 — spoofing FIRs: in, ahead, just out; a wild GPS position isn't used.
+test('spoofing FIR status', async () => {
+  const s = await import('../flight-card-pwa/modules/spoof.js');
+  const segs = [{ id: 'LLLL', from: 0, to: 60 }, { id: 'LCCC', from: 60, to: 300 }, { id: 'LTAA', from: 300, to: 400 }, { id: 'LGGG', from: 400, to: 900 }];
+  const list = ['LCCC', 'LTAA'], runs = s.runsOf(segs, list);
+  assert.deepEqual(runs.map(r => [r.from, r.to]), [[60, 400]]);
+  const at = (x, o = {}) => s.status({ runs, s: x, gs: 420, list, ...o });
+  assert.equal(at(30, { hereId: 'LLLL' }).state, 'ahead');
+  assert.equal(at(200, { hereId: 'LCCC' }).state, 'in');
+  assert.equal(at(200, { hereId: 'LCCC' }).nm, 200);
+  assert.equal(at(430, { hereId: 'LGGG' }).state, 'out');
+  assert.equal(at(700, { hereId: 'LGGG' }), null);
+  const w = s.whereAlong({ gps: { s: 10, off: 300 }, timeS: 200 });
+  assert.deepEqual([w.s, w.by, w.doubt], [200, 'time', true]);
+  assert.equal(s.status({ runs, ...w, list }).state, 'in');
+});

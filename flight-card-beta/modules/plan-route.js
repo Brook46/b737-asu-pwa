@@ -150,6 +150,55 @@ export function parse(text, A, B, fixMap, airportOf = () => null) {
   pts.push({ n: B.icao, lat: B.lat, lon: B.lon });
   return { pts, missing, found };
 }
+// ---------- Levels ----------
+// "N0450F360" → 360 (feet / 100); metric levels (S1130 = 11,300 m) converted.
+export function levelOf(tok) {
+  const m = /^[NKM]\d{3,4}([FASM])(\d{3,4})$/.exec(tok || '');
+  if (!m) return null;
+  return m[1] === 'F' || m[1] === 'A' ? +m[2] : Math.round(+m[2] * 10 * 3.28084 / 100);
+}
+// The altitude steps of a saved plan, read again from its text: the first
+// level, then each FIX/N0450F380. A step at a fix that wasn't found moves to
+// the next one that was. [{ s, fl, n, lat, lon }], s in nm along the route.
+export function stepsOf(p) {
+  if (!p || !p.text || !p.pts) return [];
+  let toks = String(p.text).toUpperCase().replace(/[(),]/g, ' ').split(/\s+/).map(t => t.replace(/^-+|-+$/g, '')).filter(Boolean);
+  const cut = toks.findIndex(t => ITEM18.test(t));
+  if (cut >= 0) toks = toks.slice(0, cut);
+  const at = [0];
+  for (let i = 1; i < p.pts.length; i++) at.push(at[i - 1] + distNm(p.pts[i - 1], p.pts[i]));
+  const out = [];
+  let k = 0, wait = null;                             // k: last point reached
+  const put = (i, fl) => {
+    const last = out[out.length - 1];
+    if (last && last.fl === fl) return;
+    if (last && at[i] - last.s < 1) { last.fl = fl; return; }
+    out.push({ s: at[i], fl, n: p.pts[i].n, lat: p.pts[i].lat, lon: p.pts[i].lon });
+  };
+  for (const raw of toks) {
+    const [t, suf] = raw.split('/');
+    const alone = levelOf(t);
+    if (alone) { if (!out.length) put(0, alone); else wait = alone; continue; }
+    const pm = PROC.exec(t), fl = levelOf(suf);
+    const j = p.pts.findIndex((q, i) => i > k && i < p.pts.length - 1 && (q.n === t || (pm && q.n === pm[1])));
+    if (j > 0) { k = j; if (fl || wait) { put(j, fl || wait); wait = null; } }
+    else if (fl) wait = fl;
+  }
+  return out;
+}
+// The planned altitude (feet) at s nm of a route `total` long: a typical
+// climb (0.3 nm per 100 ft) and descent (3 nm per 1,000 ft) round the filed
+// levels, each step taken from its fix at 5 nm per 1,000 ft.
+export function plannedFt(steps, s, total) {
+  if (!steps.length) return null;
+  let fl = steps[0].fl;
+  for (const x of steps.slice(1)) {
+    if (s <= x.s) break;
+    const d = x.fl - fl, need = Math.abs(d) * 0.5;
+    fl += Math.sign(d) * Math.min(Math.abs(d), need ? (s - x.s) / need * Math.abs(d) : 0);
+  }
+  return Math.round(Math.max(0, Math.min(fl, s / 0.3, (total - s) / 0.3)) * 100);
+}
 // Leaving a waypoint out costs this much (nm) in choose(): a namesake that
 // bends the way by more than this, with its neighbours, isn't the one —
 // a real dogleg fix adds far less (a spike to a namesake adds hundreds).

@@ -135,13 +135,12 @@ export function monthHtml({ fdps, now = Date.now() }) {
 // Day: one duty a page, side by side — swipe (or ‹ ›) to the one before or
 // after. `items` = [{ fdp, lim, spare }], oldest first. A Month row opens its
 // duty here (data-dl-duty = the duty's report time).
-// "Pickup 03:35 · Home pickup 01:05" (Israel time).
+// "Pickup 03:35" (Israel time). The pickup home is only under the Ride button.
 function puLine(fdp) {
-  const { out, home } = pickupsOf(fdp);
-  if (!out && !home) return '';
+  const { out } = pickupsOf(fdp);
+  if (!out) return '';
   const p = [];
   if (out) p.push(`<span class="dl-pu">Pickup <b>${lt(out)}</b></span>`);
-  if (home) p.push(`<span class="dl-pu">Home pickup <b>${lt(home)}</b></span>`);
   return `<span class="dl-pus">${p.join('')}<small>Israel time</small></span>`;
 }
 export function dayDeckHtml({ items, now = Date.now() }) {

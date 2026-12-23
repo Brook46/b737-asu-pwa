@@ -9,12 +9,12 @@
 // The file goes where the pilot sends it from the share sheet (Save to Files
 // → iCloud Drive, or Mail). Nothing is uploaded anywhere by the app.
 
-import * as storage from './storage.js?v=430';
+import * as storage from './storage.js?v=431';
 
 const TAG = 'flightcard-backup';
 // Caches and this module's own bookkeeping: never in a backup, never
 // overwritten by one.
-const SKIP = [/^fc\.route\./, /^fc\.wx\./, /^fc\.board\./, /^fc\.backup\./, /^fc\.syncAfterReload$/, /^fc\.logbook\.lastPushed/];
+const SKIP = [/^fc\.route\./, /^fc\.wx\./, /^fc\.board\./, /^fc\.altTrk$/, /^fc\.backup\./, /^fc\.syncAfterReload$/, /^fc\.logbook\.lastPushed/];
 const keep = (k) => k.startsWith('fc.') && !SKIP.some(re => re.test(k));
 const LAST = 'fc.backup.last';
 const SNOOZE = 'fc.backup.snooze';

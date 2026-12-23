@@ -7,6 +7,15 @@
 
 export const TOURS = [
   {
+    id: 'levels-spoof-1',
+    steps: [
+      { sel: '#ri-prof', title: 'Altitude side view',
+        text: 'In flight: paste the filed route with its levels, and each step shows on the map and in a thin strip above it — planned in blue, your GPS altitude in orange.' },
+      { sel: '#leg-spoof', title: 'Spoofing FIRs',
+        text: 'Settings → Spoofing FIRs: tap the ones you know. In flight the header says when one is ahead, when you\'re inside and when you\'re out.' },
+    ],
+  },
+  {
     id: 'duty-strip-1',
     steps: [
       { sel: '#dl-strip', title: 'Your duty, one line',

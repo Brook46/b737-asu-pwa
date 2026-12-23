@@ -25,8 +25,8 @@
 // /notams (autorouter / FAA, off until the pilot's login is set). OurAirports
 // carries no ILS, so approach categories are never guessed.
 
-import { WORKER_BASE } from './proxy.js?v=430';
-import { inForce, closedRwys } from './notam-brief.js?v=430';
+import { WORKER_BASE } from './proxy.js?v=431';
+import { inForce, closedRwys } from './notam-brief.js?v=431';
 
 export const RADIUS_NM = 420;            // one hour at a diversion speed of ~420 kt
 const NM_PER_RAD = 3440.065;
@@ -73,6 +73,8 @@ export function loadDb() {
     // Approaches per runway end (AIP AD 2.19 / 2.24) for the airports that
     // have them; a missing file just means no approach data.
     const app = fetch('./data/approaches.json').then(r => r.ok ? r.json() : null).catch(() => null);
+    // Airports with an ILS or localizer listed (scripts/build-ilsdb.py).
+    const ils = fetch('./data/ilsdb.json').then(r => r.ok ? r.json() : null).catch(() => null);
     dbPromise = fetch('./data/divdb.json').then(r => {
       if (!r.ok) throw new Error('diversion database HTTP ' + r.status);
       return r.json();
@@ -80,6 +82,8 @@ export function loadDb() {
       const a = await app;
       db.app = (a && a.a) || {};
       db.appSrc = (a && a.src) || {};
+      const il = await ils;
+      db.ils = il && Array.isArray(il.ils) ? new Set(il.ils) : null;
       const byIata = new Map();
       for (const [icao, a] of Object.entries(db.a)) if (a[7]) byIata.set(a[7], icao);
       db.byIata = byIata;
@@ -93,6 +97,7 @@ function airport(db, icao) {
   if (!a) return null;
   const [lat, lon, elev, name, city, cc, size, iata, rwy, nav] = a;
   return { icao, lat, lon, elev, name, city, cc, country: db.countries[cc] || cc, size, iata, rwy, nav,
+    ils: db.ils ? db.ils.has(icao) : null,
     app: (db.app && db.app[icao]) || null, appSrc: (db.appSrc && db.appSrc[icao]) || '' };
 }
 export function findAirport(db, code) {
@@ -198,7 +203,9 @@ function ceilingFt(clouds, vv) {
 //              is planned on what might happen) — unless you'd be there
 //              within the hour and a current METAR (≤ 90 min) exists, which
 //              then wins: what's happening beats what was forecast.
-//   'near'   — close to the airport (GPS, within ~an hour): the METAR.
+//   'near'   — close to the airport (GPS, within ~an hour): the METAR, if
+//              it's current (≤ 90 min); an old one gives way to the TAF.
+// The rating itself takes the worse of the METAR and the TAF (rate()).
 // The same choice drives the weather rating and the runway / wind.
 function metarCurrent(entry, now) {
   const m = entry && entry.metar;
@@ -217,7 +224,7 @@ function coverRank(clouds, vv) {
   return r;
 }
 function fold(list, src) {
-  let ceil = Infinity, vis = Infinity, wspd = 0, wgst = 0, wdir = null, wx = [], cov = 0;
+  let ceil = Infinity, vis = Infinity, wspd = 0, wgst = 0, wdir = null, wx = [], cov = 0, tsFirm = false;
   for (const b of list) {
     cov = Math.max(cov, coverRank(b.clouds, b.vv));
     ceil = Math.min(ceil, ceilingFt(b.clouds, b.vv));
@@ -225,8 +232,10 @@ function fold(list, src) {
     const sp = Number(b.wspd) || 0, gs = Number(b.wgst) || 0;
     if (Math.max(sp, gs) >= Math.max(wspd, wgst)) { wspd = sp; wgst = gs; wdir = typeof b.wdir === 'number' ? b.wdir : wdir; }
     if (b.wx) wx.push(b.wx);
+    // A thunderstorm reported or forecast outright, not PROB / TEMPO.
+    if (/TS/.test(b.wx || '') && !b.prob && !/TEMPO|PROB/.test(b.chg || '')) tsFirm = true;
   }
-  return { src, ceil, vis, wspd, wgst, wdir, wx: wx.join(' '), cover: COVER[cov], at: list[0] && list[0].time ? list[0].time * 1000 : null };
+  return { src, tsFirm, ceil, vis, wspd, wgst, wdir, wx: wx.join(' '), cover: COVER[cov], at: list[0] && list[0].time ? list[0].time * 1000 : null };
 }
 // Low-visibility procedures: the conditions airports run LVP for (CAT II /
 // III) — visibility or RVR below 550 m, or a ceiling below 200 ft — in the
@@ -267,11 +276,12 @@ export function wxAt(entry, ts, now = Date.now(), mode = 'plan') {
     if (metar) return fold([metar], 'METAR');
     return tafAt() || { src: null };
   }
-  if (mode === 'near' && metar) return fold([metar], 'METAR');
+  if (mode === 'near' && cur) return fold([metar], 'METAR');
   if (cur && Math.abs(ts - now) <= H) return fold([metar], 'METAR');
   const t = tafAt();
   if (t) return t;
   if (cur && Math.abs(ts - now) <= 3 * H) return fold([metar], 'METAR');
+  if (mode === 'near' && metar) return fold([metar], 'METAR');
   return { src: null };
 }
 // Runway / wind follows the same rule.
@@ -496,27 +506,39 @@ export function rate(ap, { distNm, eta, wxEntry, notams, rules = getCountryRules
   const distPts = 3 * Math.max(0, 1 - distNm / RADIUS_NM);
   if (MAX.distance - distPts >= 0.05) lost.push({ pts: MAX.distance - distPts, what: `${Math.round(distNm)} nm off the route` });
 
-  const w = wxAt(wxEntry, eta, now, mode);
-  const wind = windFor(wxEntry, eta, now, mode);
-  let wxPts = 1.5, xw = null;
-  if (!w.src) { why.push('No forecast for that time'); lost.push({ pts: 1.5, what: mode === 'browse' ? 'No METAR for this airport' : 'No METAR / TAF covering that time' }); }
-  else {
-    const c = w.ceil, v = w.vis;
-    const src = w.src === 'METAR' ? 'METAR' : 'TAF';
-    if (c >= 1000 && v >= 5000) wxPts = 3;
-    else if (c >= 500 && v >= 1500) { wxPts = 2.2; lost.push({ pts: 0.8, what: `Cloud / visibility a little low (${src})` }); }
-    else if (c >= 200 && v >= 550) { wxPts = 1.2; why.push('Low cloud / visibility'); lost.push({ pts: 1.8, what: `Low cloud / visibility (${src})` }); }
-    else { wxPts = 0; why.push('Below CAT I (forecast)'); lost.push({ pts: 3, what: `Below CAT I (${src})` }); }
-    if (/TS|FZ|SN|GR|\+RA/.test(w.wx || '')) { wxPts -= 1; why.push(`Weather: ${w.wx}`); lost.push({ pts: 1, what: `Weather: ${w.wx}` }); }
-  }
-  if (wind.src) {
-    xw = bestRunwayForWind(usable, wind.wdir, Math.max(wind.wspd || 0, wind.wgst || 0));
-    if (xw) { xw.src = wind.src; xw.lim = xwLimits(rccOfWx(wind.wx || (w && w.wx)), xw.width); }
+  // The weather, scored for one source (METAR or TAF) with its wind.
+  const scoreWx = (w) => {
+    const why = [], lost = [];
+    let pts = 1.5, xw = null;
+    if (!w.src) { why.push('No forecast for that time'); lost.push({ pts: 1.5, what: mode === 'browse' ? 'No METAR for this airport' : 'No METAR / TAF covering that time' }); return { w, pts, xw, why, lost }; }
+    const c = w.ceil, v = w.vis, src = w.src;
+    if (c >= 1000 && v >= 5000) pts = 3;
+    else if (c >= 500 && v >= 1500) { pts = 2.2; lost.push({ pts: 0.8, what: `Cloud / visibility a little low (${src})` }); }
+    else if (c >= 200 && v >= 550) { pts = 1.2; why.push('Low cloud / visibility'); lost.push({ pts: 1.8, what: `Low cloud / visibility (${src})` }); }
+    else { pts = 0; why.push('Below CAT I (forecast)'); lost.push({ pts: 3, what: `Below CAT I (${src})` }); }
+    if (/TS|FZ|SN|GR|\+RA/.test(w.wx || '')) {
+      // A thunderstorm there now or forecast outright costs double a PROB / TEMPO one.
+      const p = w.tsFirm ? 2 : 1;
+      pts -= p; why.push(`Weather: ${w.wx}`); lost.push({ pts: p, what: `Weather: ${w.wx} (${src})` });
+    }
+    const top = Math.max(w.wspd || 0, w.wgst || 0);
+    xw = bestRunwayForWind(usable, w.wdir, top);
+    if (xw) { xw.src = src; xw.lim = xwLimits(rccOfWx(w.wx), xw.width); }
     // Against the QRH landing limit for the runway's width and the weather.
-    if (xw && xw.xw > xw.lim.ldg) { wxPts -= 2; why.push(`Crosswind ${xw.xw} kt`); lost.push({ pts: 2, what: `Crosswind ${xw.xw} kt on the best runway — over the ${xw.lim.ldg} kt landing limit (${wind.src})` }); }
-    else if (xw && xw.xw > xw.lim.ldg - 5) { wxPts -= 1; why.push(`Crosswind ${xw.xw} kt`); lost.push({ pts: 1, what: `Crosswind ${xw.xw} kt on the best runway — near the ${xw.lim.ldg} kt landing limit (${wind.src})` }); }
-    if (Math.max(wind.wspd || 0, wind.wgst || 0) >= WIND_MAX) { wxPts -= 2; why.push(`Wind ${Math.max(wind.wspd || 0, wind.wgst || 0)} kt`); lost.push({ pts: 2, what: `Wind ${Math.max(wind.wspd || 0, wind.wgst || 0)} kt — over the company maximum of ${WIND_MAX} kt (OM A)` }); }
+    if (xw && xw.xw > xw.lim.ldg) { pts -= 2; why.push(`Crosswind ${xw.xw} kt`); lost.push({ pts: 2, what: `Crosswind ${xw.xw} kt on the best runway — over the ${xw.lim.ldg} kt landing limit (${src})` }); }
+    else if (xw && xw.xw > xw.lim.ldg - 5) { pts -= 1; why.push(`Crosswind ${xw.xw} kt`); lost.push({ pts: 1, what: `Crosswind ${xw.xw} kt on the best runway — near the ${xw.lim.ldg} kt landing limit (${src})` }); }
+    if (top >= WIND_MAX) { pts -= 2; why.push(`Wind ${top} kt`); lost.push({ pts: 2, what: `Wind ${top} kt — over the company maximum of ${WIND_MAX} kt (OM A)` }); }
+    return { w, pts, xw, why, lost };
+  };
+  // The worse of the two: a METAR that's fine doesn't hide a TAF with
+  // thunderstorms for when you'd be there, nor the other way round.
+  let W = scoreWx(wxAt(wxEntry, eta, now, mode));
+  if (W.w.src === 'METAR' && (mode === 'plan' || mode === 'near')) {
+    const t = wxAt(wxEntry, eta, now, 'taf');
+    if (t.src && !t.forNow) { const T = scoreWx(t); if (T.pts < W.pts) W = T; }
   }
+  const w = W.w, wind = W.w, xw = W.xw, wxPts = W.pts;
+  why.push(...W.why); lost.push(...W.lost);
   let score = rwyPts + lightPts + sizePts + distPts + Math.max(-2, wxPts);
   if (ap.elev > 5000) { score -= 0.5; why.push(`High elevation (${ap.elev} ft)`); lost.push({ pts: 0.5, what: `High elevation (${ap.elev.toLocaleString('en-US')} ft)` }); }
   // The airport's own rule if it has one, else its country's.
@@ -534,6 +556,15 @@ export function rate(ap, { distNm, eta, wxEntry, notams, rules = getCountryRules
     const what = appB.down ? `ILS RWY ${appEnd} out (NOTAM) — ${has}`
       : appB.lv === 2 ? `No CAT III on RWY ${appEnd} (${has})` : `No ILS on RWY ${appEnd} (${has})`;
     score -= pts; why.push(what); lost.push({ pts, what: `${what}${xw ? ' — the runway for the wind' : ''}` });
+  }
+  // Elsewhere: a medium airport with no ILS or localizer in the navaid list
+  // has a VOR, NDB or RNP approach at best. (Large ones aren't marked down
+  // on it: the list is from 2013 and misses a few of theirs.)
+  const noIls = !ap.app && ap.ils === false && ap.size !== 2;
+  if (noIls) {
+    const aids = [...new Set((ap.nav || []).map(n => n[0]))].filter(t => /VOR|NDB/.test(t));
+    const what = `No ILS listed (${aids.length ? `${aids.join(', ')} only` : 'no radio aids listed'})`;
+    score -= 2; why.push(what); lost.push({ pts: 2, what });
   }
   if (flags && flags.ilsOut.length && !(appB && appB.down)) { score -= 0.5; why.push('ILS/LOC unserviceable (NOTAM)'); lost.push({ pts: 0.5, what: 'ILS / LOC unserviceable (NOTAM)' }); }
   // Runways: one runway is no spare if it's blocked (a disabled aircraft,

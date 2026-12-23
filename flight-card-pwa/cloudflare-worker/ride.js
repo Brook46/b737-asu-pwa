@@ -41,12 +41,12 @@ export function blockById(html, id) {
 
 const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 // Visible text, one line per block / <br>, empty lines and scripts dropped.
-export function textLines(html) {
+export function textLines(html, inline = '') {
   return String(html || '')
     .replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, '')
     // Inline formatting joins; every other tag ends a line (the page glues
     // its panel title, "no passengers" and Close into one run otherwise).
-    .replace(/<\/?(b|strong|em|u|small|bdi|font|sub|sup)\b[^>]*>/gi, '')
+    .replace(/<\/?(b|strong|em|u|small|bdi|font|sub|sup)\b[^>]*>/gi, inline)
     .replace(/<[^>]+>/g, '\n')
     .replace(/&(#\d+|#x[0-9a-f]+|\w+);/gi, (s, e) => e[0] === '#'
       ? String.fromCodePoint(e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : +e.slice(1))
@@ -75,7 +75,8 @@ export function parsePage(html) {
     title: textLines(blockById(html, 'title')),
     top: textLines(blockById(html, 'bTop')),
     bottom: textLines(blockById(html, 'bBottom')),
-    passengers: textLines(blockById(html, 'passengerPanel')).filter(s => !PANEL_NOISE.test(s)),
+    // A badge letter before a name (<b>ב</b>דנה) stays a word of its own.
+    passengers: textLines(blockById(html, 'passengerPanel'), ' ').filter(s => !PANEL_NOISE.test(s)),
     sD,
   };
 }
