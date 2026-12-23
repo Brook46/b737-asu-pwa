@@ -8,16 +8,16 @@
 // before departure until arrival (autoUpdate, called on the app's 10-minute
 // tick) — so whatever was last fetched is on the device for the flight.
 
-import * as storage from './storage.js?v=436';
-import * as ri from './route-info.js?v=436';
-import { legTs, nearestHm, legPlanActual } from './dates.js?v=436';
-import * as wxm from './wx.js?v=436';
-import * as nb from './notam-brief.js?v=436';
-import { toast, showOverlay, hideOverlay, raiseOverlay } from './ui.js?v=436';
-import * as plan from './plan-route.js?v=436';
-import * as ely from './ely-traffic.js?v=436';
-import * as al from './altn.js?v=436';
-import * as spoof from './spoof.js?v=436';
+import * as storage from './storage.js?v=437';
+import * as ri from './route-info.js?v=437';
+import { legTs, nearestHm, legPlanActual } from './dates.js?v=437';
+import * as wxm from './wx.js?v=437';
+import * as nb from './notam-brief.js?v=437';
+import { toast, showOverlay, hideOverlay, raiseOverlay } from './ui.js?v=437';
+import * as plan from './plan-route.js?v=437';
+import * as ely from './ely-traffic.js?v=437';
+import * as al from './altn.js?v=437';
+import * as spoof from './spoof.js?v=437';
 
 const FRESH_MS = 15 * 60 * 1000;
 const H = 3600000;
@@ -113,7 +113,7 @@ let avoidMod = null;
 const avoidMemo = new Map();
 async function avoidFor(a, b, keep) {
   try {
-    avoidMod ||= await import('./avoid.js?v=436');
+    avoidMod ||= await import('./avoid.js?v=437');
     const k = `${a.lat.toFixed(2)},${a.lon.toFixed(2)}>${b.lat.toFixed(2)},${b.lon.toFixed(2)}`;
     if (avoidMemo.has(k)) return avoidMemo.get(k);
     const r = avoidMod.avoidRoute(a, b);
@@ -1748,7 +1748,7 @@ async function saveDiagrams(leg) {
   if (contextFor(leg, legTs(leg.dep_date, leg.dep_time, leg.dep_year)) !== 'plan') return;
   diagramsBusy = true;
   try {
-    const ad = await import('./atis-diagram.js?v=436');
+    const ad = await import('./atis-diagram.js?v=437');
     for (const ap of await endAirports(leg)) {
       if (ad.hasGeo(ap.icao)) continue;
       await ad.airportGeo(ap.icao, ap.lat, ap.lon).catch(() => null);
@@ -1774,7 +1774,7 @@ export async function readiness(leg) {
   }
   let noMap = [];
   try {
-    const ad = await import('./atis-diagram.js?v=436');
+    const ad = await import('./atis-diagram.js?v=437');
     noMap = (await endAirports(leg)).filter(ap => !ad.hasGeo(ap.icao)).map(ap => ap.icao);
   } catch {}
   return {
@@ -2379,7 +2379,7 @@ async function paintCpdlc(g) {
   const el = $('ri-cpdlc');
   if (!el) return;
   if (!state) { el.hidden = true; return; }
-  try { cpdlcMod ||= await import('./cpdlc.js?v=436'); } catch { el.hidden = true; return; }
+  try { cpdlcMod ||= await import('./cpdlc.js?v=437'); } catch { el.hidden = true; return; }
   const m = state.model, B = m.B;
   const air = !!(g && g.airborne);
   const tag = (id) => {
@@ -2463,7 +2463,7 @@ function spoofStatus(m, g, now = Date.now()) {
 async function paintSpoof(g) {
   const el = $('ri-spoof');
   if (!el || !state) return;
-  try { cpdlcMod ||= await import('./cpdlc.js?v=436'); } catch { return; }
+  try { cpdlcMod ||= await import('./cpdlc.js?v=437'); } catch { return; }
   const m = state.model, r = spoofStatus(m, g);
   let html = '', cls = '';
   if (r && r.st) {
@@ -2499,7 +2499,7 @@ async function paintSpoof(g) {
 // screen, or null when it isn't flying or no FIR is listed.
 export async function spoofNow(leg, g) {
   if (!spoof.active().length || !leg || !leg.dep || !leg.arr || !legIsNow(leg)) return null;
-  try { cpdlcMod ||= await import('./cpdlc.js?v=436'); } catch { return null; }
+  try { cpdlcMod ||= await import('./cpdlc.js?v=437'); } catch { return null; }
   // With Route info open its own GPS fix is the fresher one.
   if (gpsFix && Date.now() - gpsFix.at < 90000) g = gpsFix;
   const r = spoofStatus(await nearModel(leg), g);
@@ -2524,6 +2524,15 @@ export function setProfile(on) {
   paintProfile(gpsFix);
   drawMap(frame);                      // framed with or without room for it
 }
+// Folded to one line of words with ⌄, open again with a tap; remembered.
+const FOLD_KEY = 'fc.altFold';
+const profFolded = () => { try { return localStorage.getItem(FOLD_KEY) === '1'; } catch { return false; } };
+function foldProfile() {
+  try { localStorage.setItem(FOLD_KEY, profFolded() ? '0' : '1'); } catch {}
+  paintProfile(gpsFix);
+  refit().catch(() => {});             // the map takes, or gives back, the room
+}
+const CHEV = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9.500l6 6 6-6"/></svg>';
 // Where a level starts: the first one once climbed to, the rest at their fix.
 const stepAt = (m, i) => { const x = m.steps[i]; return i ? x.s : Math.max(x.s, plan.tocOf(x.fl, m.route.total)); };
 function altTrack(m, g) {
@@ -2564,8 +2573,15 @@ function paintProfile(g) {
     const sub = nx ? `FL${nx.fl} in ${min ? `${min} min` : `${Math.round(nm)} nm`}` : off ? `${o.d > 0 ? 'above' : 'below'} FL${o.fl}` : '';
     says = `<div class="ri-prof-now"><b${off ? ' class="is-off"' : ''}>${now}</b>${sub ? `<span>${sub}</span>` : ''}</div>`;
   }
+  const folded = profFolded();
+  el.classList.toggle('is-folded', folded);
+  if (folded) {
+    const html = `<button type="button" class="ri-prof-fold" data-ri-prof-fold aria-expanded="false" aria-label="Show the altitude side view">${says || `<div class="ri-prof-now"><b>${steps.length ? steps.map(x => `FL${x.fl}`).join(' → ') : 'Altitude'}</b></div>`}${CHEV}</button>`;
+    if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
+    return;
+  }
   // Drawn in real pixels, beside the words when there are any.
-  const W = Math.max(160, el.clientWidth - (says ? 104 : 0)), H = PROF_PX, base = H - 5;
+  const W = Math.max(160, el.clientWidth - 30 - (says ? 100 : 0)), H = PROF_PX, base = H - 5;
   // The cruise levels are spread out so a step, or being a little off the
   // level, shows; the climb and descent below them are squeezed.
   const lv = steps.length ? steps.map(x => x.fl) : [Math.max(100, ...flown.map(p => p[1] / 100))];
@@ -2601,7 +2617,7 @@ function paintProfile(g) {
     const [p0, p1] = flown.length > 1 ? flown.slice(-2) : [[0, 0], [0, 0]], dv = p1[1] - p0[1], tilt = dv > 400 ? -14 : dv < -400 ? 14 : 0;
     html += `<span class="ri-prof-ac" style="left:${ax.toFixed(1)}px;top:${yOf(g.altFt).toFixed(1)}px"><svg viewBox="0 0 30 14" width="26" height="12" aria-hidden="true" style="transform:${west ? 'scaleX(-1) ' : ''}rotate(${tilt}deg)"><path d="M1 1.2h3.2L8 6h14c3.4 0 6.6 1.3 7 2.6-.3 1.5-3.6 2.2-7 2.2H8C4.5 10.800 3 9.300 2.600 7.600z"/><path d="M12 8.200h6L11.500 13H9z"/></svg></span>`;
   }
-  html += '</div>' + says;
+  html += `</div>${says}<button type="button" class="ri-prof-fold" data-ri-prof-fold aria-expanded="true" aria-label="Fold the altitude side view">${CHEV}</button>`;
   if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
   el.title = 'Filed levels (climb and descent typical) and GPS altitude — GPS height isn\'t pressure altitude, 1,000 ft or more apart is normal';
 }
@@ -3486,6 +3502,7 @@ export function wire() {
       return;
     }
     if (e.target.closest('[data-ri-cpdlc]')) { setCpdlcOpen(!cpdlcOpen); return; }
+    if (e.target.closest('[data-ri-prof-fold]')) { foldProfile(); return; }
     const stp = e.target.closest('[data-ri-step]');
     if (stp) { zoomToStep(+stp.dataset.riStep); return; }
     const pb = e.target.closest('[data-ri-plan]');
