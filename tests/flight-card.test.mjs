@@ -1017,3 +1017,18 @@ test('filed levels with unknown fixes, and only real cruise steps', async () => 
   assert.deepEqual(p.cruiseSteps(mk([[0, 360], [900, 320]]), total).map(x => x.fl), [360, 320]);          // a real step down
   assert.deepEqual(p.cruiseSteps([], total), []);
 });
+
+// v435 — STEPA and ANIDE weren't in the list, so the first level showed far
+// down the route; it starts about half an hour after take-off from TLV.
+test('new fixes join a saved route where they belong', async () => {
+  const p = await import('../flight-card-pwa/modules/plan-route.js');
+  const old = { text: 'LLBG SUVAS L53 STEPA/N0450F340 L53 ANIDE/N0445F360 DCT TRL DCT LEMD', missing: ['STEPA', 'ANIDE', 'IXUPA'], found: 2,
+    pts: [['LLBG', 32.01, 34.89], ['SUVAS', 32.17, 33.98], ['TRL', 37.4, 22.34], ['LEMD', 40.47, -3.56]].map(([n, lat, lon]) => ({ n, lat, lon })) };
+  const q = p.withNew(old);
+  assert.deepEqual(q.pts.map(x => x.n), ['LLBG', 'SUVAS', 'STEPA', 'ANIDE', 'TRL', 'LEMD']);
+  assert.deepEqual(q.missing, ['IXUPA']);
+  const st = p.stepsOf(q);
+  assert.ok(st[0].n === 'STEPA' && st[0].s > 120 && st[0].s < 160, `STEPA at ${st[0].s} nm`);
+  assert.ok(st[1].n === 'ANIDE' && st[1].s > 260 && st[1].s < 310, `ANIDE at ${st[1].s} nm`);
+  assert.equal(p.withNew(q), q);
+});

@@ -39,7 +39,7 @@ export function planKey(leg) {
 function all() { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch { return {}; } }
 export function getPlan(leg) {
   const p = leg ? all()[planKey(leg)] : null;
-  return p && Array.isArray(p.pts) && p.pts.length >= 2 ? p : null;
+  return p && Array.isArray(p.pts) && p.pts.length >= 2 ? withNew(p) : null;
 }
 export function setPlan(leg, plan) {
   const a = all();
@@ -50,6 +50,31 @@ export function setPlan(leg, plan) {
 }
 
 // ---------- Names ----------
+// Fixes newer than the 2013 list that no free database has, as published by
+// EUROCONTROL (European Route Network Improvement Plan, airspace synopses).
+export const NEW_FIXES = {
+  STEPA: [32.8164, 32.3969],
+  ANIDE: [34.1636, 30.0000],
+  IXUPA: [39.5589, 0.6208],           // these two: AIP Spain ENR 4.4
+  EFUSO: [39.7542, -1.0944],
+};
+// A route saved before its fix was in NEW_FIXES: put it in its place, where
+// it stands in the text, unless that would bend the way like a namesake.
+export function withNew(p) {
+  if (!p.text || !(p.missing || []).some(n => NEW_FIXES[n])) return p;
+  const pts = p.pts.slice(), put = new Set();
+  let k = 0;
+  for (const raw of String(p.text).toUpperCase().split(/[\s(),]+/)) {
+    const t = raw.split('/')[0], pm = PROC.exec(t);
+    const j = pts.findIndex((q, i) => i > k && i < pts.length - 1 && (q.n === t || (pm && q.n === pm[1])));
+    if (j > 0) { k = j; continue; }
+    if (!NEW_FIXES[t] || !p.missing.includes(t) || put.has(t)) continue;
+    const c = { n: t, lat: NEW_FIXES[t][0], lon: NEW_FIXES[t][1] }, a = pts[k], b = pts[k + 1];
+    if (distNm(a, c) + distNm(c, b) - distNm(a, b) > SKIP_NM) continue;
+    pts.splice(++k, 0, c); put.add(t);
+  }
+  return put.size ? { ...p, pts, missing: p.missing.filter(n => !put.has(n)), found: (p.found || 0) + put.size } : p;
+}
 let fixes = null;
 export async function loadFixes() {
   if (fixes) return fixes;
@@ -63,6 +88,7 @@ export async function loadFixes() {
     for (let i = 1; i + 1 < f.length; i += 2) list.push({ lat: f[i] / 100, lon: f[i + 1] / 100 });
     m.set(f[0], list);
   }
+  for (const [n, [lat, lon]] of Object.entries(NEW_FIXES)) m.set(n, [...(m.get(n) || []), { lat, lon }]);
   return (fixes = m);
 }
 
