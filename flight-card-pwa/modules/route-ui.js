@@ -8,15 +8,16 @@
 // before departure until arrival (autoUpdate, called on the app's 10-minute
 // tick) — so whatever was last fetched is on the device for the flight.
 
-import * as storage from './storage.js?v=430';
-import * as ri from './route-info.js?v=430';
-import { legTs, nearestHm, legPlanActual } from './dates.js?v=430';
-import * as wxm from './wx.js?v=430';
-import * as nb from './notam-brief.js?v=430';
-import { toast, showOverlay, hideOverlay, raiseOverlay } from './ui.js?v=430';
-import * as plan from './plan-route.js?v=430';
-import * as ely from './ely-traffic.js?v=430';
-import * as al from './altn.js?v=430';
+import * as storage from './storage.js?v=433';
+import * as ri from './route-info.js?v=433';
+import { legTs, nearestHm, legPlanActual } from './dates.js?v=433';
+import * as wxm from './wx.js?v=433';
+import * as nb from './notam-brief.js?v=433';
+import { toast, showOverlay, hideOverlay, raiseOverlay } from './ui.js?v=433';
+import * as plan from './plan-route.js?v=433';
+import * as ely from './ely-traffic.js?v=433';
+import * as al from './altn.js?v=433';
+import * as spoof from './spoof.js?v=433';
 
 const FRESH_MS = 15 * 60 * 1000;
 const H = 3600000;
@@ -112,7 +113,7 @@ let avoidMod = null;
 const avoidMemo = new Map();
 async function avoidFor(a, b, keep) {
   try {
-    avoidMod ||= await import('./avoid.js?v=430');
+    avoidMod ||= await import('./avoid.js?v=433');
     const k = `${a.lat.toFixed(2)},${a.lon.toFixed(2)}>${b.lat.toFixed(2)},${b.lon.toFixed(2)}`;
     if (avoidMemo.has(k)) return avoidMemo.get(k);
     const r = avoidMod.avoidRoute(a, b);
@@ -232,7 +233,7 @@ async function build(leg, { doFetch = false } = {}) {
   return {
     mode,
     dbDate: db.v,
-    leg, A, B, route, tm, pool, gaps: gaps.filter(g => g.to - g.from > 40),
+    leg, A, B, route, tm, pool, steps: filed ? plan.stepsOf(filed) : [], gaps: gaps.filter(g => g.to - g.from > 40),
     // The alternate is always on the map and in the list.
     shown: (() => { const sh = ri.pickShown(pool, route, 5); return [...sh, ...pool.filter(c => isAltn(c.ap, leg) && !sh.includes(c))]; })(),
     fetchedAt: cache?.at || 0,
@@ -321,6 +322,7 @@ function loadMsa() {
   if (msaDb) return Promise.resolve(msaDb);
   return fetch('./data/msadb.json').then(r => r.ok ? r.json() : null).then(d => (msaDb = d)).catch(() => null);
 }
+const PROF_PX = 62;       // the side view's height (.ri-prof)
 const MAP_PEEK = 36;      // px of what's below the map left showing under it
 const MAP_MIN_PX = 240;   // a phone on its side: the map, then scroll for the rest
 
@@ -343,7 +345,10 @@ function mapHeight(frame) {
 // fresh screen or the map being replaced.
 function drawMap(frame) {
   const { model, list, world, md } = state;
-  frame.outerHTML = mapSvg(model, list, world, md, mapHeight(frame));
+  const H2 = mapHeight(frame), wPx = frame.getBoundingClientRect().width;
+  // The side view lies over the map's top: frame the route below it.
+  const prof = (model.steps || []).length || altTrack(model, null).length;
+  frame.outerHTML = mapSvg(model, list, world, md, H2, prof && wPx ? Math.min(0.28, PROF_PX * MAP_W / wPx / H2) : 0);
   const svg = $('ri-map');
   if (svg) { wireZoom(svg); pinScale(svg, mapGeom.W); relabel(); paintExtra(); }
   paintMapWx();
@@ -380,7 +385,7 @@ async function refit() {
   pinScale(svg, getViewBox().w);
   relabel();
 }
-function mapSvg(m, list, world, md, H2 = MAP_H) {
+function mapSvg(m, list, world, md, H2 = MAP_H, topPad = 0) {
   const W = MAP_W;
   const pts = m.route.pts.map(p => [p.lon, p.lat]).concat(list.map(c => [c.lonDraw, c.ap.lat]));
   let minLon = Infinity, maxLon = -Infinity, minLat = Infinity, maxLat = -Infinity;
@@ -391,9 +396,9 @@ function mapSvg(m, list, world, md, H2 = MAP_H) {
   // Same true-shape framing as the logbook map: one scale both ways.
   const cLat0 = (minLat + maxLat) / 2;
   const k = Math.cos(Math.max(-60, Math.min(60, cLat0)) * Math.PI / 180);
-  let spanX = Math.max((maxLon - minLon) * k * 1.12, 8), spanY = Math.max((maxLat - minLat) * 1.12 + 2, 6);
+  let spanX = Math.max((maxLon - minLon) * k * 1.12, 8), spanY = Math.max((maxLat - minLat) * 1.12 + 2, 6) / (1 - topPad);
   if (spanX / spanY > W / H2) spanY = spanX * H2 / W; else spanX = spanY * W / H2;
-  let cLat = cLat0;
+  let cLat = cLat0 + spanY * topPad / 2;
   if (cLat + spanY / 2 > 84) cLat = 84 - spanY / 2;
   if (cLat - spanY / 2 < -84) cLat = -84 + spanY / 2;
   const view = { cLon: (minLon + maxLon) / 2, cLat, spanLon: spanX / k, spanLat: Math.min(spanY, 160) };
@@ -479,6 +484,16 @@ function mapSvg(m, list, world, md, H2 = MAP_H) {
     const cx = big.reduce((t, p) => t + p[0], 0) / big.length, cy = big.reduce((t, p) => t + p[1], 0) / big.length;
     return `<g class="ri-sig ri-sig-${sigClass(sg.hazard)}" data-sig="${esc(sg.id)}"><path d="${d}"/><g class="ri-sig-lbl" transform="translate(${cx.toFixed(1)},${cy.toFixed(1)})"><text>${esc(sigShort(sg))}</text></g></g>`;
   }).join('');
+  // Altitude steps of the filed route: a dot where each level starts (the
+  // first one at the top of climb) with the level beside it.
+  const cum = m.route.pts;
+  const steps = (m.steps || []).map((x, i) => {
+    const s = i ? x.s : Math.min(x.fl * 0.3, m.route.total / 2);
+    const p = cum.reduce((b, q) => Math.abs(q.s - s) < Math.abs(b.s - s) ? q : b, cum[0]);
+    const up = i && x.fl > m.steps[i - 1].fl ? '↑' : i ? '↓' : '';
+    const txt = `${up}FL${x.fl}`, w = txt.length * 6 + 8;
+    return `<g class="ri-step" transform="translate(${proj.x(p.lon).toFixed(1)},${proj.y(p.lat).toFixed(1)})"><g><circle r="3.6"/><rect x="6" y="-19" width="${w}" height="14" rx="4"/><text x="${6 + w / 2}" y="-8.6">${txt}</text></g></g>`;
+  }).join('');
   mapGeom = { W, H: H2, proj, view, pins: pinData, sig: sigGeo };
   return `<div class="ri-map-wrap"><svg id="ri-map" class="ri-map" viewBox="0 0 ${W} ${H2}" role="img" aria-label="Route with diversion airports — pinch or scroll to zoom, tap an airport">
       <rect width="${W}" height="${H2}" class="lb-sea"/>
@@ -488,12 +503,14 @@ function mapSvg(m, list, world, md, H2 = MAP_H) {
       <g class="ri-borders">${borders.map(dd => `<path d="${dd}"/>`).join('')}</g>
       <g class="ri-fir-lbls">${firLbl}</g>
       <g class="ri-sigs">${sigSvg}</g>
+      <g id="ri-spoofhl"></g>
       <g id="ri-fir-hl"></g>
       <path d="${track}" class="ri-track${m.route.filed ? ' is-filed' : ''}"/>
       <g id="ri-fir-leg"></g>
       <g id="ri-iso"></g>
       <g id="ri-xpins"></g>
       ${pins}
+      ${steps}
       <g id="ri-iso-lbls"></g>
       <g id="ri-ely"></g>
       <g id="ri-ac"></g>
@@ -1442,7 +1459,11 @@ function wxContext(c, m, r) {
   if (c.picked === 'metar') return src ? `METAR — ${by} (tap it again for automatic)` : 'No METAR for this airport';
   if (c.picked === 'taf') return !src ? 'No TAF for this airport'
     : r.wx.forNow ? `TAF for now — ${by} (it doesn't cover that time)` : `TAF for ${hm(c.eta)} — ${by} (tap it again for automatic)`;
-  if (c.near) return `Current METAR — you're about ${Math.round(c.near)} min away`;
+  if (c.near) {
+    const mt = c.wxEntry?.metar?.time ? c.wxEntry.metar.time * 1000 : 0;
+    return src === 'TAF' ? `TAF for ${hm(c.eta)} — ${mt && Date.now() - mt <= 90 * 60000 ? 'worse than the METAR' : 'the METAR is old or missing'}, you're about ${Math.round(c.near)} min away`
+      : `Current METAR — you're about ${Math.round(c.near)} min away`;
+  }
   if (m.mode === 'browse') return src === 'METAR'
     ? 'Current METAR — this flight isn\'t today, so its forecast doesn\'t matter yet'
     : 'No METAR — showing the TAF';
@@ -1575,7 +1596,9 @@ async function paint(model, showAll = false) {
         <button type="button" class="vs-btn" role="tab" data-ri-mapwx="taf">At ETA · TAF</button>
       </div></div>
     <div id="ri-cpdlc" class="ri-cpdlc" hidden></div>
-    <div id="ri-map-slot" class="ri-map-wrap"></div>
+    <div id="ri-spoof" class="ri-spoof" hidden></div>
+    <div class="ri-mapbox"><div id="ri-prof" class="ri-prof" hidden></div>
+    <div id="ri-map-slot" class="ri-map-wrap"></div></div>
     <div id="ri-mapwx-note" class="ri-map-src ri-mapwx-note"></div>
     <div id="ri-card-slot"></div>
     ${sigListHtml(model)}
@@ -1607,6 +1630,9 @@ async function paint(model, showAll = false) {
   $('ri-ready')?.classList.toggle('is-past', docked() && Date.now() > model.tm.takeoff);
   // The rows above the map first: what's left of the height is the map's.
   await paintReady();
+  await paintCpdlc(gpsFix).catch(() => {});
+  await paintSpoof(gpsFix).catch(() => {});
+  paintProfile(gpsFix);
   if (slot.isConnected) drawMap(slot);
 }
 // The airport list: in route order (time abeam), or — with a GPS fix —
@@ -1725,7 +1751,7 @@ async function saveDiagrams(leg) {
   if (contextFor(leg, legTs(leg.dep_date, leg.dep_time, leg.dep_year)) !== 'plan') return;
   diagramsBusy = true;
   try {
-    const ad = await import('./atis-diagram.js?v=430');
+    const ad = await import('./atis-diagram.js?v=433');
     for (const ap of await endAirports(leg)) {
       if (ad.hasGeo(ap.icao)) continue;
       await ad.airportGeo(ap.icao, ap.lat, ap.lon).catch(() => null);
@@ -1751,7 +1777,7 @@ export async function readiness(leg) {
   }
   let noMap = [];
   try {
-    const ad = await import('./atis-diagram.js?v=430');
+    const ad = await import('./atis-diagram.js?v=433');
     noMap = (await endAirports(leg)).filter(ap => !ad.hasGeo(ap.icao)).map(ap => ap.icao);
   } catch {}
   return {
@@ -2356,7 +2382,7 @@ async function paintCpdlc(g) {
   const el = $('ri-cpdlc');
   if (!el) return;
   if (!state) { el.hidden = true; return; }
-  try { cpdlcMod ||= await import('./cpdlc.js?v=430'); } catch { el.hidden = true; return; }
+  try { cpdlcMod ||= await import('./cpdlc.js?v=433'); } catch { el.hidden = true; return; }
   const m = state.model, B = m.B;
   const air = !!(g && g.airborne);
   const tag = (id) => {
@@ -2392,13 +2418,14 @@ async function paintCpdlc(g) {
     + more + `</div>`;
   const curIdx = air ? segs.findIndex(x => at >= x.from && at < x.to) : -1;
   cpdlcSegs = segs;
+  const spf = new Set(spoof.active());
   const drop = segs.length > 1 ? `<div class="ri-cpdlc-drop" role="listbox" aria-label="FIRs and sectors on the route">
       <div class="ri-cpdlc-drop-h">${segs.length} FIRs &amp; sectors · ${Math.round(m.route.total)} nm <span>tap one to show it on the map</span></div>
       <ol class="ri-cpdlc-list">${segs.map((x, i) => {
         const past = air && x.to <= at, cur = i === curIdx, c = x.id ? cpdlcMod.cpdlcOf(x.id) : null;
         return `<li class="${past ? 'is-past' : ''}${cur ? ' is-cur' : ''}${i === cpdlcSel ? ' is-sel' : ''}" data-ri-fir="${i}" role="option" aria-selected="${i === cpdlcSel}">
           <span class="ri-cl-dot ${c && c.on ? 'on' : 'off'}" aria-hidden="true"></span>
-          <span class="ri-cl-main"><b class="ri-cl-id">${esc(x.id || '—')}</b>${cur ? '<em>now</em>' : ''}
+          <span class="ri-cl-main"><b class="ri-cl-id">${esc(x.id || '—')}</b>${cur ? '<em>now</em>' : ''}${spf.has(x.id) ? '<em class="ri-cl-spoof">spoofing</em>' : ''}
             <span class="ri-cl-c">${c ? (c.on ? `CPDLC <b>${esc(c.code)}</b>${c.note ? ` · ${esc(c.note)}` : ''}` : esc(c.note)) : 'no FIR on the map'}</span></span>
           <span class="ri-cl-side"><span class="ri-cl-t">${i === 0 ? 'dep' : hm(m.tm.etaAt(x.from))}</span><span class="ri-cl-d">${Math.round(x.to - x.from)} nm</span></span></li>`;
       }).join('')}</ol></div>` : '';
@@ -2411,6 +2438,144 @@ async function paintCpdlc(g) {
   el.classList.toggle('is-open', cpdlcOpen && segs.length > 1);
   paintFirHl();
   el.hidden = !html;
+}
+// ---------- Spoofing FIRs ----------
+// Off a filed route by more than this and the GPS position isn't believed
+// (spoofed); the great circle is only a guess of the way, so more slack.
+const believable = (m) => m.route.filed ? 40 : 150;
+function gpsAlong(m, g) {
+  const s = alongOf(m.route.pts, g);
+  const p = m.route.pts.reduce((b, q) => Math.abs(q.s - s) < Math.abs(b.s - s) ? q : b, m.route.pts[0]);
+  return { s, off: distNm(g.lat, g.lon, p.lat, p.lon) };
+}
+function spoofStatus(m, g, now = Date.now()) {
+  const list = spoof.active();
+  if (!list.length || !cpdlcMod) return null;
+  const runs = spoof.runsOf(cpdlcMod.firsAlong(m.route.pts), list);
+  const t0 = m.tm.etaAt(0), t1 = m.tm.etaAt(m.route.total);
+  const byClock = now >= t0 && now <= t1;
+  const air = !!(g && g.airborne);
+  if (!air && !byClock) return { runs, st: null };
+  // The clock's place on the route (etaAt runs forward: halve it down).
+  let lo = 0, hi = m.route.total;
+  for (let i = 0; i < 24; i++) { const mid = (lo + hi) / 2; if (m.tm.etaAt(mid) < now) lo = mid; else hi = mid; }
+  const w = spoof.whereAlong({ gps: air ? gpsAlong(m, g) : null, timeS: lo, offMax: believable(m) });
+  const hereId = w.by === 'gps' ? cpdlcMod.firAt(g.lat, g.lon) : '';
+  return { runs, st: spoof.status({ runs, ...w, gs: w.by === 'gps' ? g.gs : 430, hereId, list }) };
+}
+async function paintSpoof(g) {
+  const el = $('ri-spoof');
+  if (!el || !state) return;
+  try { cpdlcMod ||= await import('./cpdlc.js?v=433'); } catch { return; }
+  const m = state.model, r = spoofStatus(m, g);
+  let html = '', cls = '';
+  if (r && r.st) {
+    html = `<b>${esc(spoof.words(r.st))}</b>${r.st.by === 'time' ? `<small>${r.st.doubt ? 'GPS position doubtful — by time' : 'by time, no GPS'}</small>` : ''}`;
+    cls = ' is-' + r.st.state;
+  } else if (r && r.runs.length && Date.now() < m.tm.etaAt(0)) {
+    html = `<b>Spoofing FIRs on the way</b> ${r.runs.map(x => `${esc(x.ids.join(' / '))} ${hm(m.tm.etaAt(x.from))}–${hm(m.tm.etaAt(x.to))}`).join(' · ')}`;
+  }
+  if (el.dataset.html !== html) {
+    el.innerHTML = html; el.dataset.html = html;
+    window.dispatchEvent(new CustomEvent('fc:spoof'));        // the header chip, at once
+  }
+  el.className = 'ri-spoof' + cls;
+  // In the In flight tab the header already says it; here only what the
+  // header leaves out (before take-off, or one more than 30 min ahead).
+  const inHeader = docked() && r && r.st && legIsNow(m.leg) && (r.st.state !== 'ahead' || r.st.min <= 30);
+  el.hidden = !html || !!inHeader;
+  // Their outlines on the map.
+  const hl = $('ri-spoofhl');
+  if (!hl || !mapGeom) return;
+  const list = spoof.active(), key = list.join() + '|' + mapGeom.W + 'x' + mapGeom.H + '|' + mapGeom.view.cLon + ',' + mapGeom.view.cLat + ',' + mapGeom.view.spanLon;
+  if (hl.dataset.key === key) return;
+  hl.dataset.key = key;
+  const P = mapGeom.proj, cLon = mapGeom.view.cLon;
+  const un = (lon) => { while (lon - cLon > 180) lon -= 360; while (lon - cLon < -180) lon += 360; return lon; };
+  hl.innerHTML = list.flatMap(id => cpdlcMod.ringsOf(id)).map(pts => {
+    let d = '';
+    for (let i = 0; i + 1 < pts.length; i += 2) d += (i ? 'L' : 'M') + P.x(un(pts[i])).toFixed(1) + ',' + P.y(pts[i + 1]).toFixed(1);
+    return `<path class="ri-spoofhl" d="${d}Z"/>`;
+  }).join('');
+}
+// For the header chip on every tab (app.js): the same status for the leg on
+// screen, or null when it isn't flying or no FIR is listed.
+export async function spoofNow(leg, g) {
+  if (!spoof.active().length || !leg || !leg.dep || !leg.arr || !legIsNow(leg)) return null;
+  try { cpdlcMod ||= await import('./cpdlc.js?v=433'); } catch { return null; }
+  // With Route info open its own GPS fix is the fresher one.
+  if (gpsFix && Date.now() - gpsFix.at < 90000) g = gpsFix;
+  const r = spoofStatus(await nearModel(leg), g);
+  const st = r && r.st;
+  return st ? { ...st, text: spoof.words(st), key: st.state + ':' + st.id } : null;
+}
+
+// ---------- Side view ----------
+// A see-through strip over the top of the map, take-off left, landing right: the filed
+// levels (blue) with a line at each step, the altitude flown so far from GPS
+// (orange), and how far off the plan you are now.
+function altTrack(m, g) {
+  const id = idOf(m.leg);
+  let t = null;
+  try { t = JSON.parse(localStorage.getItem('fc.altTrk') || 'null'); } catch {}
+  if (!t || t.id !== id) t = { id, p: [] };
+  if (g && g.airborne && g.altFt > 0 && legIsNow(m.leg)) {
+    const a = gpsAlong(m, g), last = t.p[t.p.length - 1];
+    if (a.off <= believable(m) && (!last || a.s - last[0] >= 2)) {
+      t.p.push([Math.round(a.s), Math.round(g.altFt)]);
+      if (t.p.length > 1200) t.p = t.p.filter((_, i) => i % 2);
+      try { localStorage.setItem('fc.altTrk', JSON.stringify(t)); } catch {}
+    }
+  }
+  return t.p;
+}
+function paintProfile(g) {
+  const el = $('ri-prof');
+  if (!el || !state) return;
+  const m = state.model, steps = m.steps || [], total = m.route.total, flown = altTrack(m, g);
+  let html = '', empty = false;
+  if (!steps.length && !flown.length) {
+    empty = true;
+    html = `<div class="ri-prof-none">${m.route.filed ? 'No levels in the pasted route (like N0450F360)' : 'Paste the filed route to see its altitude steps'}</div>`;
+  } else {
+    // The cruise levels get most of the height, so a step or being a little
+    // off the level shows; the climb and descent below them are squeezed.
+    const lv = steps.length ? steps.map(x => x.fl) : [Math.max(100, ...flown.map(p => p[1] / 100))];
+    const lo = Math.min(...lv) - 40, hi = Math.max(...lv) + 30;
+    const X = (s) => (s / total * 1000).toFixed(1);
+    const Y = (ft) => { const fl = Math.max(0, ft / 100); return (100 - Math.min(80, fl <= lo ? fl / lo * 28 : 28 + (fl - lo) / (hi - lo) * 46)).toFixed(1); };
+    let plan1 = '';
+    if (steps.length) for (let i = 0; i <= 240; i++) { const s = total * i / 240; plan1 += (i ? 'L' : 'M') + X(s) + ',' + Y(plan.plannedFt(steps, s, total)); }
+    const runs = cpdlcMod ? spoof.runsOf(routeFirs(m), spoof.active()) : [];
+    html = `<svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
+        ${runs.map(r => `<rect class="p-spoof" x="${X(r.from)}" y="0" width="${X(r.to - r.from)}" height="100"/>`).join('')}
+        ${plan1 ? `<path class="p-fill" d="${plan1}L1000,100L0,100Z"/>` : ''}
+        ${steps.slice(1).map(x => `<line class="p-step" x1="${X(x.s)}" x2="${X(x.s)}" y1="0" y2="100"/>`).join('')}
+        ${plan1 ? `<path class="p-plan" d="${plan1}"/>` : ''}
+        ${flown.length > 1 ? `<path class="p-flown" d="M${flown.map(p => `${X(p[0])},${Y(p[1])}`).join('L')}"/>` : ''}
+      </svg>`;
+    // Each level over the middle of its stretch.
+    html += steps.map((x, i) => {
+      const a = i ? x.s : Math.min(x.fl * 0.3, total / 2), b = steps[i + 1] ? steps[i + 1].s : Math.max(a, total - x.fl * 0.3);
+      if ((b - a) / total < 0.06) return '';
+      return `<span class="ri-prof-l" style="left:${((a + b) / 2 / total * 100).toFixed(1)}%;top:calc(${Y(x.fl * 100)}% - 13px)">FL${x.fl}</span>`;
+    }).join('');
+    const near = g && g.airborne && g.altFt > 0 ? gpsAlong(m, g) : null;
+    if (near && near.off <= believable(m)) {
+      // A small aircraft at its GPS height, and beside it how far above or
+      // below the filed level that is.
+      const x = near.s / total * 100, o = plan.offLevel(steps, near.s, g.altFt), ft = (n) => Math.abs(n).toLocaleString('en-US');
+      const txt = !o ? `${ft(Math.round(g.altFt / 100) * 100)} ft` : Math.abs(o.d) < 200 ? `on FL${o.fl}` : `${o.d > 0 ? '▲' : '▼'} ${ft(o.d)} ft ${o.d > 0 ? 'above' : 'below'} FL${o.fl}`;
+      const [p0, p1] = flown.length > 1 ? flown.slice(-2) : [[0, 0], [0, 0]], dv = p1[1] - p0[1], tilt = dv > 400 ? -14 : dv < -400 ? 14 : 0;
+      html += `<span class="ri-prof-ac" style="left:${x.toFixed(1)}%;top:${Y(g.altFt)}%"><svg viewBox="0 0 30 14" width="30" height="14" aria-hidden="true" style="transform:rotate(${tilt}deg)"><path d="M1 1.2h3.2L8 6h14c3.4 0 6.6 1.3 7 2.6-.3 1.5-3.6 2.2-7 2.2H8C4.5 10.800 3 9.300 2.600 7.600z"/><path d="M12 8.200h6L11.500 13H9z"/></svg></span>`
+        + `<span class="ri-prof-cmp${o && Math.abs(o.d) >= 200 ? (o.d > 0 ? ' is-up' : ' is-dn') : ''}" style="${x > 55 ? `right:calc(${(100 - x).toFixed(1)}% + 20px)` : `left:calc(${x.toFixed(1)}% + 20px)`}">${txt}</span>`;
+    }
+  }
+  if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
+  el.classList.toggle('is-empty', empty);
+  if (empty) el.dataset.riPlan = 'open'; else delete el.dataset.riPlan;
+  el.title = empty ? '' : 'Planned levels (climb and descent typical) and GPS altitude — GPS height isn\'t pressure altitude, 1,000 ft or more apart is normal';
+  el.hidden = false;
 }
 // The FIRs of the route on the map while the list is open: each faintly,
 // the picked one filled and named, with its stretch of the route bold.
@@ -2495,6 +2660,8 @@ function nearestList(pool, g) {
 function paintLive() {
   livePaintAt = Date.now();
   paintCpdlc(gpsFix).catch(() => {});
+  paintSpoof(gpsFix).catch(() => {});
+  try { paintProfile(gpsFix); } catch (err) { console.warn('altitude strip skipped', err); }
   const iso = $('ri-iso'), ac = $('ri-ac'), near = $('ri-near');
   if (!iso || !ac || !mapGeom || !state) return;
   const g = gpsFix;
@@ -2539,16 +2706,16 @@ function paintLive() {
   ac.innerHTML = `<g class="ri-ac" transform="translate(${x},${y})"><g class="ri-ac-in" style="transform: scale(var(--ri-k,1)) rotate(${g.trk.toFixed(0)}deg)">
       <path d="M0,-11 L2,-3 L10,2 L10,4 L2,2 L1.5,8 L4,10 L4,11.5 L0,10.5 L-4,11.5 L-4,10 L-1.5,8 L-2,2 L-10,4 L-10,2 L-2,-3 Z"/></g></g>`;
   liveR = new Map();
-  if (g.airborne) for (const c of state.model.pool) {
+  if (g.airborne) for (const c of [...state.model.pool, ...extraMap.values()]) {
     if (c.r.excluded) continue;
     const L = liveRated(c, g);
     if (L.eta) liveR.set(c.ap.icao, L.r);
   }
   // Pins re-scored in place (no map rebuild every fix).
-  document.querySelectorAll('#ri-map .ri-pin[data-icao]').forEach(pin => {
-    const c = state.model.pool.find(x => x.ap.icao === pin.dataset.icao);
+  document.querySelectorAll('#ri-map .ri-pin[data-icao], #ri-map .ri-xpin[data-icao]').forEach(pin => {
+    const c = state.model.pool.find(x => x.ap.icao === pin.dataset.icao) || extraMap.get(pin.dataset.icao);
     if (!c) return;
-    const R = shownR(c), b = ri.band(R.score, R.excluded), t = pin.querySelector('.ri-pin-score');
+    const R = shownR(c), b = ri.band(R.score, R.excluded), t = pin.querySelector('.ri-pin-score, .ri-xpin-s');
     if (t && t.textContent !== String(R.excluded ? '×' : R.score)) t.textContent = R.excluded ? '×' : R.score;
     [...pin.classList].forEach(k => { if (/^ri-b-/.test(k) && k !== 'ri-b-' + b) pin.classList.remove(k); });
     pin.classList.add('ri-b-' + b);
@@ -2781,7 +2948,7 @@ function paintExtra() {
   const show = hits.filter(h => !wide || h.size >= 2).slice(0, wide ? 25 : 60);
   mapGeom.xpins = show.map(h => ({ icao: h.icao, x: P.x(h.lon), y: P.y(h.lat) }));
   g.innerHTML = mapGeom.xpins.map(p => {
-    const c = extraCand(p.icao), r = c && c.r;
+    const c = extraCand(p.icao), r = c && shownR(c);
     const b = r ? ri.band(r.score, r.excluded) : 'x';
     return `<g class="ri-xpin ri-b-${b}${c && (c.wxEntry || c.notams) ? ' has-data' : ''}" data-icao="${esc(p.icao)}" transform="translate(${p.x.toFixed(1)},${p.y.toFixed(1)})"><circle r="6.5"/><text class="ri-xpin-s" y="2.6">${r ? (r.excluded ? '×' : r.score) : ''}</text><text class="ri-xpin-c" y="-9">${esc(p.icao)}</text></g>`;
   }).join('');
@@ -3189,10 +3356,14 @@ export async function autoUpdate() {
 // Uses the route's saved weather (no fetching); the model is rebuilt only
 // when the flight or its saved weather changes.
 let nearMemo = null;
-export async function nearestNow(leg, g) {
-  if (!leg || !leg.dep || !leg.arr || !g) return null;
+async function nearModel(leg) {
   const id = idOf(leg), c = readCache(leg), at = c ? c.at : 0;
   if (!nearMemo || nearMemo.id !== id || nearMemo.at !== at) nearMemo = { id, at, model: await build(leg, { doFetch: false }) };
+  return nearMemo.model;
+}
+export async function nearestNow(leg, g) {
+  if (!leg || !leg.dep || !leg.arr || !g) return null;
+  await nearModel(leg);
   const best = nearestList(nearMemo.model.pool, { ...g, airborne: true })[0];
   return best ? { icao: best.c.ap.icao, min: best.t.min, score: best.r.score, band: ri.band(best.r.score, false) } : null;
 }

@@ -666,14 +666,14 @@
       <h3>The pickup time</h3>
       <p>Each flight in the roster calendar says when you're picked up, in Israel time, and when you're driven home after a turn. Flight Card shows it:</p>
       <ul>
-        <li><b>Next to the STD</b> at the top: <i>P/U 03:35 LT</i> for the flight's duty. After a turn it shows <i>Home P/U</i>. Each goes away 30 minutes after the pickup.</li>
-        <li><b>On each duty in the timeline</b> (tap the strip to open it): <i>Pickup</i> and <i>Home pickup</i>.</li>
-        <li><b>On the Ride button</b>, if you put it on the bottom bar: from 12 h before, it reads <i>P/U 03:35</i>. Once a taxi is on its way, it turns orange with the number riding and how far the taxi is.</li>
-        <li><b>At the top of the Ride window</b>, .</li>
+        <li><b>Next to the STD</b> at the top: <i>P/U 03:35 LT</i> in orange, with Z small beside it. It goes away 30 minutes after the pickup.</li>
+        <li><b>On each duty in the timeline</b> (tap the strip to open it).</li>
+        <li><b>On the Ride button</b>, if you put it on the bottom bar: from 12 h before, it reads <i>P/U 03:35</i> — the pickup home too, which shows only here. Once a taxi is on its way, it turns orange with the number riding and how far the taxi is from the pickup address.</li>
+        <li><b>At the top of the Ride window</b>.</li>
       </ul>
 
       <h3>The pickup after a layover</h3>
-      <p>Away from home the roster has no pickup, so you set it once per airport. On the first flight after a layover, tap <b>P/U Set</b> next to the STD and choose how long before the STD the hotel pickup is, e.g. <i>2:00</i>. The pickup then shows in Z, like the STD, and the same time before is kept as the default for that airport next time. Tap it to change it.</p>
+      <p>Away from home the roster has no pickup, so you set it once per airport. On the first flight after a layover, tap <b>P/U Set</b> next to the STD and choose how long before the STD the hotel pickup is, e.g. <i>2:00</i>. The dial turns in local time, with Z beside it. The pickup shows the same way, and the same time before is kept as the default for that airport next time. Tap it to change it.</p>
 
       <h3>The Ride window</h3>
       <ul>
@@ -681,7 +681,9 @@
         <li><b>Direction by itself:</b> at the airport it's <i>T3 → Home</i>, at home <i>To El Al Bldg 1</i>, otherwise by your duty. Tap the other one to change it for 2 hours.</li>
         <li><b>Google's map</b> opens first, by car, with its live traffic. While the taxi comes, the route starts at the taxi. <b>Map</b> shows our own map with the taxi driving on it and the route choices.</li>
         <li><b>Google's own times:</b> paste your Google key in Settings → Ride → <i>Google routes</i>, and the times on the card are Google's. Without it, they include the usual traffic for the hour.</li>
-        <li>Tap outside the window to close it.</li>
+        <li><b>The taxi live on Google's map:</b> the same key also needs <i>Maps JavaScript API</i> in Google Cloud. Without it, Google's map shows the route only.</li>
+        <li><b>The driver's name, car number and phone</b> are right above the map; tap the phone to call.</li>
+        <li><b>Now, Rides and Drivers</b> are at the bottom of the window. Tap outside it to close.</li>
       </ul>
     </section>
 
@@ -693,6 +695,8 @@
       <details class="more"><summary>Connect with Google instead of the link</summary><div>Settings → Duty calendar → <b>Sign in to Google</b>, allow read-only access, and pick your roster calendar. Changes arrive as soon as Google has them. The sign-in lasts about an hour; then a tap on <b>Sign in again</b>. Keep the secret link too: it's used while you're signed out. Not on the list? <b>Ask for access</b> sends your name and address to the owner.</div></details>
       <details class="more"><summary>Flight time limits</summary><div>••• → <b>Flight time limits</b> checks each duty, rest and the totals against OM A chapter 7. Deadhead isn't counted.</div></details>
       <details class="more"><summary>Pay check</summary><div>••• → <b>Pay check</b> lists what to look for on your payslip each month: hours over the limit, late flights, short rest, call-outs and free days. First import a <b>pay rules file</b> (Rules and card one → Import rules file…), then fill in <b>card one</b> (base salary, rank, your rates). Both stay on this iPad and in your own backup only. <b>Share as PDF</b> makes a page to compare with the payslip.</div></details>
+      <details class="more"><summary>Altitude steps and side view</summary><div>In flight → <b>Paste filed route</b> with its levels (<code>N0450F360 … FIX/N0450F380</code>). Each step is marked on the map, and a see-through strip over the top of the map shows the planned levels in blue and your GPS altitude in orange. The small plane is you, with how far above or below the filed level you are. The heights round the cruise levels are stretched so steps are easy to see. GPS height isn't pressure altitude: 1,000 ft or more between them is normal.</div></details>
+      <details class="more"><summary>Spoofing FIRs</summary><div>Settings → <b>Spoofing FIRs</b>: tap the ones with known GPS spoofing. In flight the header says when one is ahead, when you're inside and when you're out. If the GPS position is far off the route, it goes by time and says so.</div></details>
       <details class="more"><summary>Diversion ratings: your own rules</summary><div>Settings → <b>Route info</b>. Exclude countries or airports, or give them points, e.g. <code>Egypt -2</code> or <code>LCLK +1</code>. A country can be a name or a code.</div></details>
       <details class="more"><summary>Backup and moving to a new iPad</summary><div>Settings → <b>Backup</b> → Back up now → <b>Save to Files → iCloud Drive</b> (or Mail it to yourself). On the new iPad: Settings → Backup → <b>Restore or import a file…</b>. The app never uploads your data anywhere else. To share only some notes or PAs with a friend, use <b>Export</b>.</div></details>
       <details class="more"><summary>Logbook in Apple Calendar</summary><div>Settings → <b>Logbook calendar</b> → Copy link. Then on the iPad: Settings app → Calendar → Accounts → Add Account → Other → <b>Add Subscribed Calendar</b>, and paste it. It stays up to date by itself.</div></details>
