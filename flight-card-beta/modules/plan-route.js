@@ -157,32 +157,72 @@ export function levelOf(tok) {
   if (!m) return null;
   return m[1] === 'F' || m[1] === 'A' ? +m[2] : Math.round(+m[2] * 10 * 3.28084 / 100);
 }
-// The altitude steps of a saved plan, read again from its text: the first
-// level, then each FIX/N0450F380. A step at a fix that wasn't found moves to
-// the next one that was. [{ s, fl, n, lat, lon }], s in nm along the route.
+// The filed levels of a saved plan, read again from its text: the first
+// level, then each FIX/N0450F380. A level at a fix the list doesn't have
+// keeps its own name and stands where that fix falls between its known
+// neighbours (evenly by its place in the text). [{ s, fl, n, lat, lon }],
+// s in nm along the route.
 export function stepsOf(p) {
-  if (!p || !p.text || !p.pts) return [];
+  if (!p || !p.text || !p.pts || p.pts.length < 2) return [];
   let toks = String(p.text).toUpperCase().replace(/[(),]/g, ' ').split(/\s+/).map(t => t.replace(/^-+|-+$/g, '')).filter(Boolean);
   const cut = toks.findIndex(t => ITEM18.test(t));
   if (cut >= 0) toks = toks.slice(0, cut);
+  // Only this flight: not what's before the departure or, after the
+  // destination, the way to the alternate.
+  const isAp = (t, q) => new RegExp(`^${q.n}(\\d{4})?$`).test(t.split('/')[0]);
+  const i0 = toks.findIndex(t => isAp(t, p.pts[0]));
+  if (i0 >= 0) toks = toks.slice(i0 + 1);
+  const i1 = toks.findIndex(t => isAp(t, p.pts[p.pts.length - 1]));
+  if (i1 >= 0) toks = toks.slice(0, i1);
   const at = [0];
   for (let i = 1; i < p.pts.length; i++) at.push(at[i - 1] + distNm(p.pts[i - 1], p.pts[i]));
-  const out = [];
+  // The way as written: { n, s (NaN: not in the list), fl }.
+  const way = [{ n: p.pts[0].n, s: 0, fl: null }];
   let k = 0, wait = null;                             // k: last point reached
-  const put = (i, fl) => {
-    const last = out[out.length - 1];
-    if (last && last.fl === fl) return;
-    if (last && at[i] - last.s < 1) { last.fl = fl; return; }
-    out.push({ s: at[i], fl, n: p.pts[i].n, lat: p.pts[i].lat, lon: p.pts[i].lon });
-  };
   for (const raw of toks) {
     const [t, suf] = raw.split('/');
     const alone = levelOf(t);
-    if (alone) { if (!out.length) put(0, alone); else wait = alone; continue; }
+    if (alone) { if (way.length === 1) way[0].fl = alone; else wait = alone; continue; }
     const pm = PROC.exec(t), fl = levelOf(suf);
     const j = p.pts.findIndex((q, i) => i > k && i < p.pts.length - 1 && (q.n === t || (pm && q.n === pm[1])));
-    if (j > 0) { k = j; if (fl || wait) { put(j, fl || wait); wait = null; } }
-    else if (fl) wait = fl;
+    if (j > 0) k = j;
+    else if (!fl && (SKIP.has(t) || AIRWAY.test(t) || pm || !/^[A-Z]{2,5}$/.test(t))) continue;
+    way.push({ n: t, s: j > 0 ? at[j] : NaN, fl: fl || wait });
+    wait = null;
+  }
+  way.push({ n: p.pts[p.pts.length - 1].n, s: at[at.length - 1], fl: null });
+  for (let i = 1; i < way.length; i++) {
+    if (Number.isFinite(way[i].s)) continue;
+    let e = i; while (!Number.isFinite(way[e].s)) e++;
+    const a = way[i - 1].s, n = e - i + 1;
+    for (let q = i; q < e; q++) way[q].s = a + (way[e].s - a) * (q - i + 1) / n;
+  }
+  const out = [];
+  for (const w of way) {
+    if (!w.fl || (out.length && out[out.length - 1].fl === w.fl)) continue;
+    let i = 1; while (i < at.length - 1 && at[i] < w.s) i++;
+    const f = at[i] > at[i - 1] ? Math.min(1, Math.max(0, (w.s - at[i - 1]) / (at[i] - at[i - 1]))) : 0, a = p.pts[i - 1], b = p.pts[i];
+    let dl = b.lon - a.lon; if (dl > 180) dl -= 360; if (dl < -180) dl += 360;
+    out.push({ s: w.s, fl: w.fl, n: w.n, lat: a.lat + (b.lat - a.lat) * f, lon: a.lon + dl * f });
+  }
+  return out;
+}
+// Top of climb and of descent, typical (0.3 nm per 100 ft), never past halfway.
+export const tocOf = (fl, total) => Math.min(fl * 0.3, total / 2);
+// The filed levels as cruise levels, for the map and the side view alike:
+// a level held for less than SHORT_NM is left out, and so is a lower one
+// filed near the destination, which is the descent starting, not a step.
+const SHORT_NM = 40;
+export function cruiseSteps(steps, total) {
+  let out = steps.map(x => ({ ...x }));
+  while (out.length > 1) {
+    const l = out[out.length - 1];
+    if (l.fl < out[out.length - 2].fl && total - l.s <= Math.min(250, total * 0.25)) { out.pop(); continue; }
+    const held = out.map((x, i) => (i + 1 < out.length ? out[i + 1].s : total - tocOf(x.fl, total)) - Math.max(x.s, i ? 0 : tocOf(x.fl, total)));
+    const i = held.indexOf(Math.min(...held));
+    if (held[i] >= SHORT_NM) break;
+    out.splice(i, 1);
+    out = out.filter((x, q) => !q || x.fl !== out[q - 1].fl);
   }
   return out;
 }

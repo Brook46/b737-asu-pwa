@@ -972,7 +972,7 @@ test('filed levels', async () => {
   const p = await import('../flight-card-pwa/modules/plan-route.js');
   const pts = [['AAAA', 0], ['BBBBB', 3], ['CCCCC', 8], ['DDDDD', 14], ['ZZZZ', 20]].map(([n, lon]) => ({ n, lat: 0, lon }));
   const st = p.stepsOf({ pts, text: '-N0450F340 DCT BBBBB UL53 CCCCC/N0450F360 DCT LOSTT/N0440F380 DCT DDDDD ZZZZ' });
-  assert.deepEqual(st.map(x => [x.n, x.fl]), [['AAAA', 340], ['CCCCC', 360], ['DDDDD', 380]]);
+  assert.deepEqual(st.map(x => [x.n, x.fl]), [['AAAA', 340], ['CCCCC', 360], ['LOSTT', 380]]);
   assert.equal(p.levelOf('K0830S1130'), 371);
   const total = 1200;
   assert.equal(p.plannedFt(st, 0, total), 0);
@@ -1000,4 +1000,20 @@ test('spoofing FIR status', async () => {
   const w = s.whereAlong({ gps: { s: 10, off: 300 }, timeS: 200 });
   assert.deepEqual([w.s, w.by, w.doubt], [200, 'time', true]);
   assert.equal(s.status({ runs, ...w, list }).state, 'in');
+});
+
+// v434 — levels on the map were wrong: fixes the list doesn't have pushed
+// their level onto the next known one, and the descent was marked as a step.
+test('filed levels with unknown fixes, and only real cruise steps', async () => {
+  const p = await import('../flight-card-pwa/modules/plan-route.js');
+  const pts = [['LLBG', 0], ['SUVAS', 2], ['TRL', 14], ['SUXER', 22], ['VLC', 38], ['LEMD', 41]].map(([n, lon]) => ({ n, lat: 0, lon }));
+  const text = 'LLBG SUVAS L53 STEPA/N0450F340 L53 ANIDE/N0445F360 DCT TRL DCT SUXER/N0446F370 DCT VLC/N0430F320 DCT LEMD SUXER/N0400F200 LEBL';
+  const st = p.stepsOf({ pts, text });
+  assert.deepEqual(st.map(x => [x.n, x.fl, Math.round(x.lon)]), [['STEPA', 340, 6], ['ANIDE', 360, 10], ['SUXER', 370, 22], ['VLC', 320, 38]]);
+  const total = 41 * 60;
+  assert.deepEqual(p.cruiseSteps(st, total).map(x => x.fl), [340, 360, 370]);
+  const mk = (l) => l.map(([s, fl]) => ({ s, fl }));
+  assert.deepEqual(p.cruiseSteps(mk([[0, 360], [600, 340], [620, 360]]), total).map(x => x.fl), [360]);   // a moment's dip
+  assert.deepEqual(p.cruiseSteps(mk([[0, 360], [900, 320]]), total).map(x => x.fl), [360, 320]);          // a real step down
+  assert.deepEqual(p.cruiseSteps([], total), []);
 });
