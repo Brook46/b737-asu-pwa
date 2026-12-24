@@ -12,9 +12,9 @@
 // goes there): the link, the home address, and every driver met with the
 // pilot's stars, note, blacklist and the rides together.
 
-import { WORKER_BASE } from './proxy.js?v=438';
-import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=438';
-import { lt as puLt } from './pickup-alarm.js?v=438';
+import { WORKER_BASE } from './proxy.js?v=439';
+import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=439';
+import { lt as puLt } from './pickup-alarm.js?v=439';
 
 const K = { link: 'fc.ride.link', home: 'fc.ride.home', drivers: 'fc.ride.drivers', dir: 'fc.ride.dir', setup: 'fc.ride.setup', traffic: 'fc.ride.tomtom', src: 'fc.ride.src', gkey: 'fc.ride.gkey' };
 // To the airport the crew taxi drops you at El Al Building 1 (אל על מבנה 1,
@@ -588,7 +588,10 @@ export function decodePolyline(s) {
 }
 // With the pilot's Google key (Settings → Ride): Google's own routes and
 // live-traffic times, the same as Google Maps shows, straight from the iPad.
-async function googleRoutes(from, to, key) {
+// Leaving later than now (the taxi's pickup, or the roster's): the traffic
+// Google and TomTom expect at that time.
+const later = (dep) => dep && dep > Date.now() + 120000 ? new Date(dep).toISOString().replace(/\.\d+Z$/, 'Z') : '';
+export async function googleRoutes(from, to, key, dep = 0) {
   const pt = (p) => ({ location: { latLng: { latitude: p.lat, longitude: p.lng } } });
   // The most accurate traffic model (Google Maps' own); if Google refuses it
   // with alternatives, the standard traffic-aware one.
@@ -596,7 +599,7 @@ async function googleRoutes(from, to, key) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': key,
       'X-Goog-FieldMask': 'routes.duration,routes.staticDuration,routes.distanceMeters,routes.polyline.encodedPolyline,routes.description' },
-    body: JSON.stringify({ origin: pt(from), destination: pt(to), travelMode: 'DRIVE', routingPreference: pref, computeAlternativeRoutes: true, languageCode: 'he' }),
+    body: JSON.stringify({ origin: pt(from), destination: pt(to), travelMode: 'DRIVE', routingPreference: pref, computeAlternativeRoutes: true, languageCode: 'he', ...(later(dep) ? { departureTime: later(dep) } : {}) }),
   });
   let r = await ask('TRAFFIC_AWARE_OPTIMAL');
   if (r.status === 400) r = await ask('TRAFFIC_AWARE');
@@ -610,13 +613,13 @@ async function googleRoutes(from, to, key) {
       via: rt.description || '', line: decodePolyline(rt.polyline?.encodedPolyline || '') };
   });
 }
-async function routeOptions(from, to) {
+async function routeOptions(from, to, dep) {
   const gk = googleKey();
-  if (gk) { try { const g = await googleRoutes(from, to, gk); if (g) return g; } catch { trafficErr = 'offline'; } }
+  if (gk) { try { const g = await googleRoutes(from, to, gk, dep); if (g) return g; } catch { trafficErr = 'offline'; } }
   const key = trafficKey();
   if (key) {
     try {
-      const u = `https://api.tomtom.com/routing/1/calculateRoute/${from.lat},${from.lng}:${to.lat},${to.lng}/json?key=${encodeURIComponent(key)}&traffic=true&travelMode=car&routeType=fastest&maxAlternatives=2&computeTravelTimeFor=all`;
+      const u = `https://api.tomtom.com/routing/1/calculateRoute/${from.lat},${from.lng}:${to.lat},${to.lng}/json?key=${encodeURIComponent(key)}&traffic=true&travelMode=car&routeType=fastest&maxAlternatives=2&computeTravelTimeFor=all${later(dep) ? `&departAt=${later(dep)}` : ''}`;
       const r = await fetch(u);
       if (r.ok) {
         const rs = (await r.json()).routes || [];
@@ -635,13 +638,14 @@ async function routeOptions(from, to) {
     line: rt.geometry.coordinates.map(([x, y]) => [y, x]),
   }));
 }
-// A leg's options, fetched again when either end moved 300 m or it's stale.
-async function leg(cur, from, to, maxAge) {
+// A leg's options, fetched again when either end moved 300 m, it leaves 10
+// minutes earlier or later, or it's stale.
+async function leg(cur, from, to, maxAge, dep = 0) {
   const k = `${to.lat.toFixed(4)},${to.lng.toFixed(4)}`;
-  if (cur && cur.to === k && Date.now() - cur.at < maxAge && km(cur.from, from) < 0.3) return cur;
+  if (cur && cur.to === k && Date.now() - cur.at < maxAge && km(cur.from, from) < 0.3 && Math.abs((cur.dep || 0) - dep) < 600000) return cur;
   try {
-    const opts = await routeOptions(from, to);
-    if (opts.length) return { opts: opts.sort((x, y) => x.s - y.s), at: Date.now(), from, to: k, sel: cur?.to === k ? Math.min(cur.sel || 0, opts.length - 1) : 0 };
+    const opts = await routeOptions(from, to, dep);
+    if (opts.length) return { opts: opts.sort((x, y) => x.s - y.s), at: Date.now(), from, to: k, dep, sel: cur?.to === k ? Math.min(cur.sel || 0, opts.length - 1) : 0 };
   } catch {}
   return cur && cur.to === k ? cur : null;
 }
@@ -672,8 +676,15 @@ async function paintLive1() {
   const eta = $('ride-eta');
   // Routes (A every minute while the taxi moves, B every 5 min, or 1 min in the car).
   route = !inCar && pos && pu ? await leg(route, pos, pu, 60000) : null;
-  onward = bFrom && ds ? await leg(onward, bFrom, ds, inCar ? 60000 : 300000) : null;
-  const A = route?.opts[0] || null, B = onward ? onward.opts[onward.sel] : null;
+  const A = route?.opts[0] || null, tA = timed(A, Date.now());
+  // The roster's pickup for this direction (Israel time). The trip starts
+  // when the taxi gets there, else at that pickup, else now.
+  const rpu = direction() === 'home' ? ctx.pickupHome : ctx.pickup;
+  const pickAt = tA ? Date.now() + tA.t * 1000 : 0;
+  const atRoster = !inCar && !tA && rpu > Date.now() && rpu < Date.now() + 18 * 3600e3;
+  const leaves = inCar ? 0 : tA ? pickAt + 120000 : atRoster ? rpu : 0;
+  onward = bFrom && ds ? await leg(onward, bFrom, ds, inCar ? 60000 : googleKey() ? 120000 : 300000, leaves) : null;
+  const B = onward ? onward.opts[onward.sel] : null;
 
   if (map && L) {
     const set = (name, p, icon) => {
@@ -732,53 +743,40 @@ async function paintLive1() {
   }
 
   paintEmbed({ pos, pu, bFrom, ds, inCar });
-  const where = ds === ELAL ? 'El Al Building 1' : 'home';
+  const where = ds === ELAL ? 'El Al Bldg 1' : 'home';
   const from = direction() === 'home' ? 'Terminal 3' : getHome() ? 'home' : 'here';
   const now = Date.now();
   // Times with traffic: the taxi's way from now, the trip from when it starts.
-  const tA = timed(A, now);
-  const pickAt = tA ? now + tA.t * 1000 : 0;
-  const startB = inCar ? now : tA ? pickAt + 120000 : now;
+  const startB = leaves || now;
   const opts = (onward?.opts || []).map(o => timed(o, startB));
   const tB = onward ? opts[onward.sel] : null;
   const fastest = opts.length ? Math.min(...opts.map(o => o.t)) : 0;
-  const reportPill = (t) => {
-    if (ds !== ELAL || !ctx.report || ctx.report < now - 2 * 3600e3 || ctx.report > now + 6 * 3600e3) return '';
-    const spare = Math.round((ctx.report - t) / 60000);
-    return `<span class="ride-pill${spare < 15 ? ' warn' : ''}">${spare >= 0 ? `${spare} min before report` : `${-spare} min after report`}</span>`;
+  const spare = (t) => {
+    if (ds !== ELAL || !ctx.report || ctx.report < now - 2 * 3600e3 || ctx.report > t + 6 * 3600e3) return '';
+    const m = Math.round((ctx.report - t) / 60000);
+    return `<span class="${m < 15 ? 'is-warn' : 'is-ok'}">${m ? mins(Math.abs(m) * 60) : '0 min'} ${m >= 0 ? 'before' : 'after'} report</span>`;
   };
+  // One row, side by side: pickup, arrival, the drive. Under it the taxi.
+  const cell = (head, big, sub, cls = '') => `<div class="rv-c ${cls}"><span class="rv-sum-l">${head}</span><b>${big}</b><small>${sub}</small></div>`;
   let html = '';
-  // The roster's pickup for this direction (Israel time).
-  const rpu = direction() === 'home' ? ctx.pickupHome : ctx.pickup;
-  if (rpu && rpu > now - 3 * 3600e3) {
-    html += `<div class="rv-sum-pu"><span class="rv-sum-l">${direction() === 'home' ? 'Home pickup' : 'Pickup'} from the roster</span>
-      <b>${puLt(rpu)}</b><span class="muted">Israel time</span></div>`;
-  }
   if (eta) {
+    const puCell = !inCar && rpu && rpu > now - 3 * 3600e3 ? cell(direction() === 'home' ? 'Pickup home' : 'Pickup', puLt(rpu), 'roster, Israel time', 'is-pu') : '';
     if (!ds) html = `<div class="rv-sum-empty">Add your home address in Settings → Ride.</div>`;
-    else if (!bFrom) html = `<div class="rv-sum-empty">Waiting for your location…</div>`;
+    else if (!bFrom) html = `${puCell ? `<div class="rv-cells">${puCell}</div>` : ''}<div class="rv-sum-empty">Waiting for your location…</div>`;
     else {
-      if (tB) {
-        const at = startB + tB.t * 1000;
-        const sub = inCar ? `${mins(tB.t)} to go · ${tB.km.toFixed(1)} km`
-          : tA ? `${mins(tB.t)} drive after pickup · ${tB.km.toFixed(1)} km`
-          : `Leave ${from} now · ${mins(tB.t)} · ${tB.km.toFixed(1)} km`;
-        html += `<div class="rv-sum-main">
-            <div class="rv-sum-when"><span class="rv-sum-l"><i class="b"></i>At ${where}</span><span class="rv-sum-t">${hm(at)}</span></div>
-            ${reportPill(at)}
-          </div>
-          <div class="rv-sum-sub">${sub}</div>`;
-      }
+      const src = tB?.src === 'google' ? 'Google' : tB?.kind === 'live' ? 'TomTom' : 'usual traffic';
+      if (tB) html += `<div class="rv-cells">${puCell}${cell(`At ${where}`, hm(startB + tB.t * 1000), spare(startB + tB.t * 1000) || (leaves || inCar ? 'arrival' : 'if you leave now'), 'is-at')}${cell(inCar ? 'To go' : 'Drive', mins(tB.t), `${tB.km.toFixed(tB.km < 10 ? 1 : 0)} km · ${src}`)}</div>`;
+      else if (puCell) html += `<div class="rv-cells">${puCell}</div>`;
       const away = pos ? taxiAway(pos) : null;
       const taxi = inCar ? `<b>In the taxi</b><span class="muted">${away != null ? `${dist(away)} to ${where}` : `on the way to ${where}`}</span>`
-        : tA ? `<b>Taxi at ${direction() === 'home' ? 'Terminal 3' : 'pickup'} ${hm(pickAt)}</b><span class="muted">in ${mins(tA.t)}${away != null ? ` · ${dist(away)} from ${awayName()}` : ''}</span>`
+        : tA ? `<b>Taxi at ${direction() === 'home' ? 'Terminal 3' : 'pickup'} ${hm(pickAt)}</b><span class="muted">in ${mins(tA.t)}${away != null ? ` · ${dist(away)} away` : ''}</span>`
         : last?.active && !pos ? `<b>Driver assigned</b><span class="muted">no position yet</span>`
-        : `<b>Taxi not on the way yet</b><span class="muted">times are if you leave now</span>`;
+        : `<b>Taxi not on the way yet</b>`;
       const on = !!last?.active;
       html += `<div class="rv-sum-taxi"><span class="rv-sum-car">${taxiSvg(on)}${on ? `<b class="rv-taxi-n">${riders()}</b>` : ''}</span>${taxi}</div>`;
       if ((googleKey() || trafficKey()) && trafficErr && !(tB?.kind === 'live')) html += `<div class="rv-eta-warn">Live traffic unavailable (${esc(String(trafficErr))}) — usual traffic for the hour</div>`;
-      else if (tB?.src === 'google') html += `<div class="rv-sum-note">Times and routes from Google, with live traffic.${gmapState === 'no' ? ' To see the taxi on Google\'s map, switch on “Maps JavaScript API” for your key.' : ''}</div>`;
-      else if (!trafficKey()) html += `<div class="rv-sum-note">Times include the usual traffic for the hour.</div>`;
+      else if (tB?.src === 'google' && gmapState === 'no') html += `<div class="rv-sum-note">To see the taxi on Google's map, switch on “Maps JavaScript API” for your key.</div>`;
+      else if (!googleKey()) html += `<div class="rv-sum-note">For Google's own time here, paste your Google key in Settings → Ride → Google routes.</div>`;
     }
     eta.innerHTML = html;
   }

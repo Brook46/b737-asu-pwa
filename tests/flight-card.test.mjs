@@ -1032,3 +1032,19 @@ test('new fixes join a saved route where they belong', async () => {
   assert.ok(st[1].n === 'ANIDE' && st[1].s > 260 && st[1].s < 310, `ANIDE at ${st[1].s} nm`);
   assert.equal(p.withNew(q), q);
 });
+
+// v439 — the ride's drive time is asked of Google for when the trip starts.
+test('Google route time is for the pickup time', async () => {
+  globalThis.localStorage ||= { getItem: () => null, setItem() {}, removeItem() {} };
+  const { googleRoutes } = await import('../flight-card-pwa/modules/ride.js');
+  const real = globalThis.fetch, asked = [];
+  globalThis.fetch = async (u, o) => { asked.push(JSON.parse(o.body)); return { ok: true, status: 200, json: async () => ({ routes: [{ duration: '2100s', staticDuration: '1500s', distanceMeters: 31000, polyline: { encodedPolyline: '' } }] }) }; };
+  try {
+    const a = { lat: 32.1, lng: 34.8 }, b = { lat: 31.99, lng: 34.89 }, dep = Date.now() + 3 * 3600e3;
+    const [rt] = await googleRoutes(a, b, 'k', dep);
+    assert.equal(rt.s, 2100); assert.equal(rt.src, 'google');
+    assert.ok(Math.abs(Date.parse(asked[0].departureTime) - dep) < 1000);
+    await googleRoutes(a, b, 'k', 0);
+    assert.equal(asked[1].departureTime, undefined);
+  } finally { globalThis.fetch = real; }
+});

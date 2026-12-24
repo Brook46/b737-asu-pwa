@@ -8,9 +8,9 @@
 // they follow them onto every flight; the Brief tints the name with the
 // colour. Changes go out as `fc:crew-changed` for the Brief to repaint.
 
-import * as storage from './storage.js?v=438';
-import { CREW_COLORS, crewColor } from './crew.js?v=438';
-import { showOverlay, hideOverlay, raiseOverlay } from './ui.js?v=438';
+import * as storage from './storage.js?v=439';
+import { CREW_COLORS, crewColor } from './crew.js?v=439';
+import { showOverlay, hideOverlay, raiseOverlay } from './ui.js?v=439';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c =>
