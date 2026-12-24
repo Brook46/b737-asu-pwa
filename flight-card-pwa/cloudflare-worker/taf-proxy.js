@@ -102,6 +102,7 @@ const ADSB_STALE_MS = 5 * 60 * 1000;
 
 import { handleAccess } from './access.js';
 import { handleRide } from './ride.js';
+import { handleGoogle } from './groutes.js';
 
 export default {
   async fetch(request, env) {
@@ -133,6 +134,11 @@ export default {
     // The crew-transport ride page, read for the Ride window (ride.js).
     if (url.pathname === '/ride') {
       return handleRide(request, env, url, { json });
+    }
+
+    // Google's drive times and the map-only key for the Ride window (groutes.js).
+    if (url.pathname === '/groutes' || url.pathname === '/gmapkey') {
+      return handleGoogle(request, env, url, { json });
     }
 
     if (url.pathname === '/taf') {

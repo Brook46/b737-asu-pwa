@@ -1048,3 +1048,24 @@ test('Google route time is for the pickup time', async () => {
     assert.equal(asked[1].departureTime, undefined);
   } finally { globalThis.fetch = real; }
 });
+
+// v441 — Google's times for everyone: the worker holds the key, only answers
+// the app, only for Israel, and stops at the daily limit.
+test('shared Google routes: origin, area, cap, key stays in the worker', async () => {
+  const { handleGoogle, DAY_MAX } = await import('../flight-card-pwa/cloudflare-worker/groutes.js');
+  const store = new Map(), env = { GOOGLE_ROUTES_KEY: 'secret-r', GOOGLE_MAPS_KEY: 'map-k', LOGBOOK: { get: async k => store.get(k) ?? null, put: async (k, v) => { store.set(k, v); } } };
+  const json = (o, status) => new Response(JSON.stringify(o), { status });
+  const ask = (body, origin = 'https://brook46.github.io', ip = '1') => { const u = new URL('https://w/groutes'); return handleGoogle(new Request(u, { method: 'POST', body: JSON.stringify(body), headers: { origin, 'cf-connecting-ip': ip } }), env, u, { json }); };
+  const ok = { from: [32.1, 34.8], to: [31.99, 34.89], dep: 0 };
+  const real = globalThis.fetch; let sent = null, n = 0;
+  globalThis.fetch = async (u, o) => { n++; sent = o; return new Response(JSON.stringify({ routes: [{ duration: '900s' }] })); };
+  try {
+    assert.equal((await ask(ok, 'https://evil.example')).status, 403);
+    assert.equal((await ask({ ...ok, to: [48.8, 2.3] })).status, 400);
+    const r = await ask(ok), t = await r.text();
+    assert.equal(r.status, 200); assert.ok(!t.includes('secret-r')); assert.equal(sent.headers['x-goog-api-key'], 'secret-r');
+    store.set(`groutes:${new Date().toISOString().slice(0, 10)}`, String(DAY_MAX));
+    assert.equal((await ask(ok, undefined, '2')).status, 429); assert.equal(n, 1);
+    assert.equal((await handleGoogle(new Request('https://w/groutes', { method: 'POST', body: '{}', headers: { origin: 'https://brook46.github.io' } }), {}, new URL('https://w/groutes'), { json })).status, 503);
+  } finally { globalThis.fetch = real; }
+});
