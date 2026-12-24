@@ -6434,3 +6434,20 @@ p.pu-note { margin: -6px 18px 14px; font-size: 13px; color: var(--fg-mute); }
 .rv-drv > b { font-size: 19px; font-weight: 800; }
 .rv-drv > a { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; text-decoration: none; }
 @media (max-width: 600px) { .rv-drv { flex-wrap: nowrap; gap: 6px 8px; padding: 10px 12px; } .rv-drv > b { font-size: 17px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .rv-drv > a { font-size: 13.5px; padding: 6px 9px; white-space: nowrap; } }
+
+/* v439 — the ride's times side by side in one row, the taxi on one line under */
+.rv-sum { gap: 8px; padding: 10px 14px; border-radius: 14px; }
+.rv-cells { display: flex; gap: 10px; }
+.rv-c { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 2px; line-height: 1.15; }
+.rv-c + .rv-c { padding-left: 10px; border-left: 1px solid var(--line); }
+.rv-c .rv-sum-l { letter-spacing: .03em; white-space: nowrap; }
+.rv-c > b { font-size: 24px; font-weight: 800; letter-spacing: -.01em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rv-c.is-pu > b { color: #F27A1A; }
+.rv-c > small { font-size: 12px; color: var(--fg-mute); }
+.rv-c .is-ok { color: var(--good); font-weight: 600; }
+.rv-c .is-warn { color: var(--danger); font-weight: 700; }
+.rv-sum-taxi { flex-wrap: nowrap; padding-top: 8px; white-space: nowrap; }
+.rv-sum-taxi > .muted { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 600px) { .rv-cells { gap: 8px; } .rv-c + .rv-c { padding-left: 8px; } .rv-c > b { font-size: 21px; } .rv-c .rv-sum-l { font-size: 10px; letter-spacing: 0; } .rv-c > small { font-size: 11px; } }
+.rv-key { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.rv-key button { flex: none; border: 0; border-radius: 999px; padding: 6px 12px; background: var(--accent-soft); color: var(--accent); font: 700 13px system-ui; cursor: pointer; }
