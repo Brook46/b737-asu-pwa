@@ -1069,3 +1069,23 @@ test('shared Google routes: origin, area, cap, key stays in the worker', async (
     assert.equal((await handleGoogle(new Request('https://w/groutes', { method: 'POST', body: '{}', headers: { origin: 'https://brook46.github.io' } }), {}, new URL('https://w/groutes'), { json })).status, 503);
   } finally { globalThis.fetch = real; }
 });
+
+// v442 — an old flight finds its two rides, by time, over a layover too.
+test('a flight finds its rides both ways', async () => {
+  const { tripsOf, tripIndex, tripRides, slotTime, driverText, matches } = await import('../flight-card-pwa/modules/ride-trip.js');
+  const H = 3600e3, D = 24 * H, T = Date.UTC(2026, 10, 1, 5);
+  const leg = (dep, arr, std, h) => ({ leg: { flight: `${dep}${arr}`, dep, arr }, std, sta: std + h * H, start: std, end: std + h * H });
+  const times = [leg('TLV', 'AMS', T, 5), leg('AMS', 'TLV', T + D, 4), leg('TLV', 'LCA', T + 3 * D, 1), leg('LCA', 'TLV', T + 3 * D + 2 * H, 1), leg('TLV', 'ATH', T + 3 * D + 13 * H, 2)];
+  const trips = tripsOf(times), key = (l) => l.flight;
+  assert.deepEqual(trips.map(t => t.legs.length), [2, 2, 1]);
+  const i = tripIndex(trips, 'AMSTLV', key);
+  assert.equal(i, 0);
+  const ride = (id, at, dir) => ({ key: id, p: { name: id }, r: { trk: id, at, dir } });
+  const rides = [ride('a', T - 3 * H, 't3'), ride('b', T + D + 5 * H, 'home'), ride('c', T + 3 * D - 3 * H, 'home'), ride('d', T + 3 * D + 4 * H, 'home'), ride('e', T + 3 * D + 10 * H, 't3')];
+  const ids = (n) => { const g = tripRides(rides, trips, n); return [g.t3.map(x => x.key), g.home.map(x => x.key)]; };
+  assert.deepEqual(ids(0), [['a'], ['b']]);
+  assert.deepEqual(ids(1), [['c'], ['d']]);       // by time, even with the direction switch wrong
+  assert.deepEqual(ids(2), [['e'], []]);
+  for (const side of ['t3', 'home']) { const x = ride('m', slotTime(trips[0], side), side); assert.equal(tripRides([x], trips, 0)[side].length, 1); }
+  assert.ok(matches(driverText({ name: 'ישראל ישראלי', no: '159' }), 'ישראלי 159'));
+});
