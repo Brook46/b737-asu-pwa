@@ -12,9 +12,9 @@
 // goes there): the link, the home address, and every driver met with the
 // pilot's stars, note, blacklist and the rides together.
 
-import { WORKER_BASE } from './proxy.js?v=439';
-import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=439';
-import { lt as puLt } from './pickup-alarm.js?v=439';
+import { WORKER_BASE } from './proxy.js?v=440';
+import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=440';
+import { lt as puLt } from './pickup-alarm.js?v=440';
 
 const K = { link: 'fc.ride.link', home: 'fc.ride.home', drivers: 'fc.ride.drivers', dir: 'fc.ride.dir', setup: 'fc.ride.setup', traffic: 'fc.ride.tomtom', src: 'fc.ride.src', gkey: 'fc.ride.gkey' };
 // To the airport the crew taxi drops you at El Al Building 1 (אל על מבנה 1,
@@ -613,8 +613,11 @@ export async function googleRoutes(from, to, key, dep = 0) {
       via: rt.description || '', line: decodePolyline(rt.polyline?.encodedPolyline || '') };
   });
 }
+const onGoogle = () => get(K.src, 'google') !== 'map';
 async function routeOptions(from, to, dep) {
-  const gk = googleKey();
+  // On Google: Google's own times. On Map: the map's (TomTom's live traffic
+  // with a key, else the usual traffic for the hour).
+  const gk = onGoogle() ? googleKey() : '';
   if (gk) { try { const g = await googleRoutes(from, to, gk, dep); if (g) return g; } catch { trafficErr = 'offline'; } }
   const key = trafficKey();
   if (key) {
@@ -641,7 +644,7 @@ async function routeOptions(from, to, dep) {
 // A leg's options, fetched again when either end moved 300 m, it leaves 10
 // minutes earlier or later, or it's stale.
 async function leg(cur, from, to, maxAge, dep = 0) {
-  const k = `${to.lat.toFixed(4)},${to.lng.toFixed(4)}`;
+  const k = `${onGoogle() ? 'g' : 'm'}|${to.lat.toFixed(4)},${to.lng.toFixed(4)}`;
   if (cur && cur.to === k && Date.now() - cur.at < maxAge && km(cur.from, from) < 0.3 && Math.abs((cur.dep || 0) - dep) < 600000) return cur;
   try {
     const opts = await routeOptions(from, to, dep);
@@ -764,8 +767,8 @@ async function paintLive1() {
     if (!ds) html = `<div class="rv-sum-empty">Add your home address in Settings → Ride.</div>`;
     else if (!bFrom) html = `${puCell ? `<div class="rv-cells">${puCell}</div>` : ''}<div class="rv-sum-empty">Waiting for your location…</div>`;
     else {
-      const src = tB?.src === 'google' ? 'Google' : tB?.kind === 'live' ? 'TomTom' : 'usual traffic';
-      if (tB) html += `<div class="rv-cells">${puCell}${cell(`At ${where}`, hm(startB + tB.t * 1000), spare(startB + tB.t * 1000) || (leaves || inCar ? 'arrival' : 'if you leave now'), 'is-at')}${cell(inCar ? 'To go' : 'Drive', mins(tB.t), `${tB.km.toFixed(tB.km < 10 ? 1 : 0)} km · ${src}`)}</div>`;
+      const src = tB?.src === 'google' ? 'Google' : onGoogle() ? 'not Google' : 'Map';
+      if (tB) html += `<div class="rv-cells">${puCell}${cell('ETA', hm(startB + tB.t * 1000), spare(startB + tB.t * 1000) || (leaves || inCar ? `at ${where}` : 'if you leave now'), 'is-at')}${cell(inCar ? 'To go' : 'Drive', mins(tB.t), `${tB.km.toFixed(tB.km < 10 ? 1 : 0)} km · ${src}`)}</div>`;
       else if (puCell) html += `<div class="rv-cells">${puCell}</div>`;
       const away = pos ? taxiAway(pos) : null;
       const taxi = inCar ? `<b>In the taxi</b><span class="muted">${away != null ? `${dist(away)} to ${where}` : `on the way to ${where}`}</span>`
@@ -774,9 +777,9 @@ async function paintLive1() {
         : `<b>Taxi not on the way yet</b>`;
       const on = !!last?.active;
       html += `<div class="rv-sum-taxi"><span class="rv-sum-car">${taxiSvg(on)}${on ? `<b class="rv-taxi-n">${riders()}</b>` : ''}</span>${taxi}</div>`;
-      if ((googleKey() || trafficKey()) && trafficErr && !(tB?.kind === 'live')) html += `<div class="rv-eta-warn">Live traffic unavailable (${esc(String(trafficErr))}) — usual traffic for the hour</div>`;
+      if (onGoogle() && !googleKey()) html += `<div class="rv-sum-note rv-key"><span>Google's time and the live taxi on its map need your Google key. Copy it, then:</span><button type="button" data-ride-addkey>Paste key</button></div>`;
+      else if ((onGoogle() || trafficKey()) && trafficErr && !(tB?.kind === 'live')) html += `<div class="rv-eta-warn">${onGoogle() ? 'Google' : 'Live traffic'} didn't answer (${esc(String(trafficErr))}) — usual traffic for the hour</div>`;
       else if (tB?.src === 'google' && gmapState === 'no') html += `<div class="rv-sum-note">To see the taxi on Google's map, switch on “Maps JavaScript API” for your key.</div>`;
-      else if (!googleKey()) html += `<div class="rv-sum-note">For Google's own time here, paste your Google key in Settings → Ride → Google routes.</div>`;
     }
     eta.innerHTML = html;
   }
@@ -942,7 +945,14 @@ function wire() {
       return;
     }
     if (t.dataset.rideOpt != null && onward) { onward.sel = +t.dataset.rideOpt; paintLive(); return; }
-    if (t.dataset.rideSrc) { put(K.src, t.dataset.rideSrc); embedKey = ''; paintEmbed(embedPts); paintLive(); if (t.dataset.rideSrc === 'map' && map) setTimeout(() => { map.invalidateSize(); paintLive(); }, 60); return; }
+    if (t.hasAttribute('data-ride-addkey')) {
+      let v = '';
+      try { v = (await navigator.clipboard.readText()).trim(); } catch {}
+      if (!/^[\w-]{30,60}$/.test(v)) { toast('No key copied — copy it first, or paste it in Settings → Ride'); return; }
+      put(K.gkey, v); if (gmapState === 'no') gmapState = '';
+      route = null; onward = null; trafficErr = null; embedKey = ''; toast('Google key saved'); paint(); return;
+    }
+    if (t.dataset.rideSrc) { trafficErr = null; put(K.src, t.dataset.rideSrc); embedKey = ''; paintEmbed(embedPts); paintLive(); if (t.dataset.rideSrc === 'map' && map) setTimeout(() => { map.invalidateSize(); paintLive(); }, 60); return; }
     if (t.hasAttribute('data-ride-full')) { fullMap(!$('ride-mapwrap').classList.contains('is-full')); return; }
     if (t.hasAttribute('data-ride-paste')) {
       try { const v = await navigator.clipboard.readText(); if ($('ride-link-in')) $('ride-link-in').value = v.trim(); } catch { toast('Paste with a long press'); }
