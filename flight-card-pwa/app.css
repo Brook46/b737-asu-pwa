@@ -6395,15 +6395,39 @@ p.pu-note { margin: -6px 18px 14px; font-size: 13px; color: var(--fg-mute); }
 .ri-prof-now { padding: 0; }
 .ri-prof-fold { -webkit-appearance: none; appearance: none; flex: none; width: 30px; height: 46px; display: grid; place-items: center; border: 0; padding: 0; background: none; font: inherit; color: var(--fg-mute); cursor: pointer; }
 .ri-prof-fold[aria-expanded="true"] svg { transform: rotate(180deg); }
-.ri-prof.is-folded { height: 26px; }
-.ri-prof.is-folded .ri-prof-fold { width: 100%; height: 26px; display: flex; align-items: center; justify-content: space-between; padding: 0 7px 0 12px; }
-.ri-prof.is-folded .ri-prof-now { flex: none; display: flex; gap: 10px; align-items: baseline; text-align: left; }
+.ri-prof.is-folded { height: 28px; cursor: pointer; }
+.ri-prof.is-folded .ri-prof-pic, .ri-prof.is-folded .ri-prof-fold { height: 28px; }
+.ri-prof.is-folded .ri-prof-l { pointer-events: none; font-size: 10px; line-height: 12px; }
+.ri-prof.is-folded .ri-prof-l b { font-size: 11px; }
+.ri-prof.is-folded .p-plan { stroke-width: 1.8; }
+.ri-prof.is-folded .p-dot { stroke-width: 1.6; }
+.ri-prof.is-folded .ri-prof-ac { transform: scale(.8); }
+.ri-prof.is-folded .ri-prof-now { display: flex; justify-content: flex-end; align-items: baseline; gap: 7px; font-size: 11px; }
+.ri-prof.is-folded .ri-prof-now b { font-size: 11.5px; }
 .ri-step { pointer-events: none; }
 .ri-step > g { transform: scale(var(--ri-k, 1)); }
 .ri-cpdlc-list em.ri-cl-spoof { color: var(--danger); font-style: normal; font-weight: 700; font-size: 12px; margin-left: 6px; }
 .ri-step circle { fill: #fff; stroke: #1E6FD9; stroke-width: 2; }
 .ri-step rect { fill: #1E6FD9; }
 .ri-step text { fill: #fff; font: 700 9.5px system-ui; text-anchor: middle; }
+/* v438 — the CPDLC bar on one slim line; its list still drops down on a tap */
+.ri-cpdlc { margin-bottom: 6px; padding: 0 10px 0 12px; border-radius: 12px; font-size: 13px; }
+.ri-cpdlc-bar { height: 32px; gap: 8px; }
+.ri-cpdlc-side { flex-wrap: nowrap; gap: 6px; white-space: nowrap; overflow: hidden; }
+.ri-cpdlc-side > * { flex: none; }
+.ri-cpdlc-side .ri-cpdlc-h, .ri-cpdlc-side small { flex-basis: auto; }
+.ri-cpdlc-side small, .ri-cpdlc-side .ri-cpdlc-off { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ri-cpdlc-h { font-size: 10px; }
+.ri-cpdlc-fir, .ri-cpdlc-on b { font-size: 14px; }
+.ri-cpdlc-arrow.is-toggle { width: 24px; height: 24px; }
+.ri-cpdlc-arrow svg { width: 16px; height: 16px; }
+.ri-narrow { display: none; }
+@media (max-width: 599px) {
+  .ri-cpdlc-side { flex: 0 1 auto; gap: 5px; }
+  .ri-cpdlc-bar { justify-content: space-between; gap: 6px; }
+  .ri-cpdlc-side .ri-cpdlc-h, .ri-cpdlc-side small, .ri-wide { display: none; }
+  .ri-narrow { display: inline; }
+}
 /* v432 — the driver right above the map */
 .rv-drv { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; padding: 10px 16px; border-radius: 14px; background: var(--bg-sunk); }
 .rv-drv[hidden] { display: none; }
