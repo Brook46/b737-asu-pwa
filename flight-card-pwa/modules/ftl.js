@@ -8,8 +8,8 @@
 //
 // Pure functions, no DOM: app.js renders the sheet from evaluate().
 
-import { legPlanActual } from './dates.js?v=441';
-import { PILOT_KEYS } from './crew.js?v=441';
+import { legPlanActual } from './dates.js?v=442';
+import { PILOT_KEYS } from './crew.js?v=442';
 
 const H = 3600000, MIN = 60000;
 export const OMA_REV = 'OM A Rev 22 · ch. 7.2';
@@ -73,7 +73,7 @@ function rowFor(table, hour) { return table.find(([a, b]) => hour >= a && hour <
 export function tableBRow(hour) { return TABLE_B.indexOf(rowFor(TABLE_B, hour)); }
 export function tableCRow(hour) { return TABLE_C.indexOf(rowFor(TABLE_C, hour)); }
 
-function legKey(l) { return [l.flight, l.dep_date, l.dep_year, l.dep, l.arr].join('|'); }
+export function legKey(l) { return [l.flight, l.dep_date, l.dep_year, l.dep, l.arr].join('|'); }
 function crewOf(l, k) { return String((l.dataCard && l.dataCard[k]) || l[k] || '').trim(); }
 
 // The rest facility a fleet has (7.4.1): the 737 is class 3 (business-class
