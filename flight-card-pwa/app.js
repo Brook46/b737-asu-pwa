@@ -1,22 +1,23 @@
 // app.js — bootstrap: theme, header (clocks + tail/flt), sections, overlays, SW.
 
-import { DUTY_KINDS } from './modules/duties.js?v=442';
-import { CREW_KEYS, crewShort, crewLabel, slotsToShow } from './modules/crew.js?v=442';
-import * as storage from './modules/storage.js?v=442';
-import { shareFile } from './modules/share-file.js?v=442';
-import * as socialChanges from './modules/social-changes.js?v=442';
-import * as dataCard from './modules/data-card.js?v=442';
-import * as checklist from './modules/checklist.js?v=442';
-import * as speeches from './modules/speeches.js?v=442';
-import { lookupRoute, normaliseFlightNumber, displayFlight } from './modules/ly-routes.js?v=442';
-import * as strip from './modules/flight-strip.js?v=442';
-import * as al from './modules/altn.js?v=442';
-import * as tabbar from './modules/tabbar.js?v=442';
-import * as launcher from './modules/launcher.js?v=442';
-import * as whatsnew from './modules/whatsnew.js?v=442';
-import { autoPhase } from './modules/phase.js?v=442';
-import { initTheme, cycleTheme, setTheme, toast, showOverlay, hideOverlay, raiseOverlay } from './modules/ui.js?v=442';
-import { rollingTs, dateTs, yearOf, yearPast, legTs, legPlanActual } from './modules/dates.js?v=442';
+import { DUTY_KINDS } from './modules/duties.js?v=443';
+import { CREW_KEYS, crewShort, crewLabel, slotsToShow } from './modules/crew.js?v=443';
+import * as storage from './modules/storage.js?v=443';
+import { shareFile } from './modules/share-file.js?v=443';
+import * as socialChanges from './modules/social-changes.js?v=443';
+import * as dataCard from './modules/data-card.js?v=443';
+import * as checklist from './modules/checklist.js?v=443';
+import * as speeches from './modules/speeches.js?v=443';
+import { lookupRoute, normaliseFlightNumber, displayFlight } from './modules/ly-routes.js?v=443';
+import * as strip from './modules/flight-strip.js?v=443';
+import * as al from './modules/altn.js?v=443';
+import * as tabbar from './modules/tabbar.js?v=443';
+import * as pages from './modules/pages.js?v=443';
+import * as launcher from './modules/launcher.js?v=443';
+import * as whatsnew from './modules/whatsnew.js?v=443';
+import { autoPhase } from './modules/phase.js?v=443';
+import { initTheme, cycleTheme, setTheme, toast, showOverlay, hideOverlay, raiseOverlay } from './modules/ui.js?v=443';
+import { rollingTs, dateTs, yearOf, yearPast, legTs, legPlanActual } from './modules/dates.js?v=443';
 
 const $ = (id) => document.getElementById(id);
 
@@ -29,7 +30,7 @@ window.fcToast = toast;  // expose for modules that don't import ui
 // silently in the console and the tapped button just does nothing.
 // Throttled: an offline burst shows ONE toast, not ten.
 // Errors kept for "Report an issue" (modules/report.js), from the first moment.
-import('./modules/report.js?v=442').then(m => m.watch()).catch(() => {});
+import('./modules/report.js?v=443').then(m => m.watch()).catch(() => {});
 let lastRejToastAt = 0;
 window.addEventListener('unhandledrejection', (e) => {
   console.warn('[fc] unhandled rejection', e.reason);
@@ -338,7 +339,7 @@ queueMicrotask(() => { try {
 // Logbook auto-push (hosted .ics the calendar apps subscribe to) — wired
 // off the critical path; the module further defers its first push by 8s
 // and only hits the network when the calendar content actually changed.
-import('./modules/logbook-push.js?v=442').then(m => m.init())
+import('./modules/logbook-push.js?v=443').then(m => m.init())
   .catch(err => console.warn('logbook-push init failed', err));
 // If this load came from tapping the header ↻, refresh every remote source
 // too. Deferred so it never competes with first paint (and so the functions
@@ -355,7 +356,7 @@ async function consumeRosterFromUrl() {
   const raw = q.get('roster');
   if (!raw) return;
   try {
-    const { parseRoster } = await import('./modules/roster.js?v=442');
+    const { parseRoster } = await import('./modules/roster.js?v=443');
     const parsed = parseRoster(raw);
     if (parsed) {
       await applyRoster(parsed);
@@ -463,7 +464,6 @@ function setPhase(phase, focus = '') {
     else localStorage.removeItem('fc.phaseHold');
   } catch {}
   if (!floatPref.on) setChecklistOpen(false);
-  if (dataCard.isEditing()) { dataCard.setEditing(false); $('data-edit').setAttribute('aria-pressed', 'false'); }
   if (phase === was && phase !== 'air') window.scrollTo({ top: 0, behavior: 'smooth' });
   paintPhase(focus, true);
 }
@@ -496,7 +496,7 @@ async function syncRouteDock(key, focus) {
   const was = dockedKey;
   dockedKey = key;
   try {
-    const ru = await import('./modules/route-ui.js?v=442');
+    const ru = await import('./modules/route-ui.js?v=443');
     ru.wire();
     if (key && key === was) ru.focusAirport(focus);
     else if (key) await ru.dock({ focus });
@@ -552,7 +552,7 @@ async function wxTimeFor(end, leg = storage.getLegs()[storage.getLegIndex()] || 
   const alt = code || altnFor(arr);
   if (!Number.isFinite(base) || !alt) return { ms: NaN };
   try {
-    const [ri, pr] = await Promise.all([import('./modules/route-info.js?v=442'), import('./modules/plan-route.js?v=442')]);
+    const [ri, pr] = await Promise.all([import('./modules/route-info.js?v=443'), import('./modules/plan-route.js?v=443')]);
     const db = await ri.loadDb();
     const a = ri.findAirport(db, arr), b = ri.findAirport(db, alt);
     if (!a || !b) return { ms: NaN };
@@ -581,9 +581,9 @@ async function paintBeforeWx(leg, force = false) {
     .map(([src, name, code]) => [src, name, String(code || '').toUpperCase()]).filter(e => e[2]);
   let wx, ru;
   try {
-    wx = await import('./modules/wx.js?v=442');
-    ru = await import('./modules/route-ui.js?v=442');
-    seenMod ||= await import('./modules/seen.js?v=442');
+    wx = await import('./modules/wx.js?v=443');
+    ru = await import('./modules/route-ui.js?v=443');
+    seenMod ||= await import('./modules/seen.js?v=443');
     await wx.codesReady();
   } catch { return; }
   // Coloured by the Route card's own rules, so the two always agree.
@@ -671,7 +671,7 @@ function atisAirports() {
 async function refreshAtisAll(force = false) {
   if (navigator.onLine === false || document.visibilityState === 'hidden') return;
   let wx;
-  try { wx = await import('./modules/wx.js?v=442'); await wx.codesReady(); } catch { return; }
+  try { wx = await import('./modules/wx.js?v=443'); await wx.codesReady(); } catch { return; }
   await Promise.all(atisAirports().map(c => wx.fetchWx(c, { force }).catch(() => null)));
   syncCardAtis(wx);
   try { window.dispatchEvent(new CustomEvent('fc:atis-updated')); } catch {}
@@ -732,7 +732,7 @@ $('before-wx').addEventListener('submit', async (e) => {
   if (code) {
     // An airport the app knows (either code), or any four letters.
     let known = /^[A-Z]{4}$/.test(code);
-    try { const ri = await import('./modules/route-info.js?v=442'); known = known || !!ri.findAirport(await ri.loadDb(), code); } catch {}
+    try { const ri = await import('./modules/route-info.js?v=443'); known = known || !!ri.findAirport(await ri.loadDb(), code); } catch {}
     if (!known) { toast(`${code} isn't an airport the app knows`); return; }
   }
   if (!code) { altnEditing = false; paintBeforeWx(leg); return; }
@@ -844,7 +844,7 @@ async function paintTlvBoard(force = false) {
   const seq = (paintTlvBoard.seq = (paintTlvBoard.seq || 0) + 1);
   const leg = storage.getLegs()[storage.getLegIndex()] || null;
   let tb = null;
-  try { tb = await import('./modules/tlv-board.js?v=442'); } catch {}
+  try { tb = await import('./modules/tlv-board.js?v=443'); } catch {}
   if (!leg || !tb || !tb.applies(leg)) { el.hidden = true; return; }
   const b = await tb.boardFor(leg, { force });
   if (seq !== paintTlvBoard.seq) return;          // the leg changed meanwhile
@@ -880,7 +880,7 @@ async function paintFdpChip() {
   if (!el) return;
   const seq = (paintFdpChip.seq = (paintFdpChip.seq || 0) + 1);
   try {
-    const ftl = await import('./modules/ftl.js?v=442');
+    const ftl = await import('./modules/ftl.js?v=443');
     if (seq !== paintFdpChip.seq) return;
     const now = Date.now();
     const r = ftl.evaluate({ legs: storage.everyLeg(), duties: [], activeLeg: storage.getLegs()[storage.getLegIndex()], opts: { extOf: ftlExtOf, etaOf: ftlEtaOf }, taxiOf: taxiMinutes, now });
@@ -919,7 +919,7 @@ const activeLegKey = (dl) => { const l = storage.getLegs()[storage.getLegIndex()
 //    time there. Tap it to set or change it. Local time leads, Z small beside it.
 async function paintPickup(now = Date.now()) {
   const el = $('leg-pu'); if (!el) return;
-  const pa = await import('./modules/pickup-alarm.js?v=442');
+  const pa = await import('./modules/pickup-alarm.js?v=443');
   const cur = storage.getLegs()[storage.getLegIndex()];
   const key = (l) => [l?.flight, l?.dep_date, l?.dep_year, l?.dep, l?.arr].join('|');
   const f = (dutyLineLast?.fdps || []).find(x => x.legs.some(t => key(t.leg) === key(cur)));
@@ -942,7 +942,7 @@ async function paintPickup(now = Date.now()) {
     el.classList.add('is-set-pu');
     if (t && !live(t)) { el.hidden = true; el.innerHTML = ''; return; }
     let loc = '';
-    if (t) { const tzm = await import('./modules/airport-tz.js?v=442'); loc = tzm.localHm(t, await tzm.tzOf(apt)); }
+    if (t) { const tzm = await import('./modules/airport-tz.js?v=443'); loc = tzm.localHm(t, await tzm.tzOf(apt)); }
     el.innerHTML = t ? both(loc, t) : `<small>P/U</small><span class="pu-set">Set</span>`;
     el.title = t ? `Pickup at ${apt}: ${pa.hmDur(lead)} before the STD — tap to change` : `Set the pickup at ${apt}`;
     el.hidden = false; return;
@@ -959,8 +959,8 @@ async function paintPickup(now = Date.now()) {
 // the airport as the default next time.
 async function editLayoverPickup() {
   const el = $('leg-pu'); const apt = el?.dataset.puApt; if (!apt) return;
-  const pa = await import('./modules/pickup-alarm.js?v=442');
-  const tzm = await import('./modules/airport-tz.js?v=442');
+  const pa = await import('./modules/pickup-alarm.js?v=443');
+  const tzm = await import('./modules/airport-tz.js?v=443');
   const tz = await tzm.tzOf(apt), city = tz ? tzm.cityOf(tz) : '';
   const L = (t) => tz ? tzm.localHm(t, tz) : '';
   const dayZ = (t) => new Date(t).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
@@ -1070,7 +1070,7 @@ async function paintDutyLine(r, now = Date.now()) {
   const next = r.fdps.find(f => f.release > now) || null;
   if (!near && !next && !open) { el.hidden = true; return; }
   try {
-    const dl = await import('./modules/duty-line.js?v=442');
+    const dl = await import('./modules/duty-line.js?v=443');
     if (gen !== dutyPaintGen) return;
     strip.innerHTML = dl.stripHtml({ fdp: r.fdp, lim: r.lim, now, near, next });
     strip.setAttribute('aria-expanded', String(open));
@@ -1090,7 +1090,7 @@ async function paintDutyLine(r, now = Date.now()) {
       return;
     }
     const { from } = dl.monthRange(r.fdps, now);
-    const ftl = await import('./modules/ftl.js?v=442');
+    const ftl = await import('./modules/ftl.js?v=443');
     if (gen !== dutyPaintGen) return;
     const fdps = r.fdps.filter(f => f.release >= from);
     const items = fdps.map(f => {
@@ -1208,7 +1208,7 @@ $('duty-line')?.addEventListener('click', async (e) => {
   if (dd) {                                         // a Month row: that duty, in Day
     try { localStorage.setItem('fc.dutyLine', 'day'); } catch {}
     const f = dutyLineLast?.fdps?.find(x => x.report === Number(dd.dataset.dlDuty));
-    if (f) dutySettle(f, await import('./modules/duty-line.js?v=442'));
+    if (f) dutySettle(f, await import('./modules/duty-line.js?v=443'));
     paintDutyLine(dutyLineLast);
     return;
   }
@@ -1241,7 +1241,7 @@ $('duty-line')?.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-dl-leg]');
   if (!b) return;
   if (Date.now() - (b.closest('.dl-deck')?._dragEnd || 0) < 400) return;   // the end of a swipe, not a tap
-  const dl = await import('./modules/duty-line.js?v=442');
+  const dl = await import('./modules/duty-line.js?v=443');
   const i = storage.getLegs().findIndex(l => dl.legKey(l) === b.dataset.dlLeg);
   if (i >= 0) { pickLeg(i); window.scrollTo({ top: 0, behavior: 'smooth' }); }
   else toast('That flight is in the logbook — ••• → Logbook');
@@ -1682,7 +1682,6 @@ function paintCtotBell() {
   else if (Notification.permission === 'granted' && ctotAlertsEnabled()) state = 'on';
   else state = 'off';
   btn.classList.add('is-' + state);
-  btn.textContent = (state === 'on') ? '🔔' : '🔕';
   btn.title = state === 'on'
     ? 'CTOT alerts on (tap to mute)'
     : state === 'denied'
@@ -1833,13 +1832,8 @@ $('hdr-tail').addEventListener('input', () => {
 // cell, shown twice. Typing here writes storage and repaints the data-card
 // cell; typing there comes back through dataCard.setOnChange → syncHeaderInputs.
 // Neither path re-renders the card, so whichever box has focus keeps it.
-// ✎ in the Data card head: arrange the groups (data-card.js edit mode).
-$('data-edit').addEventListener('click', () => {
-  const on = !dataCard.isEditing();
-  dataCard.setEditing(on);
-  $('data-edit').setAttribute('aria-pressed', String(on));
-});
-dataCard.setOnEditDone(() => $('data-edit').setAttribute('aria-pressed', 'false'));
+// ✎ under the Brief: what the page shows, and in what order.
+$('data-edit').addEventListener('click', () => openSettingsRow('set-pages'));
 
 $('hdr-fltime').addEventListener('input', () => {
   const el = $('hdr-fltime');
@@ -2371,7 +2365,7 @@ async function reportIssue() {
   $('report-share').disabled = true;
   box.hidden = false;
   try {
-    const rp = await import('./modules/report.js?v=442');
+    const rp = await import('./modules/report.js?v=443');
     reportPack = await rp.build('');
     $('report-status').textContent = `Ready: ${reportPack.name} (${Math.round(reportPack.json.length / 1024)} KB)`;
     $('report-share').disabled = false;
@@ -2489,7 +2483,7 @@ $('clear-overlay').addEventListener('click', (e) => {
 let printMod = null;
 async function openPrintSheet() {
   try {
-    printMod = printMod || await import('./modules/print.js?v=442');
+    printMod = printMod || await import('./modules/print.js?v=443');
   } catch (err) {
     console.warn('print module failed to load', err);
     toast('Print unavailable — check connection');
@@ -3081,7 +3075,7 @@ $('print-pdf').addEventListener('click', async () => {
   btn.textContent = 'Preparing PDF\u2026';
   let pdfMod;
   try {
-    pdfMod = pdfModule = pdfModule || await import('./modules/print-pdf.js?v=442');
+    pdfMod = pdfModule = pdfModule || await import('./modules/print-pdf.js?v=443');
   } catch {
     resetPdfButton();
     toast('PDF unavailable \u2014 check connection');
@@ -3253,7 +3247,7 @@ let calPromptShown = false;
 async function maybeCalPrompt(lookingForFlights = false) {
   if (calPromptShown) return false;
   try {
-    const { isConfigured } = await import('./modules/calendar.js?v=442');
+    const { isConfigured } = await import('./modules/calendar.js?v=443');
     if (isConfigured()) return false;
   } catch { return false; }
   const hasFlights = storage.everyLeg().some(l => l && l.dep_date);
@@ -3289,13 +3283,24 @@ function openSettingsSheet() {
   paintSettingsStatus().catch(err => console.warn('settings status skipped', err));
   paintStripPick();
   paintTabbarPick();
+  paintPages();
 }
+function openSettingsRow(id) {
+  openSettingsSheet();
+  const row = $(id); if (!row) return;
+  row.open = true;
+  requestAnimationFrame(() => row.scrollIntoView({ block: 'start' }));
+}
+// One row open at a time, so Settings stays a short list.
+$('settings-overlay').addEventListener('toggle', (e) => {
+  if (!e.target.open || !e.target.classList?.contains('set-row')) return;
+  document.querySelectorAll('#settings-overlay .set-row[open]').forEach(r => { if (r !== e.target) r.open = false; });
+}, true);
 // Settings → Flight strip: which edge it slides in from, or off.
 function paintStripPick() {
   const box = $('fs-side-pick'); if (!box) return;
   const cur = strip.side();
   box.innerHTML = strip.SIDES.map(([v, t]) => `<button type="button" class="${v === cur ? 'is-on' : ''}" data-fs-side="${v}">${t}</button>`).join('');
-  const st = $('set-st-strip'); if (st) st.textContent = cur === 'off' ? 'Off' : `${strip.SIDES.find(s => s[0] === cur)[1]} edge`;
 }
 $('fs-side-pick')?.addEventListener('click', (e) => {
   const b = e.target.closest('[data-fs-side]'); if (!b) return;
@@ -3380,7 +3385,7 @@ const rideFlight = (l) => l ? `${displayFlight(l.flight) || ''} ${l.dep || ''}�
 // The trip a flight belongs to, home to home, for its two rides.
 async function rideTrip(leg) {
   if (!leg) return null;
-  const [ftl, rt] = await Promise.all([import('./modules/ftl.js?v=442'), import('./modules/ride-trip.js?v=442')]);
+  const [ftl, rt] = await Promise.all([import('./modules/ftl.js?v=443'), import('./modules/ride-trip.js?v=443')]);
   const trips = rt.tripsOf(ftl.legTimes(storage.everyLeg()));
   const i = rt.tripIndex(trips, ftl.legKey(leg), ftl.legKey);
   const t = trips[i];
@@ -3413,14 +3418,14 @@ function paintRideGlance(g) {
   }
 }
 let puMod = null;
-import('./modules/pickup-alarm.js?v=442').then(m => {
+import('./modules/pickup-alarm.js?v=443').then(m => {
   puMod = m;
   // The pickup on the Ride button even with no ride link: now, once the bar
   // is built, and every minute.
   const tick = () => paintRideGlance(rideGlance || { on: false });
   tick(); setTimeout(tick, 1500); setInterval(tick, 60000);
 }).catch(() => {});
-import('./modules/ride.js?v=442').then(m => m.startGlance(
+import('./modules/ride.js?v=443').then(m => m.startGlance(
   rideDuty,
   (g) => { rideGlance = g; paintRideGlance(g); })).catch(() => {});
 
@@ -3450,7 +3455,7 @@ function paintTabbarPick() {
   $('tb-preview').style.setProperty('--tb-n', on.length);
   $('tb-reset').hidden = tabbar.isDefault();
   const st = $('set-st-tabbar');
-  if (st) st.textContent = tabbar.isDefault() ? 'The usual six' : `${on.length} buttons`;
+  if (st) st.textContent = tabbar.isDefault() ? 'Default' : `${on.length} buttons`;
 }
 $('tb-row')?.addEventListener('click', (e) => {
   const eye = e.target.closest('[data-tb-eye]');
@@ -3463,28 +3468,73 @@ $('tb-row')?.addEventListener('click', (e) => {
   if (e.target.closest('#tb-reset')) tabbar.reset();
 });
 // Drag ≡ to reorder, the iOS way: the row follows the finger, the others
-// make room, and the order is saved on release.
-$('tb-on')?.addEventListener('pointerdown', (e) => {
-  const grip = e.target.closest('.tb-grip'); if (!grip) return;
-  const list = $('tb-on'), row = grip.closest('.tb-item');
-  e.preventDefault();
-  row.classList.add('is-drag');
-  const move = (ev) => {
-    const rows = [...list.children].filter(r => r !== row);
-    const at = rows.findIndex(r => { const b = r.getBoundingClientRect(); return ev.clientY < b.top + b.height / 2; });
-    const before = at < 0 ? null : rows[at];
-    if (row.nextElementSibling !== before) list.insertBefore(row, before);
-  };
-  const up = () => {
-    window.removeEventListener('pointermove', move);
-    window.removeEventListener('pointerup', up);
-    window.removeEventListener('pointercancel', up);
-    row.classList.remove('is-drag');
-    tabbar.set([...list.children].map(r => r.dataset.tbId));
-  };
-  window.addEventListener('pointermove', move);
-  window.addEventListener('pointerup', up);
-  window.addEventListener('pointercancel', up);
+// make room, and the order is saved on release. Only rows with a grip move.
+function dragRows(box, done) {
+  box?.addEventListener('pointerdown', (e) => {
+    const grip = e.target.closest('.tb-grip'); if (!grip) return;
+    const row = grip.closest('.tb-item'), list = row.parentElement;
+    e.preventDefault();
+    row.classList.add('is-drag');
+    const move = (ev) => {
+      const rows = [...list.children].filter(r => r !== row && r.querySelector('.tb-grip'));
+      if (!rows.length) return;
+      const at = rows.findIndex(r => { const b = r.getBoundingClientRect(); return ev.clientY < b.top + b.height / 2; });
+      const before = at < 0 ? rows[rows.length - 1].nextElementSibling : rows[at];
+      if (before !== row && row.nextElementSibling !== before) list.insertBefore(row, before);
+    };
+    const up = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+      row.classList.remove('is-drag');
+      done(list);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+  });
+}
+dragRows($('tb-on'), (list) => tabbar.set([...list.children].map(r => r.dataset.tbId)));
+
+// ---------- Pages: what each page shows (Settings → Pages, modules/pages.js) ----------
+pages.apply();
+function paintPages() {
+  const box = $('pages-list'); if (!box) return;
+  const off = pages.off(), order = dataCard.orderedGroups().map(g => g.id);
+  box.innerHTML = pages.PAGES.map(p => {
+    // The movable groups in the pilot's order, in the places they hold.
+    const mv = p.parts.filter(x => x.move).sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+    const parts = p.parts.map(x => x.move ? mv.shift() : x);
+    return `<div><div class="tb-sub">${p.title}</div><div class="tb-list">${parts.map(x => `
+      <div class="tb-item pg-item" data-pg="${x.id}">
+        <label class="pg-lbl"><span class="tb-name">${escapeHtml(x.label)}${x.sub ? `<small>${escapeHtml(x.sub)}</small>` : ''}</span>
+        <input type="checkbox" class="pg-sw" role="switch" data-pg-sw="${x.id}"${off.includes(x.id) ? '' : ' checked'} /></label>
+        ${x.move ? '<span class="tb-grip" aria-label="Drag to move"><i></i><i></i><i></i></span>' : ''}
+      </div>`).join('')}</div></div>`;
+  }).join('');
+  paintPagesState();
+}
+function paintPagesState() {
+  const n = pages.off().length;
+  $('set-st-pages').textContent = n ? `${n} hidden` : 'Everything shown';
+  $('pages-reset').hidden = !n && !localStorage.getItem('fc.dataCard.order');
+}
+// The In flight map takes, or gives back, the room.
+const pagesRefit = () => import('./modules/route-ui.js?v=443').then(m => m.setProfile(pages.isOn('altview'))).catch(() => {});
+$('pages-list')?.addEventListener('change', (e) => {
+  const id = e.target.dataset.pgSw; if (!id) return;
+  pages.set(id, e.target.checked);
+  paintPagesState();
+  if (/^ri-|^altview$/.test(id)) pagesRefit();
+});
+dragRows($('pages-list'), (list) => {
+  const mine = [...list.children].map(r => r.dataset.pg).filter(id => pages.MOVABLE.includes(id));
+  dataCard.setOrder([...dataCard.orderedGroups().map(g => g.id).filter(id => !mine.includes(id)), ...mine]);
+  dataCard.repaint();
+  paintPagesState();
+});
+$('pages-reset')?.addEventListener('click', () => {
+  pages.reset(); dataCard.resetOrder(); dataCard.repaint(); paintPages(); pagesRefit();
 });
 
 // ---------- Edit the bar in place, the iPhone home-screen way ----------
@@ -3524,7 +3574,7 @@ function paintTbTray() {
     <div class="tb-chips${full ? ' is-full' : ''}">${appsOff.map(i => `<button type="button" class="tb-chip tb-chip-app" data-tb-add="${i.id}"><i class="tb-plus">+</i>${tbIcon(i)}<span>${escapeHtml(i.label)}</span></button>`).join('')}</div>` : ''}
     ${hid.length ? `<div class="tb-tray-sec">Hidden <small>— not on the bar or in the menu</small></div>
     <div class="tb-chips${full ? ' is-full' : ''}">${hid.map(id => chip(tbItem(id), true)).join('')}</div>` : ''}
-    ${tabbar.isDefault() ? '' : '<button type="button" class="tb-tray-reset" data-tb-reset>Back to the usual six</button>'}`;
+    ${tabbar.isDefault() ? '' : '<button type="button" class="tb-tray-reset" data-tb-reset>Back to the default</button>'}`;
 }
 // Runs before the app's own click handler (window before document): while
 // editing, taps on the bar and the tray do editing, nothing else.
@@ -3692,21 +3742,20 @@ async function paintSettingsStatus() {
     const m = Math.round((Date.now() - ms) / 60000);
     return m < 2 ? 'just now' : m < 90 ? `${m} min ago` : m < 2160 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`;
   };
-  const cal = await import('./modules/calendar.js?v=442');
+  const cal = await import('./modules/calendar.js?v=443');
   const at = cal.getLastSyncAt();
   put('calendar', !cal.isConfigured() ? 'Not set up' : (cal.viaGoogle() ? 'Google · ' : '') + (at ? `Synced ${ago(at)}` : 'Not synced yet'));
-  try { const ride = await import('./modules/ride.js?v=442'); put('ride', ride.settingsStatus()); ride.paintSettings(); } catch {}
+  try { const ride = await import('./modules/ride.js?v=443'); put('ride', ride.settingsStatus()); ride.paintSettings(); } catch {}
   await paintSensorsPanel();
   const sensor = (name) => document.querySelector(`[data-sensor="${name}"] .sensor-state`)?.textContent.trim() || '';
   put('sensors', `GPS ${sensor('geolocation')} · Motion ${sensor('motion')}`);
   // A count, not the whole list — it's all inside.
   try {
-    const r = (await import('./modules/route-info.js?v=442')).getCountryRules();
+    const r = (await import('./modules/route-info.js?v=443')).getCountryRules();
     const n = r.exclude.length, f = Object.keys(r.penalty).length;
     put('route', `${n} excluded · ${f} factor${f === 1 ? '' : 's'}`);
   } catch { put('route', ''); }
   put('lbcal', $('lbpush-url')?.value ? 'On' : 'Off');
-  try { const pr = JSON.parse(localStorage.getItem('fc.pay.rules') || 'null'); put('pay', pr ? (pr.title || 'Rules loaded') : 'No rules file'); } catch { put('pay', ''); }
   const last = Number(localStorage.getItem('fc.social.lastSync') || 0);
   put('social', !(localStorage.getItem('fc.social.feedUrl') || '').trim() ? 'Off' : last ? `Updated ${ago(last)}` : 'On');
   paintBackupSection();
@@ -3776,11 +3825,11 @@ $('roster-parse').addEventListener('click', async () => {
   const text = $('roster-text').value || '';
   if (!text.trim()) { toast('Paste your roster first'); return; }
   try {
-    const { parseRoster } = await import('./modules/roster.js?v=442');
+    const { parseRoster } = await import('./modules/roster.js?v=443');
     const parsed = parseRoster(text);
     if (!parsed || !parsed.flights?.length) {
       // Not a roster — maybe the slot message (ACARS SAM, dispatch text).
-      const { parseFmcText } = await import('./modules/ocr.js?v=442');
+      const { parseFmcText } = await import('./modules/ocr.js?v=443');
       const ctot = parseFmcText(text).ctot;
       if (ctot) {
         storage.setDataField('ctot', ctot);
@@ -3832,7 +3881,7 @@ $('settings-overlay').addEventListener('click', (e) => {
 // Google directly (gcal-api.js): sign in on Google's own page, pick the
 // duty calendar once; the sync then reads it read-only, no secret address.
 async function paintGoogleCal(list) {
-  const g = await import('./modules/gcal-api.js?v=442');
+  const g = await import('./modules/gcal-api.js?v=443');
   const st = $('gcal-state'), pick = $('gcal-pick'), inBtn = $('gcal-signin'), off = $('gcal-off');
   if (!st) return;
   const cal = g.calendar(), tok = g.token();
@@ -3860,8 +3909,8 @@ function getCalUrlSafe() { try { return localStorage.getItem('fc.gcal.url') || '
 // requests, with Approve (copies the address, opens Google Cloud's test
 // users), Added (tells the asker) and Dismiss, plus push for new ones.
 async function paintAccess() {
-  const ac = await import('./modules/access.js?v=442');
-  const g = await import('./modules/gcal-api.js?v=442');
+  const ac = await import('./modules/access.js?v=443');
+  const g = await import('./modules/gcal-api.js?v=443');
   const tok = g.token(), linked = !!g.calendar();
   const ask = $('gcal-ask'), st = $('gcal-ask-state');
   if (tok) await ac.claimOwner(tok);
@@ -3905,7 +3954,7 @@ $('gcal-ask-send')?.addEventListener('click', async () => {
   const name = $('gcal-ask-name').value.trim(), email = $('gcal-ask-email').value.trim();
   if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { toast('Enter your name and Google address'); return; }
   try {
-    const ac = await import('./modules/access.js?v=442');
+    const ac = await import('./modules/access.js?v=443');
     await ac.request(name, email);
     toast('Request sent');
   } catch (err) { toast(String(err.message || err)); }
@@ -3913,7 +3962,7 @@ $('gcal-ask-send')?.addEventListener('click', async () => {
 });
 $('gcal-push-on')?.addEventListener('click', async () => {
   try {
-    const ac = await import('./modules/access.js?v=442');
+    const ac = await import('./modules/access.js?v=443');
     await ac.enablePush();
     toast('Notifications on — a test one is on its way');
   } catch (err) { toast(String(err.message || err)); }
@@ -3922,7 +3971,7 @@ $('gcal-push-on')?.addEventListener('click', async () => {
 $('gcal-req-list')?.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-req-act]'), li = e.target.closest('[data-req]');
   if (!b || !li) return;
-  const ac = await import('./modules/access.js?v=442');
+  const ac = await import('./modules/access.js?v=443');
   if (b.dataset.reqAct === 'open') {
     try { await navigator.clipboard.writeText(li.dataset.email); toast(`Copied ${li.dataset.email} — Add users, paste, Save, then tap Added ✓`); } catch { toast(`Add ${li.dataset.email} under Test users, then tap Added ✓`); }
     window.open(ac.CONSOLE_URL, '_blank', 'noopener');
@@ -3943,14 +3992,14 @@ if (new URLSearchParams(location.search).has('access')) {
   try { history.replaceState(null, '', location.pathname + location.hash); } catch {}
   setTimeout(openAccessRequests, 800);
 }
-$('gcal-signin')?.addEventListener('click', async () => { (await import('./modules/gcal-api.js?v=442')).signIn(); });
+$('gcal-signin')?.addEventListener('click', async () => { (await import('./modules/gcal-api.js?v=443')).signIn(); });
 $('gcal-off')?.addEventListener('click', async () => {
   if (!confirm('Disconnect Google? Your flights stay; the secret address (if set) is used again.')) return;
-  (await import('./modules/gcal-api.js?v=442')).signOut();
+  (await import('./modules/gcal-api.js?v=443')).signOut();
   paintGoogleCal().catch(() => {}); paintSettingsStatus().catch(() => {});
 });
 $('gcal-pick')?.addEventListener('change', async (e) => {
-  const g = await import('./modules/gcal-api.js?v=442');
+  const g = await import('./modules/gcal-api.js?v=443');
   const c = (e.target._cals || []).find(x => x.id === e.target.value);
   g.setCalendar(c || null);
   await paintGoogleCal(e.target._cals);
@@ -3960,7 +4009,7 @@ $('gcal-pick')?.addEventListener('change', async (e) => {
 // calendar so the pilot can choose it (first time) or see the sync.
 (async () => {
   try {
-    const g = await import('./modules/gcal-api.js?v=442');
+    const g = await import('./modules/gcal-api.js?v=443');
     const r = g.readRedirect();
     if (!r) return;
     if (r.error) { toast('Google sign-in: ' + r.error); return; }
@@ -3973,7 +4022,7 @@ $('gcal-pick')?.addEventListener('change', async (e) => {
 async function paintCalendarSection() {
   paintGoogleCal().catch(err => console.warn('google paint', err));
   paintAccess().catch(err => console.warn('access paint', err));
-  const { getCalendarUrl, getLastSyncAt } = await import('./modules/calendar.js?v=442');
+  const { getCalendarUrl, getLastSyncAt } = await import('./modules/calendar.js?v=443');
   const input = $('cal-url');
   if (input && document.activeElement !== input) input.value = getCalendarUrl();
   const status = $('cal-status');
@@ -3986,7 +4035,7 @@ async function paintCalendarSection() {
   }
   // Logbook auto-push panel — URL + last-push status.
   try {
-    const lp = await import('./modules/logbook-push.js?v=442');
+    const lp = await import('./modules/logbook-push.js?v=443');
     const urlInput = $('lbpush-url');
     if (urlInput) urlInput.value = lp.subscribeUrls().https;
     paintLbPushStatus(lp.lastPushedAt());
@@ -4003,7 +4052,7 @@ function paintLbPushStatus(at, errText = '') {
 }
 $('lbpush-copy').addEventListener('click', async () => {
   try {
-    const lp = await import('./modules/logbook-push.js?v=442');
+    const lp = await import('./modules/logbook-push.js?v=443');
     // Copy the https form — iOS Settings' "Add Subscribed Calendar" wants
     // a URL it can paste; webcal:// only helps as a tappable link.
     await navigator.clipboard.writeText(lp.subscribeUrls().https);
@@ -4015,7 +4064,7 @@ $('lbpush-copy').addEventListener('click', async () => {
 });
 $('cal-url').addEventListener('input', async () => {
   try {
-    const { setCalendarUrl } = await import('./modules/calendar.js?v=442');
+    const { setCalendarUrl } = await import('./modules/calendar.js?v=443');
     setCalendarUrl($('cal-url').value);
   } catch (err) {
     console.warn('cal url save failed', err);
@@ -4038,7 +4087,7 @@ async function runCalendarSync(source) {
   }
   calSyncRunning = true;
   try {
-    const cal = await import('./modules/calendar.js?v=442');
+    const cal = await import('./modules/calendar.js?v=443');
     // Save current input first in case the user just edited but didn't blur.
     if (source === 'manual') cal.setCalendarUrl($('cal-url').value);
     // NOT `source` — this function's own parameter is called `source`, and a
@@ -4157,14 +4206,14 @@ async function runFullSync({ quiet = false } = {}) {
   if (!quiet) toast('Refreshing…');
   const done = [];
   try {
-    const { isConfigured } = await import('./modules/calendar.js?v=442');
+    const { isConfigured } = await import('./modules/calendar.js?v=443');
     if (isConfigured() && await runCalendarSync('auto')) done.push('calendar');
   } catch (err) { console.warn('refresh: calendar sync failed', err); }
   try {
     if (await maybeSyncSocialNotes(true)) done.push('notes');
   } catch (err) { console.warn('refresh: social sync failed', err); }
   try {
-    const lp = await import('./modules/logbook-push.js?v=442');
+    const lp = await import('./modules/logbook-push.js?v=443');
     const res = await lp.pushNow({ force: true });
     if (res?.ok && !res.skipped) done.push('logbook');
   } catch (err) { console.warn('refresh: logbook push failed', err); }
@@ -4176,7 +4225,7 @@ async function runFullSync({ quiet = false } = {}) {
     const leg = storage.getLegs()[storage.getLegIndex()] || null;
     const std = leg ? legTs(leg.dep_date, leg.dep_time, leg.dep_year) : NaN;
     if (leg && leg.dep && leg.arr && Number.isFinite(std) && Date.now() < std + 20 * 3600000) {
-      const ru = await import('./modules/route-ui.js?v=442');
+      const ru = await import('./modules/route-ui.js?v=443');
       ru.wire();
       await ru.ensureSaved();
       if (await ru.refresh(false)) done.push('route weather');
@@ -4293,7 +4342,7 @@ const AUTO_SYNC_WINDOW_MS   = 3 * 60 * 60 * 1000;   // 3h pre-departure
 const AUTO_SYNC_COOLDOWN_MS = 60 * 60 * 1000;       // at most once / hr
 async function maybeAutoSyncCalendar() {
   try {
-    const { isConfigured, getLastSyncAt } = await import('./modules/calendar.js?v=442');
+    const { isConfigured, getLastSyncAt } = await import('./modules/calendar.js?v=443');
     if (!isConfigured()) return;
     const now = Date.now();
     if (now - getLastSyncAt() < AUTO_SYNC_COOLDOWN_MS) return;
@@ -4348,7 +4397,7 @@ $('airport-route')?.addEventListener('click', async () => {
   const code = airportNoteFor;
   const leg = routeReturnLeg;
   try {
-    const ru = await import('./modules/route-ui.js?v=442');
+    const ru = await import('./modules/route-ui.js?v=443');
     ru.wire();
     if (!$('route-overlay').classList.contains('hidden')) {
       flushAirportNotes();
@@ -4393,7 +4442,7 @@ async function updateNearChip() {
   nearPrevFix = fix;
   const g = { lat: fix.lat, lon: fix.lon, altFt: (fix.altM || 0) * 3.28084, gs: (fix.speedMps || 0) * 1.94384, trk: trk ?? 0, airborne: true };
   try {
-    const ru = await import('./modules/route-ui.js?v=442');
+    const ru = await import('./modules/route-ui.js?v=443');
     const leg = storage.getLegs()[storage.getLegIndex()] || null;
     const n = await ru.nearestNow(leg, g);
     if (!n) return hide();
@@ -4409,7 +4458,7 @@ let spoofKey = null;
 async function updateSpoofChip() {
   const el = $('leg-spoof');
   if (!el) return;
-  const { getList } = await import('./modules/spoof.js?v=442');
+  const { getList } = await import('./modules/spoof.js?v=443');
   if (!getList().length) { el.hidden = true; spoofKey = null; return; }
   let g = null;
   if (gpsActive) {
@@ -4418,7 +4467,7 @@ async function updateSpoofChip() {
       if (gps.getState()?.phase === 'airborne' && fix && Date.now() - fix.ts < 90000) g = { lat: fix.lat, lon: fix.lon, altFt: (fix.altM || 0) * 3.28084, gs: (fix.speedMps || 0) * 1.94384, trk: 0, airborne: true };
     } catch {}
   }
-  const ru = await import('./modules/route-ui.js?v=442');
+  const ru = await import('./modules/route-ui.js?v=443');
   const st = await ru.spoofNow(storage.getLegs()[storage.getLegIndex()] || null, g);
   // Ahead: from half an hour before.
   const show = st && (st.state !== 'ahead' || st.min <= 30);
@@ -4431,25 +4480,11 @@ async function updateSpoofChip() {
   }
   spoofKey = key;
 }
-// Settings → Altitude side view: the strip over the map, on or off.
-function paintAltView() {
-  const box = $('altview-pick'); if (!box) return;
-  const on = localStorage.getItem('fc.altView') !== '0';
-  box.innerHTML = [['1', 'On'], ['0', 'Off']].map(([v, t]) => `<button type="button" class="${(v === '1') === on ? 'is-on' : ''}" data-altview="${v}" aria-pressed="${(v === '1') === on}">${t}</button>`).join('');
-  const st = $('set-st-altview'); if (st) st.textContent = on ? 'On' : 'Off';
-}
-$('altview-pick')?.addEventListener('click', async (e) => {
-  const b = e.target.closest('[data-altview]'); if (!b) return;
-  localStorage.setItem('fc.altView', b.dataset.altview);
-  paintAltView();
-  (await import('./modules/route-ui.js?v=442')).setProfile(b.dataset.altview === '1');
-});
-paintAltView();
 $('leg-spoof')?.addEventListener('click', () => openRouteInfo(''));
 (function wireSpoof() {
   const box = $('spoof-chips'), add = $('spoof-add');
   if (!box || !add) return;
-  const mod = () => import('./modules/spoof.js?v=442');
+  const mod = () => import('./modules/spoof.js?v=443');
   const paint = async () => {
     const m = await mod(), l = m.getList();
     const all = [...new Set([...l, ...m.SUGGESTED])];
@@ -4464,7 +4499,7 @@ $('leg-spoof')?.addEventListener('click', () => openRouteInfo(''));
   });
   add.addEventListener('change', async () => {
     const id = add.value.trim().toUpperCase(); if (!id) return;
-    const { FIR_LABELS } = await import('./modules/mapdata.js?v=442');
+    const { FIR_LABELS } = await import('./modules/mapdata.js?v=443');
     if (!FIR_LABELS.some(x => x[0] === id)) { toast(`${id} isn't a FIR on the map`); return; }
     const m = await mod(); m.setList([...m.getList(), id]); add.value = '';
     paint(); updateSpoofChip().catch(() => {});
@@ -4481,7 +4516,7 @@ async function routeAutoUpdate() {
   const leg = storage.getLegs()[storage.getLegIndex()] || null;
   const std = leg ? legTs(leg.dep_date, leg.dep_time, leg.dep_year) : NaN;
   if (!Number.isFinite(std) || Date.now() < std - 12 * 3600000 || Date.now() > std + 20 * 3600000) return;
-  const ru = await import('./modules/route-ui.js?v=442');
+  const ru = await import('./modules/route-ui.js?v=443');
   ru.wire();
   await ru.autoUpdate();
   paintReadyLine();
@@ -4508,7 +4543,7 @@ async function paintReadyLine() {
   }
   let r = null;
   try {
-    const ru = await import('./modules/route-ui.js?v=442');
+    const ru = await import('./modules/route-ui.js?v=443');
     r = await ru.readiness(leg);
   } catch (err) { console.warn('readiness skipped', err); }
   if (seq !== paintReadyLine.seq) return;
@@ -4523,7 +4558,7 @@ async function paintReadyLine() {
   // One tick per thing, ✓ green when it's there, ○ orange when not; each one
   // a button that goes where it's fixed. The detail says what's missing.
   let bkDue = null;
-  try { bkDue = (await import('./modules/backup.js?v=442')).due({ ignoreSnooze: true }); } catch {}
+  try { bkDue = (await import('./modules/backup.js?v=443')).due({ ignoreSnooze: true }); } catch {}
   if (seq !== paintReadyLine.seq) return;
   const ticks = [
     { k: 'wx', ok: !!r.wxAt && wxOk && !r.noWx.length, label: 'Weather',
@@ -4648,7 +4683,7 @@ async function paintGlance(leg, seq) {
   if (!el) return;
   let g = null;
   try {
-    const ru = await import('./modules/route-ui.js?v=442');
+    const ru = await import('./modules/route-ui.js?v=443');
     g = await ru.glance(leg);
   } catch (err) { console.warn('glance skipped', err); }
   if (seq !== paintReadyLine.seq) return;
@@ -4683,7 +4718,7 @@ setInterval(() => { try { paintReadyLine(); paintPhase(); paintFdpChip(); paintL
   if (!ex || !pen) return;
   let names = null;                              // code → country name
   const lib = async () => {
-    const ri = await import('./modules/route-info.js?v=442');
+    const ri = await import('./modules/route-info.js?v=443');
     if (!names) { try { names = (await ri.loadDb()).countries || {}; } catch { names = {}; } }
     return ri;
   };
@@ -4750,7 +4785,7 @@ function backupAgo(ms) {
   return d < 1 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago`;
 }
 async function paintBackupSection() {
-  const bk = await import('./modules/backup.js?v=442');
+  const bk = await import('./modules/backup.js?v=443');
   const l = bk.last();
   const txt = l ? `Last backup ${backupAgo(l.at)} · ${l.legs} legs` : 'Never backed up';
   $('backup-last').textContent = txt;
@@ -4763,12 +4798,12 @@ let backupPrep = null;
 function prepareBackup() {
   if (backupPrep && Date.now() - backupPrep.at < 60000) return backupPrep.p;
   const p = (async () => {
-    const bk = await import('./modules/backup.js?v=442');
+    const bk = await import('./modules/backup.js?v=443');
     const b = bk.snapshot();
     // The pictures the notes use go in the file too (they live in IndexedDB).
     try {
       const ids = [...new Set((b.keys['fc.state'] || '').match(/data-media=\\?"(m[a-z0-9]+)/g)?.map(x => x.match(/m[a-z0-9]+$/)[0]) || [])];
-      if (ids.length) { const media = await import('./modules/media.js?v=442'); b.media = await media.exportUsed(ids); }
+      if (ids.length) { const media = await import('./modules/media.js?v=443'); b.media = await media.exportUsed(ids); }
     } catch (err) { console.warn('backup pictures skipped', err); }
     return { bk, b, json: JSON.stringify(b), name: bk.filename(b) };
   })();
@@ -4796,7 +4831,7 @@ $('backup-pick').addEventListener('change', async (e) => {
   const f = e.target.files?.[0];
   e.target.value = '';
   if (!f) return;
-  const bk = await import('./modules/backup.js?v=442');
+  const bk = await import('./modules/backup.js?v=443');
   try { backupPicked = bk.parse((await f.text()).replace(/^\uFEFF/, '').trim()); }
   catch (err) { toast(err.message || 'Not a backup file'); return; }
   if (backupPicked.exp) { paintExportImport(f.name); return; }
@@ -4825,11 +4860,11 @@ $('backup-preview').addEventListener('click', async (e) => {
   const mode = b.dataset.restore;
   if (mode === 'cancel') { $('backup-preview').hidden = true; backupPicked = null; return; }
   if (mode === 'add-export') {
-    const bk = await import('./modules/backup.js?v=442');
+    const bk = await import('./modules/backup.js?v=443');
     try {
       await bk.saveSafety();
       const a = storage.mergeExport(backupPicked.parts);
-      const ex = await import('./modules/export.js?v=442');
+      const ex = await import('./modules/export.js?v=443');
       toast(`Added: ${ex.summary(a) || 'nothing new — all already here'} — reloading…`);
       hideOverlay('settings-overlay');
       setTimeout(() => location.reload(), 1200);
@@ -4837,10 +4872,10 @@ $('backup-preview').addEventListener('click', async (e) => {
     return;
   }
   if (mode === 'replace' && !confirm('Replace everything on this iPad with this backup?')) return;
-  const bk = await import('./modules/backup.js?v=442');
+  const bk = await import('./modules/backup.js?v=443');
   try {
     await bk.saveSafety();
-    if (backupPicked.media) { try { const media = await import('./modules/media.js?v=442'); await media.importAll(backupPicked.media); } catch {} }
+    if (backupPicked.media) { try { const media = await import('./modules/media.js?v=443'); await media.importAll(backupPicked.media); } catch {} }
     if (mode === 'replace') bk.restoreReplace(backupPicked);
     else {
       const a = bk.restoreMerge(backupPicked);
@@ -4855,7 +4890,7 @@ $('backup-preview').addEventListener('click', async (e) => {
 });
 // An Export file picked in Restore: what's in it, and one way in — added.
 async function paintExportImport(name) {
-  const ex = await import('./modules/export.js?v=442');
+  const ex = await import('./modules/export.js?v=443');
   const when = backupPicked.at ? new Date(backupPicked.at).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
   const box = $('backup-preview');
   box.innerHTML = `<b>${escapeHtml(name)}</b>
@@ -4872,7 +4907,7 @@ async function paintExportImport(name) {
 // ---------- Export: a file of just what's ticked ----------
 let exportSel = null, exportInv = null, exportQ = '', exportPickOpen = false;
 async function openExport() {
-  const ex = await import('./modules/export.js?v=442');
+  const ex = await import('./modules/export.js?v=443');
   exportInv = ex.inventory();
   exportSel = { notes: [], airportNotes: false, crew: false, phones: false, speeches: false, past: false, future: false, flights: [] };
   exportQ = ''; exportPickOpen = false;
@@ -4922,7 +4957,7 @@ function paintExport() {
   paintExportSum();
 }
 async function paintExportSum() {
-  const ex = await import('./modules/export.js?v=442');
+  const ex = await import('./modules/export.js?v=443');
   const x = ex.build(exportSel);
   const sum = ex.summary(x.counts);
   $('export-sum').textContent = sum || 'Tick what to export';
@@ -4954,7 +4989,7 @@ $('export-overlay')?.addEventListener('input', (e) => {
   if (e.target.id === 'export-q') { exportQ = e.target.value; $('export-flights').innerHTML = exportPickList(); }
 });
 $('export-go')?.addEventListener('click', async () => {
-  const ex = await import('./modules/export.js?v=442');
+  const ex = await import('./modules/export.js?v=443');
   const x = ex.build(exportSel);
   try {
     const how = await shareFile(JSON.stringify(x), ex.filename(x), { title: 'Flight Card export' });
@@ -4966,7 +5001,7 @@ $('export-go')?.addEventListener('click', async () => {
 });
 
 $('backup-undo').addEventListener('click', async () => {
-  const bk = await import('./modules/backup.js?v=442');
+  const bk = await import('./modules/backup.js?v=443');
   const s = await bk.safety();
   if (!s || !confirm(`Put this iPad back as it was before the last restore (${s.counts.legs} legs)?`)) return;
   bk.restoreReplace(s);
@@ -4990,7 +5025,7 @@ async function paintBackupNudge() {
   const el = $('backup-nudge');
   if (!el) return;
   try {
-    const bk = await import('./modules/backup.js?v=442');
+    const bk = await import('./modules/backup.js?v=443');
     const owed = bk.due({ ignoreSnooze: true });
     document.getElementById('more-menu')?.classList.toggle('has-dot', !!owed);
     $('share-toggle')?.classList.toggle('has-dot', !!owed);
@@ -5006,7 +5041,7 @@ async function paintBackupNudge() {
 $('backup-nudge').addEventListener('click', async (e) => {
   if (e.target.closest('[data-backup-now]')) { backupNow(); return; }
   if (e.target.closest('[data-backup-later]')) {
-    const bk = await import('./modules/backup.js?v=442');
+    const bk = await import('./modules/backup.js?v=443');
     bk.snooze(7);
     $('backup-nudge').hidden = true;
   }
@@ -5024,7 +5059,7 @@ $('logbook-export-btn').addEventListener('click', () => {
   $('logbook-export-btn').setAttribute('aria-expanded', String(!row.hidden));
 });
 async function exportLogbook(ext, type, build) {
-  const lb = await import('./modules/logbook.js?v=442');
+  const lb = await import('./modules/logbook.js?v=443');
   const legs = lb.allStoredLegs();
   if (!legs.length) { toast('No flights to export yet'); return; }
   const ymd = new Date().toISOString().slice(0, 10).replace(/-/g, '');
@@ -5066,9 +5101,9 @@ async function paintAnalytics() {
   const keepScroll = body.closest('.ocr-sheet')?.scrollTop || 0;
   body.innerHTML = '<p class="muted small" style="padding:18px 4px;">Crunching…</p>';
   try {
-    const an = await import('./modules/analytics.js?v=442');
-    const airports = await import('./modules/airports.js?v=442');
-    const world = await import('./modules/worldmap.js?v=442');
+    const an = await import('./modules/analytics.js?v=443');
+    const airports = await import('./modules/airports.js?v=443');
+    const world = await import('./modules/worldmap.js?v=443');
     const data = an.snapshot(anYear, anFilters);
     data.routeLegs = an.flownRoutes(data.pool);
     data.heatFrom = an.heatFrom;
@@ -5199,7 +5234,7 @@ async function openLogbook(focusKey = '') {
   const body = $('logbook-body');
   body.innerHTML = '<p class="lb-empty">Loading…</p>';
   try {
-    const lb = await import('./modules/logbook.js?v=442');
+    const lb = await import('./modules/logbook.js?v=443');
     const legs = (lb.allStoredLegs() || []).slice().reverse(); // newest first
     await Promise.all([ensureLbAirports(), loadLbRides()]);
     // Past duties only: the logbook is what happened.
@@ -5270,7 +5305,7 @@ function payMonthArgs(y, m) {
 async function paySavePlans() {
   const rules = payRules(); if (!rules || !rules.comp) return;
   try {
-    const pay = await import('./modules/pay.js?v=442');
+    const pay = await import('./modules/pay.js?v=443');
     const plans = payGet(PAY_PLAN), now = Date.now();
     const p = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem', year: 'numeric', month: 'numeric' }).formatToParts(new Date());
     let y = +p.find(x => x.type === 'year').value, m = +p.find(x => x.type === 'month').value;
@@ -5295,7 +5330,7 @@ async function openRide(leg = null) {
   const cur = leg || (dutyPeek && dutyLineLast?.fdps?.find(x => x.report === dutyPeek.report)?.legs[0]?.leg) || storage.getLegs()[storage.getLegIndex()];
   let trip = null;
   try { trip = await rideTrip(cur); } catch (err) { console.warn('ride trip', err); }
-  const m = await import('./modules/ride.js?v=442');
+  const m = await import('./modules/ride.js?v=443');
   m.open({ report: f.report, release: f.release, pickup: f.pickup, pickupHome: f.pickupHome, flight: f.flight, flightHome: f.flightHome, trip });
 }
 async function openPay() {
@@ -5335,7 +5370,7 @@ function paySetupHtml(rules, card, pay) {
 async function paintPay() {
   const body = $('pay-body');
   const setupOpen = body.querySelector('.pay-setup')?.open;
-  const pay = await import('./modules/pay.js?v=442');
+  const pay = await import('./modules/pay.js?v=443');
   const rules = payRules(), card = payCard();
   if (!rules) {
     body.innerHTML = `<div class="pay-intro">
@@ -5513,10 +5548,10 @@ $('pay-overlay').addEventListener('click', async (e) => {
     const rules = payRules(); if (!rules || !payYm) return;
     pdf.disabled = true; const was = pdf.textContent; pdf.textContent = 'Making the PDF…';
     try {
-      const pay = await import('./modules/pay.js?v=442');
+      const pay = await import('./modules/pay.js?v=443');
       const card = payCard();
       const r = pay.monthReport({ legs: storage.everyLeg(), duties: storage.getDuties(), rules, card, year: payYm.y, month: payYm.m, ...payMonthArgs(payYm.y, payYm.m) });
-      const pp = await import('./modules/print-pdf.js?v=442');
+      const pp = await import('./modules/print-pdf.js?v=443');
       const bytes = await pp.buildReportPdf(payReportHtml(pay, r, rules, card));
       await pp.sharePdf(bytes, `pay-check-${payYm.y}-${String(payYm.m).padStart(2, '0')}.pdf`);
     } catch (err) {
@@ -5555,7 +5590,7 @@ $('pay-plan-pick').addEventListener('change', async (e) => {
       for (const it of c.items) { const y = it.transform ? it.transform[5] : null; if (lastY !== null && y !== null && Math.abs(y - lastY) > 3) text += '\n'; text += it.str + ' '; lastY = y; }
       text += '\n\n';
     }
-    const [dp, pay] = await Promise.all([import('./modules/duty-plan.js?v=442'), import('./modules/pay.js?v=442')]);
+    const [dp, pay] = await Promise.all([import('./modules/duty-plan.js?v=443'), import('./modules/pay.js?v=443')]);
     const plan = pay.planFromDutyPlan({ parsed: dp.parseDutyPlan(text), totals: dp.planTotals(text), rules, card: payCard() });
     const plans = payGet(PAY_PLAN), k = payYmKey(plan.year, plan.month);
     plans[k] = plan; paySet(PAY_PLAN, plans);
@@ -5586,7 +5621,7 @@ $('pay-exec-pick').addEventListener('change', async (e) => {
       }
       pages.push({ items });
     }
-    const [cpd, pay] = await Promise.all([import('./modules/crew-pay-details.js?v=442'), import('./modules/pay.js?v=442')]);
+    const [cpd, pay] = await Promise.all([import('./modules/crew-pay-details.js?v=443'), import('./modules/pay.js?v=443')]);
     const x = cpd.parsePayDetails(pages);
     const all = payGet(PAY_EXEC); all[payYmKey(x.year, x.month)] = x; paySet(PAY_EXEC, all);
     payYm = { y: x.year, m: x.month };
@@ -5599,7 +5634,7 @@ $('pay-rules-pick').addEventListener('change', async (e) => {
   e.target.value = '';
   if (!f) return;
   try {
-    const pay = await import('./modules/pay.js?v=442');
+    const pay = await import('./modules/pay.js?v=443');
     const r = pay.parseRules(await f.text());
     localStorage.setItem(PAY_RULES, JSON.stringify(r));
     toast('Pay rules loaded: ' + pay.rulesLabel(r));
@@ -5620,11 +5655,11 @@ async function openFtl() {
 async function paintFtl() {
   const body = $('ftl-body');
   try {
-    const ftl = await import('./modules/ftl.js?v=442');
+    const ftl = await import('./modules/ftl.js?v=443');
     if (ftlMode === 'calc') { body.innerHTML = ftlModeSwitch() + renderFtlCalc(ftl); paintFtlCalcOut(ftl); return; }
     let lonOf = null;
     try {
-      const ri = await import('./modules/route-info.js?v=442');
+      const ri = await import('./modules/route-info.js?v=443');
       const db = await ri.loadDb();
       lonOf = (c) => ri.findAirport(db, c)?.lon;
     } catch {}
@@ -5658,7 +5693,7 @@ async function ftlEtaTick() {
   if (!st || st.phase !== 'airborne' || !fix || Date.now() - fix.ts > 90 * 1000) return;
   const leg = storage.getLeg();
   if (!leg || !leg.dep || !leg.arr) return;
-  const [ftl, ri, plan] = await Promise.all([import('./modules/ftl.js?v=442'), import('./modules/route-info.js?v=442'), import('./modules/plan-route.js?v=442')]);
+  const [ftl, ri, plan] = await Promise.all([import('./modules/ftl.js?v=443'), import('./modules/route-info.js?v=443'), import('./modules/plan-route.js?v=443')]);
   // Only a real GPS position — not a Wi-Fi guess kilometres out.
   if (!plan.goodFix(fix.accM)) return;
   const db = await ri.loadDb();
@@ -6054,7 +6089,7 @@ function ftlCalcInput(e) {
     } else if (dm) c.date = val('date');
   }
   ftlCalcSave(c);
-  import('./modules/ftl.js?v=442').then(paintFtlCalcOut).catch(() => {});
+  import('./modules/ftl.js?v=443').then(paintFtlCalcOut).catch(() => {});
   return true;
 }
 $('ftl-overlay').addEventListener('input', ftlCalcInput);
@@ -6277,8 +6312,8 @@ function lbKeyOf(o) {
 }
 async function ensureLbAirports() {
   try {
-    if (!lbAirports) lbAirports = await import('./modules/airports.js?v=442');
-    if (!lbWorld)    lbWorld    = await import('./modules/worldmap.js?v=442');
+    if (!lbAirports) lbAirports = await import('./modules/airports.js?v=443');
+    if (!lbWorld)    lbWorld    = await import('./modules/worldmap.js?v=443');
   } catch (err) { console.warn('map data unavailable', err); }
   return lbAirports;
 }
@@ -6300,7 +6335,7 @@ async function loadLbRides() {
     let drivers = {};
     try { drivers = JSON.parse(localStorage.getItem('fc.ride.drivers') || '{}') || {}; } catch {}
     if (!Object.keys(drivers).length) return;
-    const [ftl, rt] = await Promise.all([import('./modules/ftl.js?v=442'), import('./modules/ride-trip.js?v=442')]);
+    const [ftl, rt] = await Promise.all([import('./modules/ftl.js?v=443'), import('./modules/ride-trip.js?v=443')]);
     const trips = rt.tripsOf(ftl.legTimes(storage.everyLeg())), rides = rt.ridesFrom(drivers);
     trips.forEach((t, i) => {
       const g = rt.tripRides(rides, trips, i), all = [...g.t3, ...g.home];
@@ -6652,7 +6687,7 @@ function wireLogbookRows(body) {
         (!id.dep_year || !l.dep_year || String(l.dep_year) === id.dep_year));
       if (!leg) { toast('Flight not found'); return; }
       hideOverlay('logbook-overlay');
-      import('./modules/route-ui.js?v=442').then(ru => { ru.wire(); return ru.open(leg); })
+      import('./modules/route-ui.js?v=443').then(ru => { ru.wire(); return ru.open(leg); })
         .catch(err => { console.warn('route info failed', err); toast('Route info failed to load'); });
       return;
     }
@@ -6952,7 +6987,7 @@ async function repaintAnMap() {
   }
   const inRange = legs.filter(r => r.ts >= fromTs && r.ts <= toTs);
   try {
-    const an = await import('./modules/analytics.js?v=442');
+    const an = await import('./modules/analytics.js?v=443');
     const heat = an.heatFrom(inRange);
     $('an-map').innerHTML = heatSvgInner(heat, airports, world, W, H);
     $('an-map-key').textContent = heat.length
@@ -7169,7 +7204,7 @@ $('sectors-csv').addEventListener('change', async (e) => {
   if (status) status.textContent = `Reading ${f.name}…`;
   try {
     const text = await f.text();
-    const { parseSectors } = await import('./modules/sectors-csv.js?v=442');
+    const { parseSectors } = await import('./modules/sectors-csv.js?v=443');
     const res = parseSectors(text);
     const span = (res.from && res.to) ? `\n${fmtDay(res.from)} → ${fmtDay(res.to)}` : '';
     const dh = res.skippedDeadhead
@@ -7240,8 +7275,8 @@ let gpsMod = null;  // lazily imported gps module
 let gMod   = null;  // lazily imported g module
 let gpsActive = false;
 async function loadSensorMods() {
-  if (!gpsMod) gpsMod = await import('./modules/gps.js?v=442');
-  if (!gMod)   gMod   = await import('./modules/g.js?v=442');
+  if (!gpsMod) gpsMod = await import('./modules/gps.js?v=443');
+  if (!gMod)   gMod   = await import('./modules/g.js?v=443');
   return { gps: gpsMod, g: gMod };
 }
 
@@ -7623,7 +7658,7 @@ async function loadWx(opts) {
   refreshBtn.disabled = true;
   refreshBtn.textContent = '…';
   try {
-    const { fetchWx, extractLetter, extractText, pickAtis } = await import('./modules/wx.js?v=442');
+    const { fetchWx, extractLetter, extractText, pickAtis } = await import('./modules/wx.js?v=443');
     const res = await fetchWx(code, opts);
     // Moved on to another airport meanwhile: this answer is old news.
     if (resolveWxCode() !== code) return;
@@ -7751,7 +7786,7 @@ async function colourWxPopup(icao, metar, taf, atis, atisLetter = '') {
   if ($('wx-icao').textContent !== icao) return;
   $('wx-when').textContent = wxTimeText(when);
   const items = [];
-  try { c = await (await import('./modules/route-ui.js?v=442')).colouredWx(icao, { metar: metar || '', taf: taf || '', atis: atis || '', eta: when.ms, letter: atisLetter, items }); }
+  try { c = await (await import('./modules/route-ui.js?v=443')).colouredWx(icao, { metar: metar || '', taf: taf || '', atis: atis || '', eta: when.ms, letter: atisLetter, items }); }
   catch { return; }
   if ($('wx-icao').textContent !== icao) return;      // moved on meanwhile
   if (metar) $('wx-metar-text').innerHTML = c.metar;
@@ -7772,7 +7807,7 @@ async function paintAdWind() {
   if (!wrap || !wxRwArgs) return;
   const a = wxRwArgs;
   let info = null, ru = null;
-  try { ru = await import('./modules/route-ui.js?v=442'); info = await ru.atisWindInfo(a.icao, { ...a, notamOut: adState && adState.icao === a.icao ? adState.ilsOut || [] : [] }); } catch {}
+  try { ru = await import('./modules/route-ui.js?v=443'); info = await ru.atisWindInfo(a.icao, { ...a, notamOut: adState && adState.icao === a.icao ? adState.ilsOut || [] : [] }); } catch {}
   if (wxRwArgs !== a || !info) return;
   const sel = wxRwSel.get(a.icao) || '';
   // The drawing: chosen runway lit, the ATIS's runway in use outlined.
@@ -7829,7 +7864,7 @@ async function paintAtisDiagram(icao, items) {
   box.innerHTML = '<div class="wx-ad-note">Drawing the airport… the first time at an airport can take up to a minute</div>';
   let geo = null, ad, nlines = [], nall = [], ru = null, ts = Date.now(), apRwys = null, adIlsOut = [];
   try {
-    const [ri, ad0, nb, ru0] = await Promise.all([import('./modules/route-info.js?v=442'), import('./modules/atis-diagram.js?v=442'), import('./modules/notam-brief.js?v=442'), import('./modules/route-ui.js?v=442')]);
+    const [ri, ad0, nb, ru0] = await Promise.all([import('./modules/route-info.js?v=443'), import('./modules/atis-diagram.js?v=443'), import('./modules/notam-brief.js?v=443'), import('./modules/route-ui.js?v=443')]);
     ad = ad0; ru = ru0;
     const ap = ri.findAirport(await ri.loadDb(), icao);
     if (ap) {
@@ -7900,7 +7935,7 @@ async function adStartGps() {
   // Only when location is already allowed — never a prompt out of nowhere.
   let ok = false;
   try { ok = (await navigator.permissions.query({ name: 'geolocation' })).state === 'granted'; } catch {}
-  try { const g = await import('./modules/gps.js?v=442'); ok = ok || (await g.cachedPermission()) === 'granted'; } catch {}
+  try { const g = await import('./modules/gps.js?v=443'); ok = ok || (await g.cachedPermission()) === 'granted'; } catch {}
   if (!ok || adWatch != null) return;
   adWatch = navigator.geolocation.watchPosition((p) => {
     if (!(p.coords.accuracy <= 1000)) return;
@@ -8057,7 +8092,7 @@ $('wx-overlay').addEventListener('click', (e) => {
 // air — when the ATIS window is opened.
 async function prewarmAtisDiagrams(wx) {
   try {
-    const [ri, ad] = await Promise.all([import('./modules/route-info.js?v=442'), import('./modules/atis-diagram.js?v=442')]);
+    const [ri, ad] = await Promise.all([import('./modules/route-info.js?v=443'), import('./modules/atis-diagram.js?v=443')]);
     const db = await ri.loadDb();
     for (const code of atisAirports()) {
       const ap = ri.findAirport(db, code);
@@ -8258,7 +8293,7 @@ dataBody.addEventListener('click', (e) => {
   if (action === 'edit')        promptCrewEdit(name);
   else if (action === 'whatsapp') openWhatsApp(name);
   else if (action === 'lastflight') showLastFlightWith(name);
-  else if (action === 'note') import('./modules/crew-notes.js?v=442').then(m => m.open(name)).catch(err => console.warn('crew notes failed', err));
+  else if (action === 'note') import('./modules/crew-notes.js?v=443').then(m => m.open(name)).catch(err => console.warn('crew notes failed', err));
 });
 
 // A note or colour changed in the crew notes window: the Brief's names follow.
@@ -8368,7 +8403,7 @@ async function showAirportInfo(icao) {
   // Show BOTH codes — IATA · ICAO (e.g. "TLV · LLBG") — plus the city.
   let city = '', codes = k;
   try {
-    const { lookup } = await import('./modules/airports.js?v=442');
+    const { lookup } = await import('./modules/airports.js?v=443');
     const a = lookup(k);
     if (a) {
       city = a.city || '';
@@ -8557,7 +8592,7 @@ function setNoteHtml(stored) {
   linkifyNote(el);
   setNoteDir(el);
   paintNoteEmpty();
-  if (el.querySelector('img[data-media]')) import('./modules/media.js?v=442').then(m => m.hydrate(el)).catch(() => {});
+  if (el.querySelector('img[data-media]')) import('./modules/media.js?v=443').then(m => m.hydrate(el)).catch(() => {});
 }
 // An "empty" contenteditable still holds <br> or an empty <div>, so :empty
 // can't drive the placeholder — drive it off the text content instead.
@@ -9078,7 +9113,7 @@ async function paintAptInfo() {
   if (!code || aptActiveTab === 'social') { box.classList.add('hidden'); return; }
   box.dataset.for = code;
   try {
-    const m = await import('./modules/apt-info.js?v=442');
+    const m = await import('./modules/apt-info.js?v=443');
     const [html, peek] = await Promise.all([m.infoHtml(code), m.infoPeek(code)]);
     if (box.dataset.for !== code || airportNoteFor !== code) return;
     $('airport-info-body').innerHTML = html;
@@ -9418,7 +9453,7 @@ function setMyNoteBody(html) {
   linkifyNote(el);
   setNoteDir(el);
   el.classList.toggle('is-empty', !noteHasContent(el));
-  if (el.querySelector('img[data-media]')) import('./modules/media.js?v=442').then(m => m.hydrate(el)).catch(() => {});
+  if (el.querySelector('img[data-media]')) import('./modules/media.js?v=443').then(m => m.hydrate(el)).catch(() => {});
 }
 // ---- Pictures in notes: paste a screenshot, or 📎 a photo / PDF ----
 // Each goes in where the cursor is, on its own line; a PDF becomes one
@@ -9439,7 +9474,7 @@ async function addNotePictures(blobs, at = null) {
   const tgt = picNote(), el = tgt.el;
   if (!el || !blobs.length) return 0;
   if (!tgt.ok()) { toast('Open or make a note first'); return 0; }
-  const media = await import('./modules/media.js?v=442');
+  const media = await import('./modules/media.js?v=443');
   const ids = [];
   for (const b of blobs) { try { ids.push(await media.put(await media.shrink(b))); } catch (err) { console.warn('picture not kept', err); } }
   if (!ids.length) { toast('The picture couldn’t be saved on this iPad'); return 0; }
@@ -9471,7 +9506,7 @@ async function addNoteFiles(files, at = noteCaret()) {
   if (imgs.length) await addNotePictures(imgs, at);
   for (const f of pdfs) {
     try {
-      const media = await import('./modules/media.js?v=442');
+      const media = await import('./modules/media.js?v=443');
       toast('Reading the PDF…', 4000);
       const { pages, total } = await media.pdfPages(f, { onPage: (i, n) => toast(`PDF page ${i} of ${n}…`, 2000) });
       await addNotePictures(pages, at);
@@ -9807,7 +9842,7 @@ $('mynotes-file').addEventListener('change', async (e) => {
   const what = [notes.length ? `${notes.length} notes: ${notes.map(n => n.name).join(', ')}` : '',
     codes.length ? `${codes.length} airports' Personal notes: ${codes.join(', ')}` : ''].filter(Boolean).join('\n\n');
   if (!confirm(`Add from "${pack.title || f.name}"?\n\n${what}\n\nWhere there's already a note, the new text goes below yours; nothing is replaced.`)) return;
-  try { const bk = await import('./modules/backup.js?v=442'); await bk.saveSafety(); } catch {}
+  try { const bk = await import('./modules/backup.js?v=443'); await bk.saveSafety(); } catch {}
   if (myNoteId) storage.setMyNoteHtml(myNoteId, noteHtmlOf($('mynote-body')));
   if (airportNoteFor && !$('airport-overlay').classList.contains('hidden')) flushAirportNotes();
   const divider = pack.divider || `<b>— ${escapeHtml(pack.title || 'Imported')} —</b>`;
@@ -9962,7 +9997,7 @@ async function adoptPastedImages(el0 = null) {
   if (!loose.length || adopting) return;
   adopting = true;
   try {
-    const media = await import('./modules/media.js?v=442');
+    const media = await import('./modules/media.js?v=443');
     let failed = 0;
     for (const img of loose) {
       let blob = null;
@@ -10101,7 +10136,7 @@ async function applyCrop() {
   g.drawImage(img, Math.round(img.naturalWidth * c.x), Math.round(img.naturalHeight * c.y), sw, sh, 0, 0, cv.width, cv.height);
   const blob = await new Promise(res => cv.toBlob(res, 'image/jpeg', 0.85));
   if (!blob) { toast('Couldn’t crop the picture'); return; }
-  const media = await import('./modules/media.js?v=442');
+  const media = await import('./modules/media.js?v=443');
   const old = img.dataset.media, nid = await media.put(blob);
   const curPct = +(img.dataset.w || Math.round(img.getBoundingClientRect().width / (img.parentElement.clientWidth || 1) * 100));
   const pct = Math.max(10, Math.min(100, Math.round(curPct * c.w)));
@@ -10195,7 +10230,7 @@ document.addEventListener('pointerdown', (e) => {
       g.drawImage(img, 0, 0, cv.width, cv.height);
       const blob = await new Promise(res => cv.toBlob(res, 'image/jpeg', 0.82));
       if (blob) {
-        const media = await import('./modules/media.js?v=442');
+        const media = await import('./modules/media.js?v=443');
         const old = img.dataset.media, nid = await media.put(blob);
         img.dataset.media = nid; img.src = await media.urlOf(nid);
         media.del(old).catch(() => {});
@@ -10345,7 +10380,7 @@ async function maybeSyncSocialNotes(force = false) {
       data = Object.fromEntries(Object.entries(data).filter(([k]) => !k.startsWith('_')));
       let expanded = data, datesX = null;
       try {
-        const { lookup } = await import('./modules/airports.js?v=442');
+        const { lookup } = await import('./modules/airports.js?v=443');
         expanded = {}; datesX = dates ? {} : null;
         for (const [code, val] of Object.entries(data)) {
           const a = lookup(code);
@@ -10456,7 +10491,7 @@ async function handleOcrFile(file) {
   $('ocr-progress').classList.remove('hidden');
   $('ocr-progress-text').textContent = 'Preparing image…';
   try {
-    const { ocrImage } = await import('./modules/ocr.js?v=442');
+    const { ocrImage } = await import('./modules/ocr.js?v=443');
     // 90s timeout — if Tesseract or its language data refuses to load (offline
     // first run, blocked CDN, weirdly large image) we bail with a clean error
     // instead of sitting on a spinner forever.
@@ -10483,7 +10518,7 @@ async function handleOcrFile(file) {
 
 async function runParse(text) {
   // Roster first — if the pasted text is a duty roster, take that branch.
-  const { parseRoster } = await import('./modules/roster.js?v=442');
+  const { parseRoster } = await import('./modules/roster.js?v=443');
   const roster = parseRoster(text);
   if (roster) {
     await applyRoster(roster);
@@ -10493,7 +10528,7 @@ async function runParse(text) {
     if (details) details.open = true;
     return;
   }
-  const { parseFmcText, buildReviewFields } = await import('./modules/ocr.js?v=442');
+  const { parseFmcText, buildReviewFields } = await import('./modules/ocr.js?v=443');
   const parsed = parseFmcText(text);
   $('ocr-progress').classList.add('hidden');
   // dep / arr deliberately excluded — the roster already sets them and a
