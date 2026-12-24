@@ -7,6 +7,17 @@
 
 export const TOURS = [
   {
+    id: 'pages-1',
+    steps: [
+      { sel: '.tabbar [data-tb="ride"]', title: 'Ride is on the bar',
+        text: 'It takes the place of Apps, which is now in the ••• menu. Long-press the bar to change it.' },
+      { sel: '#data-edit', title: 'Show only what you use',
+        text: 'Edit page, under the Brief, or Settings → Pages: switch off any part of the header, the Brief or In flight. It comes back the same way.' },
+      { sel: '#more-menu > summary', title: 'A shorter Settings',
+        text: 'In ••• → Settings: fewer rows, in groups, each saying how it stands. One opens at a time.' },
+    ],
+  },
+  {
     id: 'levels-spoof-1',
     steps: [
       { sel: '#ri-prof', title: 'Altitude side view',

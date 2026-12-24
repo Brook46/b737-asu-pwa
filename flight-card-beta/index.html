@@ -21,7 +21,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./app.css?v=442" />
+  <link rel="stylesheet" href="./app.css?v=443" />
 </head>
 <body>
   <!-- Pinned as one block, so the flight strip never slides behind the bar. -->
@@ -33,7 +33,7 @@
       <div class="hdr-ctot">
         <input id="hdr-ctot" type="text" inputmode="numeric" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="—" aria-label="CTOT (UTC)" />
         <button id="hdr-ctot-fa" type="button" title="Look up on Flightaware" aria-label="Look up on Flightaware">↗</button>
-        <button id="hdr-ctot-bell" data-action="ctot-bell" type="button" class="hdr-ctot-bell is-off" title="Enable CTOT alerts (20 / 10 / now)" aria-label="Toggle CTOT alerts">🔕</button>
+        <button id="hdr-ctot-bell" data-action="ctot-bell" type="button" class="hdr-ctot-bell is-off" title="Enable CTOT alerts (20 / 10 / now)" aria-label="Toggle CTOT alerts"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 10a6 6 0 0 1 12 0c0 5 2 6 2 7H4c0-1 2-2 2-7z"/><path d="M10 20.500h4"/><path class="bell-off" d="M4 4l16 16"/></svg></button>
       </div>
       <div class="hdr-spacer"></div>
       <div class="actions">
@@ -217,7 +217,7 @@
           <span class="card-title">Data card</span>
         </button>
         <button id="data-reset-all" data-action="clear-flight" class="btn ghost-btn clear-btn" title="Choose what to clear on this flight">Clear…</button>
-        <button id="data-edit" class="btn ghost-btn" aria-pressed="false" title="Arrange the data card" aria-label="Arrange the data card">✎</button>
+        <button id="data-edit" class="btn ghost-btn" title="Choose what this page shows" aria-label="Choose what this page shows">✎ Edit page</button>
       </header>
       <div class="card-body" id="data-body"></div>
     </section>
@@ -577,8 +577,10 @@
         <button id="settings-close" class="btn icon-btn" aria-label="Close">✕</button>
       </div>
 
+      <h2 class="settings-group">Your roster</h2>
+      <div class="set-card">
       <details class="set-row">
-        <summary><span class="set-name">Duty calendar</span><span class="set-status" id="set-st-calendar"></span></summary>
+        <summary><span class="set-ic" style="background:#FF3B30"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.500" width="16" height="14" rx="2.500"/><path d="M4 10h16M8.500 3.500v4M15.500 3.500v4"/></svg></span><span class="set-name">Duty calendar</span><span class="set-status" id="set-st-calendar"></span></summary>
         <div class="set-body">
         <details class="set-why"><summary aria-label="What is this?">?</summary>
         <p class="muted small">
@@ -628,50 +630,80 @@
         </div>
       </details>
       <details class="set-row">
-        <summary><span class="set-name">Sensors</span><span class="set-status" id="set-st-sensors"></span></summary>
+        <summary><span class="set-ic" style="background:#8E6BD8"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.500A1.500 1.500 0 0 1 6.500 3H19v18H6.500A1.500 1.500 0 0 1 5 19.500z"/><path d="M9 8h6M9 12h6"/></svg></span><span class="set-name">Logbook calendar</span><span class="set-status" id="set-st-lbcal"></span></summary>
         <div class="set-body">
         <details class="set-why"><summary aria-label="What is this?">?</summary>
         <p class="muted small">
-          Geolocation auto-detects takeoff &amp; landing; Motion captures the
-          touchdown G. Both only fire while the PWA is open and granted
-          permission. Decline either — the matching field stays manually
-          editable.
+          Flight Card publishes your logbook to a private URL after every
+          change. Subscribe once in Apple Calendar (Settings → Calendar →
+          Accounts → Add Subscribed Calendar) and it stays fresh by itself.
+          The link below is the key — anyone with it can read the calendar.
         </p>
         </details>
-        <div id="sensors-grid" class="sensors-grid">
-          <div class="sensor-row" data-sensor="geolocation">
-            <span class="sensor-name">Geolocation (GPS)</span>
-            <span class="sensor-state" data-state="unknown">…</span>
-            <button class="btn sensor-btn" data-sensor-req="geolocation">Request</button>
-          </div>
-          <div class="sensor-row" data-sensor="motion">
-            <span class="sensor-name">Motion (Max G)</span>
-            <span class="sensor-state" data-state="unknown">…</span>
-            <button class="btn sensor-btn" data-sensor-req="motion">Request</button>
-          </div>
+        <div class="cal-row">
+          <label class="cal-row-label" for="lbpush-url">Subscribe URL</label>
+          <input id="lbpush-url" type="text" readonly autocomplete="off" spellcheck="false" class="cal-url" aria-label="Logbook subscribe URL (read-only)" />
         </div>
+        <div class="settings-row-btns">
+          <button id="lbpush-copy" class="btn primary">Copy link</button>
+        </div>
+        <p id="lbpush-status" class="muted small cal-status"></p>
         </div>
       </details>
-      <details class="set-row" id="tb-row">
-        <summary><span class="set-name">Bottom bar</span><span class="set-status" id="set-st-tabbar"></span></summary>
+      <details class="set-row">
+        <summary><span class="set-ic" style="background:#8E8E93"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v10M8 10.500l4 4 4-4M5 19h14"/></svg></span><span class="set-name">Import sectors (CSV)</span></summary>
         <div class="set-body">
-        <p class="muted small">Choose the buttons along the bottom and their order — drag ≡ to move one. Up to 7. Anything you take off goes to the ••• menu — or tap its eye to hide it there too. Or long-press any button on the bar to edit it right there.</p>
+        <details class="set-why"><summary aria-label="What is this?">?</summary>
+        <p class="muted small">
+          Load the <code>MySectors.csv</code> your crew portal exports and every
+          sector in it joins the logbook and the insights — route, tail,
+          aircraft type, block and airborne time, who you flew with, and whether
+          you were PF or PM for each take-off and landing. Flights the app
+          already has are <em>filled in</em>, never overwritten, so anything you
+          typed yourself stays. Deadhead sectors are left out — you were a
+          passenger. Safe to load the same file again.
+        </p>
+        </details>
+        <div class="settings-row-btns">
+          <label class="btn primary">
+            <input id="sectors-csv" type="file" accept=".csv,text/csv" hidden />
+            Load sectors .csv…
+          </label>
+          <button id="sectors-clear" class="btn">Remove imported</button>
+        </div>
+        <p id="sectors-status" class="muted small cal-status"></p>
+        </div>
+      </details>
+      </div>
+      <h2 class="settings-group">Look</h2>
+      <div class="set-card">
+      <details class="set-row" id="tb-row">
+        <summary><span class="set-ic" style="background:#007AFF"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M4 15h16M9 17.500h.01M12 17.500h.01M15 17.500h.01"/></svg></span><span class="set-name">Bottom bar</span><span class="set-status" id="set-st-tabbar"></span></summary>
+        <div class="set-body">
+        <p class="muted small">Up to 7 buttons: − takes one off, + adds one, drag ≡ to move it. What’s off the bar is in the ••• menu, or tap its eye to hide it there too. You can also long-press the bar itself.</p>
         <div class="tb-preview" id="tb-preview" aria-hidden="true"></div>
         <div class="tb-list" id="tb-on" role="list" aria-label="On the bar"></div>
         <div class="tb-sub" id="tb-off-lbl">More buttons</div>
         <div class="tb-list" id="tb-off" role="list" aria-label="Not on the bar"></div>
-        <button type="button" class="btn tb-reset" id="tb-reset">Back to the usual six</button>
+        <button type="button" class="btn tb-reset" id="tb-reset">Back to the default</button>
         </div>
       </details>
-      <details class="set-row">
-        <summary><span class="set-name">Flight strip</span><span class="set-status" id="set-st-strip"></span></summary>
+      <details class="set-row" id="set-pages">
+        <summary><span class="set-ic" style="background:#007AFF"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.500"/><circle cx="8" cy="17" r="2.500"/></svg></span><span class="set-name">Pages</span><span class="set-status" id="set-st-pages"></span></summary>
         <div class="set-body">
-        <p class="muted small">Every flight, past and future, in a slim strip. Swipe in from its edge (or tap the small handle there) to bring it in; tap a flight to jump to it. It slides away a few seconds after you stop touching it.</p>
-        <div class="seg fs-side-pick" role="group" aria-label="Flight strip side" id="fs-side-pick"></div>
+        <p class="muted small">Switch off what you don’t use; it comes back the same way. Drag ≡ to move a group on the Brief.</p>
+        <div id="pages-list" class="pages-list"></div>
+        <div><div class="tb-sub">Flight strip</div>
+        <p class="muted small">Every flight, past and coming, in a slim strip you swipe in from the edge.</p>
+        <div class="seg fs-side-pick" role="group" aria-label="Flight strip side" id="fs-side-pick"></div></div>
+        <button type="button" class="btn tb-reset" id="pages-reset">Show everything</button>
         </div>
       </details>
+      </div>
+      <h2 class="settings-group">In flight</h2>
+      <div class="set-card">
       <details class="set-row">
-        <summary><span class="set-name">Route info</span><span class="set-status" id="set-st-route"></span></summary>
+        <summary><span class="set-ic" style="background:#34A853"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7"/></svg></span><span class="set-name">Route info</span><span class="set-status" id="set-st-route"></span></summary>
         <div class="set-body">
         <details class="set-why"><summary aria-label="What is this?">?</summary>
         <p class="muted small">
@@ -696,16 +728,8 @@
         <textarea id="div-penalty" class="cal-url div-rules" rows="2" autocomplete="off" autocapitalize="words" spellcheck="false"></textarea>
         </div>
       </details>
-
-      <details class="set-row" id="set-altview">
-        <summary><span class="set-name">Altitude side view</span><span class="set-status" id="set-st-altview"></span></summary>
-        <div class="set-body">
-        <p class="muted small">The filed levels and your GPS altitude, in a slim strip above the Route info map. Off, the map keeps its level marks.</p>
-        <div class="fs-side-pick" role="group" aria-label="Altitude side view" id="altview-pick"></div>
-        </div>
-      </details>
       <details class="set-row" id="set-spoof">
-        <summary><span class="set-name">Spoofing FIRs</span><span class="set-status" id="set-st-spoof"></span></summary>
+        <summary><span class="set-ic" style="background:#FF9500"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 13v7M8.500 9.500a5 5 0 0 1 7 0M5.500 6.500a9 9 0 0 1 13 0"/><circle cx="12" cy="13" r="1"/></svg></span><span class="set-name">Spoofing FIRs</span><span class="set-status" id="set-st-spoof"></span></summary>
         <div class="set-body">
         <p class="muted small">Tap the FIRs with known GPS spoofing. In flight the header tells you when one is ahead, when you're inside and when you're out; they're red on the Route info map. The suggestions aren't a current warning list — check NOTAMs and company information.</p>
         <div id="spoof-chips" class="spoof-chips"></div>
@@ -713,31 +737,45 @@
         <input id="spoof-add" class="cal-url" type="text" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="LGGG" />
         </div>
       </details>
-
-      <h2 class="settings-group">Advanced</h2>
       <details class="set-row">
-        <summary><span class="set-name">Logbook calendar</span><span class="set-status" id="set-st-lbcal"></span></summary>
+        <summary><span class="set-ic" style="background:#5856D6"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s6.500-6 6.500-11a6.500 6.500 0 0 0-13 0c0 5 6.500 11 6.500 11z"/><circle cx="12" cy="10" r="2.300"/></svg></span><span class="set-name">Sensors</span><span class="set-status" id="set-st-sensors"></span></summary>
         <div class="set-body">
         <details class="set-why"><summary aria-label="What is this?">?</summary>
         <p class="muted small">
-          Flight Card publishes your logbook to a private URL after every
-          change. Subscribe once in Apple Calendar (Settings → Calendar →
-          Accounts → Add Subscribed Calendar) and it stays fresh by itself.
-          The link below is the key — anyone with it can read the calendar.
+          Geolocation auto-detects takeoff &amp; landing; Motion captures the
+          touchdown G. Both only fire while the PWA is open and granted
+          permission. Decline either — the matching field stays manually
+          editable.
         </p>
         </details>
-        <div class="cal-row">
-          <label class="cal-row-label" for="lbpush-url">Subscribe URL</label>
-          <input id="lbpush-url" type="text" readonly autocomplete="off" spellcheck="false" class="cal-url" aria-label="Logbook subscribe URL (read-only)" />
+        <div id="sensors-grid" class="sensors-grid">
+          <div class="sensor-row" data-sensor="geolocation">
+            <span class="sensor-name">Geolocation (GPS)</span>
+            <span class="sensor-state" data-state="unknown">…</span>
+            <button class="btn sensor-btn" data-sensor-req="geolocation">Request</button>
+          </div>
+          <div class="sensor-row" data-sensor="motion">
+            <span class="sensor-name">Motion (Max G)</span>
+            <span class="sensor-state" data-state="unknown">…</span>
+            <button class="btn sensor-btn" data-sensor-req="motion">Request</button>
+          </div>
         </div>
-        <div class="settings-row-btns">
-          <button id="lbpush-copy" class="btn primary">Copy link</button>
         </div>
-        <p id="lbpush-status" class="muted small cal-status"></p>
+      </details>
+      </div>
+      <h2 class="settings-group">Extras</h2>
+      <div class="set-card">
+      <details class="set-row" id="set-ride">
+        <summary><span class="set-ic" style="background:#F5A623"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 16v-4l2-5h10l2 5v4zM5 12h14M7 16v2M17 16v2"/></svg></span><span class="set-name">Ride</span><span class="set-status" id="set-st-ride"></span></summary>
+        <div class="set-body">
+        <details class="set-why"><summary aria-label="What is this?">?</summary>
+        <p class="muted small">The crew-transport ride link from the SMS: ••• → Ride to the airport shows the taxi live, the time for it to reach you, and once you're in it the time to El Al Building 1 (to the airport) or home (from Terminal 3). The link and your address stay on this iPad; the taxi's position is read through your worker and not stored there. Google’s times are with live traffic.</p>
+        </details>
+        <div id="ride-settings"></div>
         </div>
       </details>
       <details class="set-row">
-        <summary><span class="set-name">Social notes</span><span class="set-status" id="set-st-social"></span></summary>
+        <summary><span class="set-ic" style="background:#30B0C7"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v10H11l-4 4v-4H5z"/></svg></span><span class="set-name">Social notes</span><span class="set-status" id="set-st-social"></span></summary>
         <div class="set-body">
         <details class="set-why"><summary aria-label="What is this?">?</summary>
         <p class="muted small">
@@ -754,48 +792,11 @@
         <div id="social-sync-status" class="cal-status muted small"></div>
         </div>
       </details>
-      <details class="set-row">
-        <summary><span class="set-name">Import sectors (CSV)</span></summary>
-        <div class="set-body">
-        <details class="set-why"><summary aria-label="What is this?">?</summary>
-        <p class="muted small">
-          Load the <code>MySectors.csv</code> your crew portal exports and every
-          sector in it joins the logbook and the insights — route, tail,
-          aircraft type, block and airborne time, who you flew with, and whether
-          you were PF or PM for each take-off and landing. Flights the app
-          already has are <em>filled in</em>, never overwritten, so anything you
-          typed yourself stays. Deadhead sectors are left out — you were a
-          passenger. Safe to load the same file again.
-        </p>
-        </details>
-        <div class="settings-row-btns">
-          <label class="btn primary">
-            <input id="sectors-csv" type="file" accept=".csv,text/csv" hidden />
-            Load sectors .csv…
-          </label>
-          <button id="sectors-clear" class="btn">Remove imported</button>
-        </div>
-        <p id="sectors-status" class="muted small cal-status"></p>
-        </div>
-      </details>
-      <details class="set-row" id="set-ride">
-        <summary><span class="set-name">Ride</span><span class="set-status" id="set-st-ride"></span></summary>
-        <div class="set-body">
-        <details class="set-why"><summary aria-label="What is this?">?</summary>
-        <p class="muted small">The crew-transport ride link from the SMS: ••• → Ride to the airport shows the taxi live, the time for it to reach you, and once you're in it the time to El Al Building 1 (to the airport) or home (from Terminal 3). The link and your address stay on this iPad; the taxi's position is read through your worker and not stored there. Times are at normal road speeds — Waze / Google Maps buttons give live traffic.</p>
-        </details>
-        <div id="ride-settings"></div>
-        </div>
-      </details>
-      <details class="set-row" id="set-pay">
-        <summary><span class="set-name">Pay check</span><span class="set-status" id="set-st-pay"></span></summary>
-        <div class="set-body">
-        <p class="muted small">Your pay rules file and card one stay on this iPad only (and in your own backup). Open Pay check to import the rules, fill card one and see the month.</p>
-        <div class="settings-row-btns"><button class="btn primary" type="button" data-action="pay">Open Pay check</button></div>
-        </div>
-      </details>
+      </div>
+      <h2 class="settings-group">Your data</h2>
+      <div class="set-card">
       <details class="set-row" id="set-backup">
-        <summary><span class="set-name">Backup</span><span class="set-status" id="set-st-backup"></span></summary>
+        <summary><span class="set-ic" style="background:#34A853"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a4 4 0 0 1-.5-8 6 6 0 0 1 11.500 1.500A3.300 3.300 0 0 1 17.500 18M12 20v-7M9.500 15.300L12 12.800l2.500 2.500"/></svg></span><span class="set-name">Backup &amp; sharing</span><span class="set-status" id="set-st-backup"></span></summary>
         <div class="set-body">
         <details class="set-why"><summary aria-label="What is this?">?</summary>
         <p class="muted small">
@@ -816,22 +817,21 @@
         </div>
         <div id="backup-preview" class="backup-preview" hidden></div>
         <button id="backup-undo" class="btn" type="button" hidden>Undo the last restore</button>
-        </div>
-      </details>
-      <details class="set-row" id="set-export">
-        <summary><span class="set-name">Export</span><span class="set-status">choose what to share</span></summary>
-        <div class="set-body">
+        <div id="set-export" class="set-part"><b>Share only some of it</b>
         <p class="muted small">
           A file of just what you tick — Notes tabs, airport notes, crew notes,
           PAs, past, future or chosen flights — for a friend or another of your
-          devices. On the other device: Settings → Backup → <b>Restore or import
+          devices. On the other device: this page → <b>Restore or import
           a file…</b>. Importing only adds; nothing there is replaced.
         </p>
         <div class="settings-row-btns">
           <button id="export-open" class="btn primary" type="button">Choose what to export…</button>
         </div>
+        
+        </div>
         </div>
       </details>
+      </div>
     </div>
   </div>
 
@@ -1270,7 +1270,7 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./app.js?v=442"></script>
-  <div class="beta-badge" aria-label="Beta version 442" style="position:fixed;top:calc(env(safe-area-inset-top,0px) + 2px);left:50%;transform:translateX(-50%);z-index:9999;padding:1px 8px;border-radius:999px;background:#c2410c;color:#fff;font:700 11px/16px -apple-system,system-ui,sans-serif;pointer-events:none;opacity:.9">β v442</div>
+  <script type="module" src="./app.js?v=443"></script>
+  <div class="beta-badge" aria-label="Beta version 443" style="position:fixed;top:calc(env(safe-area-inset-top,0px) + 2px);left:50%;transform:translateX(-50%);z-index:9999;padding:1px 8px;border-radius:999px;background:#c2410c;color:#fff;font:700 11px/16px -apple-system,system-ui,sans-serif;pointer-events:none;opacity:.9">β v443</div>
 </body>
 </html>

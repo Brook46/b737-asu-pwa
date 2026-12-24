@@ -29,7 +29,10 @@ export const ITEMS = [
   { id: 'ask',       label: 'Manuals',   menu: 'ask-btn',     action: 'ask', title: 'Ask the manuals (FCOM, FCTM)' },
   { id: 'settings',  label: 'Settings',  menu: 'share-toggle', action: 'settings' },
 ];
-export const DEFAULT = ['brief', 'air', 'pa', 'asu', 'notes', 'apps'];
+export const DEFAULT = ['brief', 'air', 'pa', 'asu', 'notes', 'ride'];
+// The default until v442. A bar saved exactly like it was never really
+// chosen, so it follows the new default.
+const OLD_DEFAULT = 'brief,air,pa,asu,notes,apps', VKEY = 'fc.tabbarV';   // V: chosen since
 // Single apps from the Apps window can sit on the bar too ('app:<id>');
 // app.js hands the current list over (setExtra) before the bar is built.
 let EXTRA = [];
@@ -48,12 +51,12 @@ export function normalize(list) {
 export function get() {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) || 'null');
-    return v ? normalize(v) : [...DEFAULT];
+    return v && (String(v) !== OLD_DEFAULT || localStorage.getItem(VKEY)) ? normalize(v) : [...DEFAULT];
   } catch { return [...DEFAULT]; }
 }
 export function set(list) {
   const clean = normalize(list);
-  try { localStorage.setItem(KEY, JSON.stringify(clean)); } catch {}
+  try { localStorage.setItem(KEY, JSON.stringify(clean)); localStorage.setItem(VKEY, '2'); } catch {}
   // On the bar now: off the hidden list, so taking it off puts it in •••.
   const h = readHidden();
   if (h.some(x => clean.includes(x))) try { localStorage.setItem(HKEY, JSON.stringify(h.filter(x => !clean.includes(x)))); } catch {}

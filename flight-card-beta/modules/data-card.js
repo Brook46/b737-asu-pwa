@@ -1,9 +1,9 @@
 // data-card.js — collapsible sub-groups with inline editable inputs.
 // Cells autosave on every keystroke (debounced inside storage).
 
-import * as storage from './storage.js?v=442';
-import * as wx from './wx.js?v=442';
-import { CREW_KEYS, PILOT_KEYS, CABIN_KEYS, crewLabel, slotsToShow, crewColor } from './crew.js?v=442';
+import * as storage from './storage.js?v=443';
+import * as wx from './wx.js?v=443';
+import { CREW_KEYS, PILOT_KEYS, CABIN_KEYS, crewLabel, slotsToShow, crewColor } from './crew.js?v=443';
 
 // kind: 'int' | 'dec' | 'text' | 'atis' | 'flaps' | 'fuel'
 // resettable: true → renders a ↻ button on the group head and lets the
@@ -114,7 +114,6 @@ export function setWxNode(el) { wxNode = el; }
 
 let onChange = null;
 let onOptFmc = null;
-let onEditDone = null;     // edit mode's Done — the card head's ✎ un-presses
 // Flaps picker collapsed by default — tap to open the 5-chip row.
 let flapsPickerOpen = false;
 // Kept so the picker open/close + chip clicks can repaint the card without
@@ -131,13 +130,11 @@ const crewShowAll = new Set();
 const EMPTY_CREW = { 'g-crew': ['cpt', 'fo'], 'g-cabin': ['cc1'] };
 
 // ---------- Layout: the pilot's own order of the groups ----------
-// Set by dragging in edit mode (✎ in the card head), the same way the print
-// layout is arranged. It's a view preference for this device, not flight
+// Set by dragging in Settings → Pages (✎ under the card opens it). It's a view preference for this device, not flight
 // data, so it lives in localStorage beside the other view settings rather
 // than in the synced store. Groups the saved order doesn't know (added in a
 // later version) keep their default place.
 const ORDER_KEY = 'fc.dataCard.order';
-let editMode = false;
 function savedOrder() {
   try {
     const v = JSON.parse(localStorage.getItem(ORDER_KEY) || 'null');
@@ -160,37 +157,28 @@ export function setOrder(ids) {
 }
 export function resetOrder() {
   try { localStorage.removeItem(ORDER_KEY); } catch {}
-  if (lastRoot) render(lastRoot);
 }
-export function isEditing() { return editMode; }
-export function setEditing(on) {
-  editMode = !!on;
-  if (lastRoot) render(lastRoot);
-}
+export function repaint() { if (lastRoot) render(lastRoot); }
 
 export function render(root) {
   const data = storage.getCurrent().dataCard;
-  // Crew, Flight, weather, then the pilot's own order; while arranging, just
-  // their order, so what's dragged is what's seen.
+  // Crew, Flight, weather, then the rest in the pilot's own order.
   const groups = orderedGroups();
   // With deadheads on board they come right under the flight crew, above the
   // cabin crew; with none, the empty Deadhead row stays last, as before.
   const dhOn = String(data.dh || '').split(',').some(s => s.trim());
   const crewOrder = dhOn ? ['g-crew', 'g-dh', 'g-cabin'] : CREW_GROUPS;
   const rank = (id) => crewOrder.includes(id) ? crewOrder.indexOf(id) : id === 'g-flt' ? 3 : 4;
-  const shown = editMode ? groups : [...groups].sort((a, b) => rank(a.id) - rank(b.id));
+  const shown = [...groups].sort((a, b) => rank(a.id) - rank(b.id));
   const html = shown.map(group => {
     // Crew labels follow this flight: CPT 1 / CPT 2 only with two captains.
     if (group.id === 'g-crew') group = { ...group, cells: group.cells.map(c => ({ ...c, label: crewLabel(c.key, k => has(data[k])) })) };
     const dhNames = group.id === 'g-dh' ? String(data.dh || '').split(',').map(s => s.trim()).filter(Boolean) : [];
-    // Edit mode shows every group folded to its head, so the list is short
-    // enough to drag through — like the print layout's field list. The
-    // pilot's own fold state is untouched and comes back on Done.
     // METAR is a derived/cached value, not user data — don't include it in
     // the filled count or denominator that the collapsed head shows.
     const countCells = group.cells.filter(c => c.kind !== 'metar');
     const filled = countCells.filter(c => has(data[c.key])).length;
-    const isCol = editMode || !(ALWAYS_OPEN.has(group.id) || opened.has(group.id));
+    const isCol = !(ALWAYS_OPEN.has(group.id) || opened.has(group.id));
     let renderCells = group.cells.filter(c => !c.onlyIfSet || has(data[c.key]));
     let crewAddBtn = '';
     const showAll = crewShowAll.has(group.id);
@@ -212,91 +200,27 @@ export function render(root) {
     const optBtn = group.hasOptFmc
       ? `<button type="button" class="data-group-action" data-opt-fmc title="Auto-fill from OPT / FMC screenshot">⌖ OPT / FMC</button>`
       : '';
-    const grip = editMode
-      ? `<span class="data-grip" data-group-grip role="button" aria-label="Drag ${escape(group.group)} to reorder" title="Drag to reorder">≡</span>`
-      : '';
     return `
-      <div class="data-group ${isCol ? 'collapsed' : ''}${editMode ? ' is-editing' : ''}" data-group="${group.id}">
+      <div class="data-group ${isCol ? 'collapsed' : ''}" data-group="${group.id}">
         <div class="data-group-head-row">
-          ${grip}
-          <button type="button" class="data-group-head" data-toggle="${group.id}"${editMode ? ' tabindex="-1"' : ''}>
+          <button type="button" class="data-group-head" data-toggle="${group.id}">
             <span class="chev">${isCol ? '▸' : '▾'}</span>
             <span class="data-group-name">${escape(group.group)}</span>
             <span class="data-group-meta">${groupMeta(group, data, filled, countCells.length)}</span>
           </button>
-          ${editMode ? '' : optBtn}
-          ${editMode ? '' : crewAddBtn}
+          ${optBtn}
+          ${crewAddBtn}
         </div>
         <div class="data-group-summary">${summary}</div>
         <div class="data-grid">${cells}</div>
       </div>
     `;
   }).join('');
-  const editBar = editMode ? `
-    <div class="data-edit-bar">
-      <span class="muted small">Drag ≡ to put the groups in the order you want.</span>
-      <button type="button" class="data-edit-reset" data-order-reset>Default order</button>
-      <button type="button" class="btn primary data-edit-done" data-edit-done>Done</button>
-    </div>` : '';
-  root.innerHTML = html + editBar;
-  if (wxNode && !editMode) root.querySelector('[data-group="g-flt"]')?.after(wxNode);
+  root.innerHTML = html;
+  if (wxNode) root.querySelector('[data-group="g-flt"]')?.after(wxNode);
   lastRoot = root;
   wire(root);
-  wireDrag(root);
 }
-
-// Drag a group by its grip. Pointer events, not HTML5 drag-and-drop (which
-// iOS Safari touch doesn't do reliably) — the same approach as the print
-// layout: the group follows the finger, its neighbours swap underneath once
-// the finger crosses their middle, and the order is saved on release.
-function wireDrag(root) {
-  if (root.dataset.dragWired) return;
-  root.dataset.dragWired = '1';
-  let drag = null;
-  root.addEventListener('pointerdown', (e) => {
-    const grip = e.target.closest('[data-group-grip]');
-    if (!grip || !editMode) return;
-    const row = grip.closest('.data-group');
-    if (!row) return;
-    e.preventDefault();
-    try { grip.setPointerCapture(e.pointerId); } catch {}
-    drag = { row, startY: e.clientY, dy: 0 };
-    row.classList.add('is-dragging');
-  });
-  root.addEventListener('pointermove', (e) => {
-    if (!drag) return;
-    e.preventDefault();
-    const { row } = drag;
-    drag.dy = e.clientY - drag.startY;
-    row.style.transform = `translateY(${drag.dy}px)`;
-    for (const other of root.querySelectorAll('.data-group')) {
-      if (other === row) continue;
-      const r = other.getBoundingClientRect();
-      const mid = r.top + r.height / 2;
-      const down = drag.dy > 0;
-      if (down && e.clientY > mid && (other.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_PRECEDING)) {
-        other.after(row); drag.startY = e.clientY; drag.dy = 0; row.style.transform = ''; break;
-      }
-      if (!down && e.clientY < mid && (other.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING)) {
-        other.before(row); drag.startY = e.clientY; drag.dy = 0; row.style.transform = ''; break;
-      }
-    }
-  });
-  const end = () => {
-    if (!drag) return;
-    drag.row.classList.remove('is-dragging');
-    drag.row.style.transform = '';
-    drag = null;
-    setOrder([...root.querySelectorAll('.data-group')].map(g => g.dataset.group));
-  };
-  root.addEventListener('pointerup', end);
-  root.addEventListener('pointercancel', end);
-  root.addEventListener('click', (e) => {
-    if (e.target.closest('[data-edit-done]')) { setEditing(false); if (onEditDone) onEditDone(); }
-    else if (e.target.closest('[data-order-reset]')) resetOrder();
-  });
-}
-export function setOnEditDone(fn) { onEditDone = fn; }
 
 const CREW_CELL_KEYS = new Set(CREW_KEYS);
 
@@ -621,10 +545,10 @@ function atisPhonetic(L) { return PHONETIC[L.toUpperCase()] || L; }
 // people — a slot can hold several comma-separated names (overflow,
 // deadheads).
 function groupMeta(group, data, filled, total) {
-  if (!group.crew) return `${filled}/${total}`;
+  if (!group.crew) return filled ? `${filled}/${total}` : '';   // nothing yet: no counter
   const people = (k) => String(data[k] || '').split(',').filter(x => x.trim()).length;
   const n = group.cells.reduce((sum, c) => sum + people(c.key), 0);
-  return n ? String(n) : '—';
+  return n ? String(n) : '';
 }
 
 function renderSummary(group, data) {
@@ -643,7 +567,6 @@ function wire(root) {
   root.querySelectorAll('[data-toggle]').forEach(btn => {
     btn.addEventListener('click', (e) => {
       e.preventDefault();
-      if (editMode) return;              // heads are drag rows while editing
       const id = btn.dataset.toggle;
       if (ALWAYS_OPEN.has(id)) return;
       if (opened.has(id)) opened.delete(id);

@@ -408,7 +408,7 @@ test('what’s new shows once, not on a fresh install', async () => {
 test('defaults: bottom bar and apps', async () => {
   localStorage.clear();
   const tb = await import(M + 'tabbar.js?v354');
-  assert.deepEqual(tb.get(), ['brief', 'air', 'pa', 'asu', 'notes', 'apps']);
+  assert.deepEqual(tb.get(), ['brief', 'air', 'pa', 'asu', 'notes', 'ride']);
   const la = await import(M + 'launcher.js?v354');
   la.seed();
   assert.deepEqual(la.list().map(a => a.name), ['Update all', 'Onboard Performance Tool', 'AvioBook Flight', 'FliteDeck Pro']);
@@ -1088,4 +1088,32 @@ test('a flight finds its rides both ways', async () => {
   assert.deepEqual(ids(2), [['e'], []]);
   for (const side of ['t3', 'home']) { const x = ride('m', slotTime(trips[0], side), side); assert.equal(tripRides([x], trips, 0)[side].length, 1); }
   assert.ok(matches(driverText({ name: 'ישראל ישראלי', no: '159' }), 'ישראלי 159'));
+});
+
+// v443 — Ride instead of Apps by default; what each page shows.
+test('bottom bar default has Ride, and a chosen bar stays', async () => {
+  const tb = await import('../flight-card-pwa/modules/tabbar.js');
+  for (const k of ['fc.tabbar', 'fc.tabbarV', 'fc.tabbarHidden']) localStorage.removeItem(k);
+  assert.deepEqual(tb.get(), ['brief', 'air', 'pa', 'asu', 'notes', 'ride']);
+  localStorage.setItem('fc.tabbar', JSON.stringify(['brief', 'air', 'pa', 'asu', 'notes', 'apps']));
+  assert.ok(tb.get().includes('ride'));                       // the old default, never chosen
+  tb.set(['brief', 'air', 'pa', 'asu', 'notes', 'apps']);
+  assert.ok(tb.get().includes('apps'));                       // chosen now: kept
+  tb.set(['brief', 'logbook']);
+  assert.deepEqual(tb.get(), ['brief', 'logbook']);
+  tb.reset();
+});
+test('pages: a part switched off stays off, others untouched', async () => {
+  const pg = await import('../flight-card-pwa/modules/pages.js');
+  const cls = new Set(), body = { classList: { toggle: (c, on) => (on ? cls.add(c) : cls.delete(c)) } };
+  localStorage.removeItem('fc.altView'); localStorage.removeItem('fc.pages.off');
+  globalThis.document ??= {}; const was = document.body; document.body = body;
+  pg.set('history', false); pg.set('altview', false); pg.set('nonsense', false);
+  assert.deepEqual(pg.off(), ['history', 'altview']);
+  assert.ok(cls.has('off-history') && !cls.has('off-ready'));
+  assert.equal(localStorage.getItem('fc.altView'), '0');      // the side view's own setting
+  pg.set('history', true);
+  assert.deepEqual(pg.off(), ['altview']);
+  pg.reset(); assert.deepEqual(pg.off(), []); assert.equal(cls.size, 0);
+  document.body = was;
 });
