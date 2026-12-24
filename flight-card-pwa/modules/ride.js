@@ -12,9 +12,9 @@
 // goes there): the link, the home address, and every driver met with the
 // pilot's stars, note, blacklist and the rides together.
 
-import { WORKER_BASE } from './proxy.js?v=440';
-import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=440';
-import { lt as puLt } from './pickup-alarm.js?v=440';
+import { WORKER_BASE } from './proxy.js?v=441';
+import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=441';
+import { lt as puLt } from './pickup-alarm.js?v=441';
 
 const K = { link: 'fc.ride.link', home: 'fc.ride.home', drivers: 'fc.ride.drivers', dir: 'fc.ride.dir', setup: 'fc.ride.setup', traffic: 'fc.ride.tomtom', src: 'fc.ride.src', gkey: 'fc.ride.gkey' };
 // To the airport the crew taxi drops you at El Al Building 1 (אל על מבנה 1,
@@ -604,7 +604,10 @@ export async function googleRoutes(from, to, key, dep = 0) {
   let r = await ask('TRAFFIC_AWARE_OPTIMAL');
   if (r.status === 400) r = await ask('TRAFFIC_AWARE');
   if (!r.ok) { trafficErr = `Google ${r.status}`; return null; }
-  const rs = (await r.json()).routes || [];
+  return fromGoogle(await r.json());
+}
+function fromGoogle(j) {
+  const rs = j.routes || [];
   if (!rs.length) return null;
   trafficErr = null;
   return rs.map(rt => {
@@ -613,11 +616,22 @@ export async function googleRoutes(from, to, key, dep = 0) {
       via: rt.description || '', line: decodePolyline(rt.polyline?.encodedPolyline || '') };
   });
 }
+// For everyone, no key on the device: the worker asks Google with the shared
+// key (worker groutes.js), inside a daily limit. 'off' = not set up there.
+let sharedOff = false;
+async function sharedRoutes(from, to, dep) {
+  const r = await fetch(`${WORKER_BASE}/groutes`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ from: [from.lat, from.lng], to: [to.lat, to.lng], dep: dep || 0 }) });
+  sharedOff = r.status === 503;
+  if (!r.ok) { trafficErr = r.status === 429 ? 'daily limit reached' : `Google ${r.status}`; return null; }
+  return fromGoogle(await r.json());
+}
 const onGoogle = () => get(K.src, 'google') !== 'map';
 async function routeOptions(from, to, dep) {
   // On Google: Google's own times. On Map: the map's (TomTom's live traffic
   // with a key, else the usual traffic for the hour).
-  const gk = onGoogle() ? googleKey() : '';
+  if (onGoogle()) { try { const g = await sharedRoutes(from, to, dep); if (g) return g; } catch { trafficErr = 'offline'; } }
+  const gk = onGoogle() && sharedOff ? googleKey() : '';
   if (gk) { try { const g = await googleRoutes(from, to, gk, dep); if (g) return g; } catch { trafficErr = 'offline'; } }
   const key = trafficKey();
   if (key) {
@@ -645,7 +659,7 @@ async function routeOptions(from, to, dep) {
 // minutes earlier or later, or it's stale.
 async function leg(cur, from, to, maxAge, dep = 0) {
   const k = `${onGoogle() ? 'g' : 'm'}|${to.lat.toFixed(4)},${to.lng.toFixed(4)}`;
-  if (cur && cur.to === k && Date.now() - cur.at < maxAge && km(cur.from, from) < 0.3 && Math.abs((cur.dep || 0) - dep) < 600000) return cur;
+  if (cur && cur.to === k && Date.now() - cur.at < maxAge && km(cur.from, from) < (onGoogle() ? 4 : 0.3) && Math.abs((cur.dep || 0) - dep) < 600000) return cur;
   try {
     const opts = await routeOptions(from, to, dep);
     if (opts.length) return { opts: opts.sort((x, y) => x.s - y.s), at: Date.now(), from, to: k, dep, sel: cur?.to === k ? Math.min(cur.sel || 0, opts.length - 1) : 0 };
@@ -678,15 +692,17 @@ async function paintLive1() {
   const bFrom = inCar ? (pos || me) : pu;
   const eta = $('ride-eta');
   // Routes (A every minute while the taxi moves, B every 5 min, or 1 min in the car).
-  route = !inCar && pos && pu ? await leg(route, pos, pu, 60000) : null;
+  route = !inCar && pos && pu ? await leg(route, pos, pu, onGoogle() ? 180000 : 60000) : null;
   const A = route?.opts[0] || null, tA = timed(A, Date.now());
+  // Counted from when it was asked: Google is asked every 3 min, not every look.
+  if (tA) tA.t = Math.max(60, tA.t - (Date.now() - route.at) / 1000);
   // The roster's pickup for this direction (Israel time). The trip starts
   // when the taxi gets there, else at that pickup, else now.
   const rpu = direction() === 'home' ? ctx.pickupHome : ctx.pickup;
   const pickAt = tA ? Date.now() + tA.t * 1000 : 0;
   const atRoster = !inCar && !tA && rpu > Date.now() && rpu < Date.now() + 18 * 3600e3;
   const leaves = inCar ? 0 : tA ? pickAt + 120000 : atRoster ? rpu : 0;
-  onward = bFrom && ds ? await leg(onward, bFrom, ds, inCar ? 60000 : googleKey() ? 120000 : 300000, leaves) : null;
+  onward = bFrom && ds ? await leg(onward, bFrom, ds, onGoogle() ? (inCar ? 180000 : 600000) : inCar ? 60000 : 300000, leaves) : null;
   const B = onward ? onward.opts[onward.sel] : null;
 
   if (map && L) {
@@ -750,7 +766,7 @@ async function paintLive1() {
   const from = direction() === 'home' ? 'Terminal 3' : getHome() ? 'home' : 'here';
   const now = Date.now();
   // Times with traffic: the taxi's way from now, the trip from when it starts.
-  const startB = leaves || now;
+  const startB = leaves || (inCar && onward ? onward.at : now);
   const opts = (onward?.opts || []).map(o => timed(o, startB));
   const tB = onward ? opts[onward.sel] : null;
   const fastest = opts.length ? Math.min(...opts.map(o => o.t)) : 0;
@@ -768,7 +784,7 @@ async function paintLive1() {
     else if (!bFrom) html = `${puCell ? `<div class="rv-cells">${puCell}</div>` : ''}<div class="rv-sum-empty">Waiting for your location…</div>`;
     else {
       const src = tB?.src === 'google' ? 'Google' : onGoogle() ? 'not Google' : 'Map';
-      if (tB) html += `<div class="rv-cells">${puCell}${cell('ETA', hm(startB + tB.t * 1000), spare(startB + tB.t * 1000) || (leaves || inCar ? `at ${where}` : 'if you leave now'), 'is-at')}${cell(inCar ? 'To go' : 'Drive', mins(tB.t), `${tB.km.toFixed(tB.km < 10 ? 1 : 0)} km · ${src}`)}</div>`;
+      if (tB) html += `<div class="rv-cells">${puCell}${cell('ETA', hm(startB + tB.t * 1000), spare(startB + tB.t * 1000) || (leaves || inCar ? `at ${where}` : 'if you leave now'), 'is-at')}${cell(inCar ? 'To go' : 'Drive', mins(inCar ? Math.max(60, tB.t - (now - startB) / 1000) : tB.t), `${tB.km.toFixed(tB.km < 10 ? 1 : 0)} km · ${src}`)}</div>`;
       else if (puCell) html += `<div class="rv-cells">${puCell}</div>`;
       const away = pos ? taxiAway(pos) : null;
       const taxi = inCar ? `<b>In the taxi</b><span class="muted">${away != null ? `${dist(away)} to ${where}` : `on the way to ${where}`}</span>`
@@ -777,9 +793,9 @@ async function paintLive1() {
         : `<b>Taxi not on the way yet</b>`;
       const on = !!last?.active;
       html += `<div class="rv-sum-taxi"><span class="rv-sum-car">${taxiSvg(on)}${on ? `<b class="rv-taxi-n">${riders()}</b>` : ''}</span>${taxi}</div>`;
-      if (onGoogle() && !googleKey()) html += `<div class="rv-sum-note rv-key"><span>Google's time and the live taxi on its map need your Google key. Copy it, then:</span><button type="button" data-ride-addkey>Paste key</button></div>`;
+      if (onGoogle() && trafficErr === 'daily limit reached') html += `<div class="rv-eta-warn">Google's daily limit is reached — usual traffic until tomorrow</div>`;
       else if ((onGoogle() || trafficKey()) && trafficErr && !(tB?.kind === 'live')) html += `<div class="rv-eta-warn">${onGoogle() ? 'Google' : 'Live traffic'} didn't answer (${esc(String(trafficErr))}) — usual traffic for the hour</div>`;
-      else if (tB?.src === 'google' && gmapState === 'no') html += `<div class="rv-sum-note">To see the taxi on Google's map, switch on “Maps JavaScript API” for your key.</div>`;
+      else if (tB?.src === 'google' && gmapState === 'no') html += `<div class="rv-sum-note">The live taxi isn't available on Google's map right now. Switch to Map to see it.</div>`;
     }
     eta.innerHTML = html;
   }
@@ -837,13 +853,17 @@ function gmapFail() {
   gmapState = 'no'; gmap = null; gly = {}; $('ride-gmap')?.replaceChildren(); embedKey = '';
   if (isOpen()) paintLive();
 }
-function loadGmap() {
-  if (gmapState || !googleKey() || navigator.onLine === false) return;
+async function loadGmap() {
+  if (gmapState || navigator.onLine === false) return;
   gmapState = 'loading';
+  let key = '';
+  try { key = (await (await fetch(`${WORKER_BASE}/gmapkey`)).json()).key || ''; } catch {}
+  key ||= googleKey();
+  if (!key) { gmapState = 'none'; return; }
   window.gm_authFailure = gmapFail;
   window.__rvGmap = () => { if (gmapState === 'loading') { gmapState = 'on'; if (isOpen()) paintLive(); } };
   const s = document.createElement('script');
-  s.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(googleKey())}&v=weekly&loading=async&callback=__rvGmap`;
+  s.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&v=weekly&loading=async&callback=__rvGmap`;
   s.async = true;
   s.onerror = () => { gmapState = ''; s.remove(); };
   document.head.appendChild(s);
@@ -945,13 +965,6 @@ function wire() {
       return;
     }
     if (t.dataset.rideOpt != null && onward) { onward.sel = +t.dataset.rideOpt; paintLive(); return; }
-    if (t.hasAttribute('data-ride-addkey')) {
-      let v = '';
-      try { v = (await navigator.clipboard.readText()).trim(); } catch {}
-      if (!/^[\w-]{30,60}$/.test(v)) { toast('No key copied — copy it first, or paste it in Settings → Ride'); return; }
-      put(K.gkey, v); if (gmapState === 'no') gmapState = '';
-      route = null; onward = null; trafficErr = null; embedKey = ''; toast('Google key saved'); paint(); return;
-    }
     if (t.dataset.rideSrc) { trafficErr = null; put(K.src, t.dataset.rideSrc); embedKey = ''; paintEmbed(embedPts); paintLive(); if (t.dataset.rideSrc === 'map' && map) setTimeout(() => { map.invalidateSize(); paintLive(); }, 60); return; }
     if (t.hasAttribute('data-ride-full')) { fullMap(!$('ride-mapwrap').classList.contains('is-full')); return; }
     if (t.hasAttribute('data-ride-paste')) {
@@ -1036,10 +1049,10 @@ export function paintSettings() {
     <label class="muted small" for="ride-set-home">Home address, for the way back</label>
     <input id="ride-set-home" class="cal-url" type="text" value="${esc(h?.label || '')}" placeholder="Street, number, city" autocomplete="street-address" />
     <p class="muted small" id="ride-set-msg">${h ? `Saved: ${esc(h.label)}` : 'Not set'}</p>
-    <label class="muted small" for="ride-set-gkey">Google routes — your Google Maps key (Routes API)</label>
-    <input id="ride-set-gkey" class="cal-url" type="text" value="${esc(googleKey())}" placeholder="Paste the key from your Google Cloud project" autocomplete="off" autocapitalize="off" spellcheck="false" />
-    <p class="muted small">${googleKey() ? 'Times and route choices come from Google, the same as its map. The key stays on this iPad (and in your backup); routes go straight to Google.' : 'With it, the times and route choices are Google\'s own, with live traffic.'}</p>
-    <label class="muted small" for="ride-set-traffic">Or live traffic from TomTom — your own free key (optional)</label>
+    <p class="muted small">Google's times and the live taxi on its map work by themselves, with nothing to set up. Your pickup and destination pass through Flight Card's server to Google and aren't kept there.</p>
+    ${googleKey() ? `<label class="muted small" for="ride-set-gkey">Your own Google key (only used if the shared one is off — you can clear it)</label>
+    <input id="ride-set-gkey" class="cal-url" type="text" value="${esc(googleKey())}" autocomplete="off" autocapitalize="off" spellcheck="false" />` : ''}
+    <label class="muted small" for="ride-set-traffic">Live traffic on Map from TomTom — your own free key (optional)</label>
     <input id="ride-set-traffic" class="cal-url" type="text" value="${esc(trafficKey())}" placeholder="Paste the key from developer.tomtom.com" autocomplete="off" autocapitalize="off" spellcheck="false" />
     <p class="muted small">${trafficKey() ? 'Times and road colours include live traffic. The key stays on this iPad (and in your backup); routes go straight to TomTom.' : 'Without a key, times use normal road speeds; Waze and Google Maps still show live traffic.'}</p>
     <div class="settings-row-btns">
@@ -1051,7 +1064,7 @@ export function paintSettings() {
     if (v && !/^https:\/\/webapps\.appbyweb\.net\/.+[?&]k=/.test(v)) { toast('That isn\'t a ride link'); return; }
     setLink(v);
     put(K.traffic, $('ride-set-traffic').value.trim());
-    { const gk = $('ride-set-gkey').value.trim(); if (gk !== googleKey()) { put(K.gkey, gk); if (gmapState === 'no') gmapState = ''; } }
+    { const gk = $('ride-set-gkey')?.value.trim() ?? googleKey(); if (gk !== googleKey()) { put(K.gkey, gk); if (gmapState === 'no' || gmapState === 'none') gmapState = ''; } }
     route = null; onward = null; trafficErr = null;
     if (map && lyr.flow) { map.removeLayer(lyr.flow); delete lyr.flow; }
     const addr = $('ride-set-home').value.trim();
