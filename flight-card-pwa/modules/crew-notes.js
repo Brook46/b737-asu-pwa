@@ -8,9 +8,9 @@
 // they follow them onto every flight; the Brief tints the name with the
 // colour. Changes go out as `fc:crew-changed` for the Brief to repaint.
 
-import * as storage from './storage.js?v=443';
-import { CREW_COLORS, crewColor } from './crew.js?v=443';
-import { showOverlay, hideOverlay, raiseOverlay } from './ui.js?v=443';
+import * as storage from './storage.js?v=444';
+import { CREW_COLORS, crewColor } from './crew.js?v=444';
+import { showOverlay, hideOverlay, raiseOverlay } from './ui.js?v=444';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c =>
@@ -64,7 +64,7 @@ function paintLegend() {
 
 // The crew of the flight on the Brief: its names carry a note button.
 function flightCrew() {
-  return [...new Set([...document.querySelectorAll('.crew-note-add[data-crew-name]')].map(b => b.dataset.crewName).filter(Boolean))];
+  return [...new Set([...document.querySelectorAll('.crew-cell[data-crew-name]')].map(b => b.dataset.crewName).filter(Boolean))];
 }
 const match = (p) => {
   const q = query.trim().toLowerCase();

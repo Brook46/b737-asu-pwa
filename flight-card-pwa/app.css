@@ -648,11 +648,6 @@ body.is-past-leg #card-data {
 
 /* Crew cells render the name input + action chips in a single row so the
    chips sit at the right edge level with the name. */
-.crew-row {
-  display: flex; align-items: center; gap: 8px;
-  width: 100%;
-}
-.crew-row input { flex: 1; min-width: 0; }
 .crew-chips {
   display: flex; gap: 4px;
   flex-shrink: 0;
@@ -3990,11 +3985,6 @@ body[data-phase="air"] #ready-line { display: none; }
 :is(#route-overlay.is-docked .route-sheet, .route-sheet.is-full) #route-label { display: none; }
 :is(#route-overlay.is-docked .route-sheet, .route-sheet.is-full) #route-sub { grid-column: 1; grid-row: 1; align-self: center; margin: 0 2px; }
 :is(#route-overlay.is-docked .route-sheet, .route-sheet.is-full) #route-body { grid-column: 1 / -1; min-width: 0; }
-@media (min-width: 600px) {
-  :is(#route-overlay.is-docked .route-sheet, .route-sheet.is-full) :is(.ri-ready:not(:empty), .ri-mapwx) {
-    display: inline-flex; vertical-align: middle; margin-right: 14px;
-  }
-}
 
 /* ---------- Checklist ---------- */
 .checklist-float {
@@ -6494,3 +6484,104 @@ body.off-ri-cpdlc #ri-cpdlc, body.off-ri-sig .ri-sig-list, body.off-ri-key .ri-s
 .data-group.collapsed .data-group-summary:empty { display: none; }
 .data-group-meta:empty { display: none; }
 #data-edit { width: auto; padding: 0 12px; font-size: 15px; }
+
+/* ---------- v444: tidier menus, crew card, one row above the map ---------- */
+/* ••• as tiles, four to a row: everything fits without scrolling. */
+.more-pop { display: flex; flex-direction: column; align-items: stretch; gap: 0; width: min(400px, calc(100vw - 24px)); padding: 6px 10px; }
+.more-pop .more-sec + .more-sec { margin-top: 0; border-top: 0; padding-top: 0; }
+.more-grp { padding: 8px 4px 5px; font-size: 13px; letter-spacing: 0; text-transform: none; }
+.more-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.more-tiles .more-item {
+  position: relative; flex-direction: column; justify-content: center; gap: 5px; min-height: 64px; padding: 8px 2px;
+  border: 0; border-radius: 12px; background: var(--bg-sunk); font-size: 12px; font-weight: 500; line-height: 1.2; text-align: center;
+}
+.more-tiles .more-item[hidden] { display: none; }
+.more-tiles .more-item svg { width: 23px; height: 23px; }
+.more-tiles .more-item > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.more-tiles .more-item:active { background: var(--accent-soft); }
+.more-tiles .more-item.has-dot::after { top: 8px; right: 8px; transform: none; }
+.more-pop .more-theme { padding: 8px 0 2px; border: 0; }
+.more-pop .theme-switch { display: flex; width: 100%; margin: 0; }
+.more-pop .theme-switch .vs-btn { flex: 1; min-height: 34px; padding: 6px 2px; }
+.more-theme-lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.more-item.is-row { justify-content: center; gap: 8px; margin-top: 8px; border: 0; border-top: .5px solid var(--line); font-size: 14px; }
+
+/* A person's box is one button. */
+button.crew-cell {
+  -webkit-appearance: none; appearance: none; width: 100%; min-height: 50px; cursor: pointer; text-align: start; color: var(--fg); font: inherit;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-rows: auto auto; align-items: center; column-gap: 10px;
+}
+.crew-cell > .lbl { grid-column: 1; grid-row: 1; }
+.crew-name { grid-column: 1; grid-row: 2; font-size: 18px; font-weight: 600; letter-spacing: -.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+.crew-note-tag { grid-column: 2; grid-row: 1 / -1; padding: 3px 9px; border-radius: 8px; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 600; }
+.crew-go { grid-column: 3; grid-row: 1 / -1; color: var(--fg-mute); }
+button.crew-cell:active { background: var(--accent-soft); }
+.has-crew-color .crew-name { color: var(--crew-c); }
+.overlay > .crewcard-sheet { max-width: 420px; align-self: center; }
+.cc-sub { margin: -6px 0 10px; font-size: 13px; color: var(--fg-mute); }
+.cc-form { display: flex; flex-direction: column; gap: 10px; }
+.cc-form label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--fg-mute); }
+.cc-form input { min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg-sunk); color: var(--fg); font: inherit; font-size: 16px; }
+.cc-btns { display: flex; justify-content: space-between; gap: 10px; margin-top: 4px; }
+.cc-rm { color: var(--danger); }
+
+/* Flight: its few times on one row. */
+.data-group[data-group="g-flt"] .data-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+/* After landing, one row (two on a phone). */
+.landed { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 8px 8px 8px 14px; }
+.landed-h { flex: 1 1 180px; min-width: 0; }
+.landed-row { flex-wrap: nowrap; gap: 12px; }
+.landed-row label { flex-direction: row; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; text-transform: none; letter-spacing: 0; }
+.landed-row input { width: 4.4em; text-align: center; }
+.landed-blk { white-space: nowrap; }
+.landed-x { order: 1; flex: none; background: transparent; color: var(--fg-mute); }
+@media (max-width: 700px) {
+  .landed-x { order: 0; }
+  .landed-row { flex: 1 1 100%; min-width: 0; justify-content: space-between; gap: 5px; padding-right: 6px; }
+  .landed-row label { gap: 4px; }
+  .landed-row input { width: 3.5em; padding: 6px 2px; font-size: 16px; }
+  .landed-blk { font-size: 13px; }
+  .landed-row .btn { padding: 0 10px; font-size: 15px; }
+}
+
+/* In flight: CPDLC, weather, Route and Saved on one row; the map gets the rest. */
+.route-sheet > .pad-head { order: -2; }
+.route-sheet > #route-sub { order: -1; }
+.ri-mapwx { position: relative; flex: none; flex-wrap: nowrap; gap: 5px; margin: 0; min-height: 40px; padding: 0 0 0 11px; border-radius: 10px; background: var(--bg-sunk); font-size: 13px; }
+.ri-mapwx select {
+  -webkit-appearance: none; appearance: none; align-self: stretch; border: 0; padding: 0 24px 0 0; background: transparent; color: var(--accent);
+  font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; field-sizing: content;
+}
+.ri-mapwx::after { content: ""; position: absolute; right: 11px; top: 50%; width: 6px; height: 6px; margin-top: -5px; border: solid var(--accent); border-width: 0 1.7px 1.7px 0; transform: rotate(45deg); pointer-events: none; }
+#route-refresh.is-saved { color: var(--good); }
+.ri-st-sub { display: none; }
+:is(#route-overlay.is-docked .route-sheet, .route-sheet.is-full) .ri-st-sub { display: inline; }
+:is(#route-overlay.is-docked .route-sheet, .route-sheet.is-full) > .ri-cpdlc { grid-column: 1; grid-row: 1; align-self: center; margin: 0; min-width: 0; }
+:is(#route-overlay.is-docked .route-sheet, .route-sheet.is-full) .ri-cpdlc-bar { height: 40px; }
+body:not(.off-ri-cpdlc) :is(#route-overlay.is-docked .route-sheet, .route-sheet.is-full) > .ri-cpdlc:not([hidden]) ~ #route-sub { display: none; }
+@media (max-width: 900px) {
+  :is(#route-overlay.is-docked .route-sheet, .route-sheet.is-full) > .pad-head { grid-column: 1 / -1; justify-content: flex-end; gap: 8px; }
+  :is(#route-overlay.is-docked .route-sheet, .route-sheet.is-full) > .pad-head .ri-mapwx { margin-right: auto; }
+  :is(#route-overlay.is-docked .route-sheet, .route-sheet.is-full) > :is(.ri-cpdlc, #route-sub) { grid-column: 1 / -1; grid-row: 2; }
+  :is(#route-overlay.is-docked .route-sheet, .route-sheet.is-full) .ri-cpdlc-bar { height: 32px; }
+}
+@media (max-width: 600px) { #route-label { display: none; } .ri-mapwx > span { display: none; } .route-sheet .pad-head .btn:not(.icon-btn) { padding: 0 11px; } }
+
+/* Every window: the same title, width and top edge, so ✕ is always in one place. */
+.pad-label { font-size: 18px; font-weight: 700; letter-spacing: -.01em; text-transform: none; color: var(--fg); min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.overlay > .ocr-sheet > .pad-head { flex: none; min-height: 40px; }
+.overlay > :is(.pa-sheet, .mynotes-sheet, .settings-sheet, .pay-sheet, .logbook-sheet, .analytics-sheet, .crewnotes-sheet, .crewlog-sheet, .export-sheet, .wx-sheet, .apps-sheet, .ride-sheet, .ftl-sheet, .duty-sheet) { align-self: flex-start; }
+.overlay > :is(.settings-sheet, .pay-sheet, .logbook-sheet, .analytics-sheet, .crewnotes-sheet, .crewlog-sheet, .export-sheet, .apps-sheet, .ride-sheet, .ftl-sheet, .duty-sheet) { max-width: 720px; padding-top: 12px; padding-left: 12px; padding-right: 12px; }
+
+/* CTOT ↗ and bell: a finger-sized area around the same small marks. */
+.hdr-ctot button { position: relative; }
+.hdr-ctot button#hdr-ctot-fa { padding: 0 7px; }
+.hdr-ctot-bell { min-width: 30px; }
+.hdr-ctot button::before { content: ""; position: absolute; inset: -11px -2px; }
+.hdr-ctot #hdr-ctot-fa::before { left: -10px; }
+.hdr-ctot #hdr-ctot-bell::before { right: -12px; }
+@media (max-width: 600px) {
+  .ri-cpdlc-side.is-next { flex: none; }
+  .ri-cpdlc-side.is-now { flex: 0 1 auto; }
+}

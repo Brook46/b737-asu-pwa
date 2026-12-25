@@ -8,16 +8,16 @@
 // before departure until arrival (autoUpdate, called on the app's 10-minute
 // tick) — so whatever was last fetched is on the device for the flight.
 
-import * as storage from './storage.js?v=443';
-import * as ri from './route-info.js?v=443';
-import { legTs, nearestHm, legPlanActual } from './dates.js?v=443';
-import * as wxm from './wx.js?v=443';
-import * as nb from './notam-brief.js?v=443';
-import { toast, showOverlay, hideOverlay, raiseOverlay } from './ui.js?v=443';
-import * as plan from './plan-route.js?v=443';
-import * as ely from './ely-traffic.js?v=443';
-import * as al from './altn.js?v=443';
-import * as spoof from './spoof.js?v=443';
+import * as storage from './storage.js?v=444';
+import * as ri from './route-info.js?v=444';
+import { legTs, nearestHm, legPlanActual } from './dates.js?v=444';
+import * as wxm from './wx.js?v=444';
+import * as nb from './notam-brief.js?v=444';
+import { toast, showOverlay, hideOverlay, raiseOverlay } from './ui.js?v=444';
+import * as plan from './plan-route.js?v=444';
+import * as ely from './ely-traffic.js?v=444';
+import * as al from './altn.js?v=444';
+import * as spoof from './spoof.js?v=444';
 
 const FRESH_MS = 15 * 60 * 1000;
 const H = 3600000;
@@ -113,7 +113,7 @@ let avoidMod = null;
 const avoidMemo = new Map();
 async function avoidFor(a, b, keep) {
   try {
-    avoidMod ||= await import('./avoid.js?v=443');
+    avoidMod ||= await import('./avoid.js?v=444');
     const k = `${a.lat.toFixed(2)},${a.lon.toFixed(2)}>${b.lat.toFixed(2)},${b.lon.toFixed(2)}`;
     if (avoidMemo.has(k)) return avoidMemo.get(k);
     const r = avoidMod.avoidRoute(a, b);
@@ -551,10 +551,8 @@ function restyleStations() {
 }
 // The switch, and one line saying exactly what the plots are.
 function paintMapWx() {
-  document.querySelectorAll('[data-ri-mapwx]').forEach(b => {
-    const on = b.dataset.riMapwx === mapWx;
-    b.classList.toggle('is-on', on); b.setAttribute('aria-selected', String(on));
-  });
+  const sel = $('ri-mapwx-sel');
+  if (sel) sel.value = mapWx;
   const note = $('ri-mapwx-note');
   if (!note || !state || !mapGeom || !mapGeom.pins) return;
   const drawn = mapGeom.pins.map(p => state.model.pool.find(x => x.ap.icao === p.icao)).filter(c => c && !c.r.excluded);
@@ -1583,24 +1581,17 @@ async function paint(model, showAll = false) {
   $('route-sub').textContent = `${fl}${model.A.iata || model.A.icao} → ${model.B.iata || model.B.icao} · ${Math.round(model.route.total).toLocaleString('en-US')} nm · take-off ≈ ${model.mode === 'browse' ? day(model.tm.takeoff) : ''}${hm(model.tm.takeoff)}`;
   $('route-body').innerHTML = `
     <div id="ri-plan-slot"></div>
-    <div id="ri-ready" class="ri-ready"></div>
     ${model.gaps.length ? `<div class="ri-gap">No airport within an hour: ${model.gaps.map(g =>
       `${hm(model.tm.etaAt(g.from))}–${hm(model.tm.etaAt(g.to))}`).join(', ')}</div>` : ''}
-    <div class="ri-mapwx"><span>Map weather</span>
-      <div class="view-switch" role="tablist" aria-label="Weather on the map">
-        <button type="button" class="vs-btn" role="tab" data-ri-mapwx="auto">Auto</button>
-        <button type="button" class="vs-btn" role="tab" data-ri-mapwx="metar">Now · METAR</button>
-        <button type="button" class="vs-btn" role="tab" data-ri-mapwx="taf">At ETA · TAF</button>
-      </div></div>
-    <div id="ri-cpdlc" class="ri-cpdlc" hidden></div>
     <div id="ri-spoof" class="ri-spoof" hidden></div>
     <div id="ri-prof" class="ri-prof" hidden></div>
     <div id="ri-map-slot" class="ri-map-wrap"></div>
     <div id="ri-mapwx-note" class="ri-map-src ri-mapwx-note"></div>
     <div id="ri-card-slot"></div>
     ${sigListHtml(model)}
+    <div id="ri-ready" class="ri-ready"></div>
     <div class="ri-status">
-      Weather ${model.hasWx ? 'fetched ' + ago(model.fetchedAt) : 'not fetched yet'} ·
+      <span class="ri-st-sub">${esc($('route-sub').textContent)} · </span>Weather ${model.hasWx ? 'fetched ' + ago(model.fetchedAt) : 'not fetched yet'} ·
       NOTAMs ${model.notamsOff ? 'not checked' : model.notamsErr ? 'saved ' + ago(model.notamsAt) : 'checked'} ·
       within an hour (${ri.RADIUS_NM} nm) of the ${model.route.filed ? 'filed route' : model.route.gps ? `way flown, then GPS ${model.route.avoid ? 'on' : 'straight'} to ${esc(model.B.icao)} (${ago(model.route.gpsAt)})${model.route.avoid ? `, round ${esc(model.route.avoid.join(', '))}` : ''}` : model.route.avoid ? `great circle bent round ${esc(model.route.avoid.join(', '))} (no-fly airspace)` : 'great-circle route'}
       <button type="button" class="ri-plan-link" data-ri-plan="open">${model.route.filed ? 'Edit route' : 'Paste filed route'}</button>
@@ -1623,8 +1614,6 @@ async function paint(model, showAll = false) {
   viewAnim++; previewing = null;     // nothing left over from the map just replaced
   listKey = '';
   renderList();
-  // Once it's flying, what was saved before departure is settled: the map gets the row.
-  $('ri-ready')?.classList.toggle('is-past', docked() && Date.now() > model.tm.takeoff);
   // The rows above the map first: what's left of the height is the map's.
   await paintReady();
   await paintCpdlc(gpsFix).catch(() => {});
@@ -1708,6 +1697,15 @@ async function paintReady() {
   const n = c && c.wx ? (c.wx.metars || []).length : 0;
   const ageMin = c ? (Date.now() - c.at) / 60000 : Infinity;
   const wxOk = c && ageMin <= 60;
+  // The button above the map: ✓ Saved while the weather on the device is
+  // under an hour old, else Update. The details are in the chips below it.
+  const btn = $('route-refresh');
+  if (btn && !busy) {
+    const all = !!(wxOk && db);
+    btn.textContent = all ? '✓ Saved' : 'Update';
+    btn.classList.toggle('is-saved', all);
+    btn.title = c ? `Route weather saved ${ago(c.at)}. Tap to update` : 'Get the route weather';
+  }
   const item = (ok, txt, warn) => `<span class="rr-item ${ok ? 'ok' : warn ? 'warn' : 'no'}">${ok ? '✓' : warn ? '!' : '–'} ${esc(txt)}</span>`;
   el.innerHTML = `
     ${item(wxOk, c ? `Route weather ${ago(c.at)} · ${n} airports` : 'Route weather not saved', c && !wxOk)}
@@ -1748,7 +1746,7 @@ async function saveDiagrams(leg) {
   if (contextFor(leg, legTs(leg.dep_date, leg.dep_time, leg.dep_year)) !== 'plan') return;
   diagramsBusy = true;
   try {
-    const ad = await import('./atis-diagram.js?v=443');
+    const ad = await import('./atis-diagram.js?v=444');
     for (const ap of await endAirports(leg)) {
       if (ad.hasGeo(ap.icao)) continue;
       await ad.airportGeo(ap.icao, ap.lat, ap.lon).catch(() => null);
@@ -1774,7 +1772,7 @@ export async function readiness(leg) {
   }
   let noMap = [];
   try {
-    const ad = await import('./atis-diagram.js?v=443');
+    const ad = await import('./atis-diagram.js?v=444');
     noMap = (await endAirports(leg)).filter(ap => !ad.hasGeo(ap.icao)).map(ap => ap.icao);
   } catch {}
   return {
@@ -2379,7 +2377,7 @@ async function paintCpdlc(g) {
   const el = $('ri-cpdlc');
   if (!el) return;
   if (!state) { el.hidden = true; return; }
-  try { cpdlcMod ||= await import('./cpdlc.js?v=443'); } catch { el.hidden = true; return; }
+  try { cpdlcMod ||= await import('./cpdlc.js?v=444'); } catch { el.hidden = true; return; }
   const m = state.model, B = m.B;
   const air = !!(g && g.airborne);
   const tag = (id) => {
@@ -2463,7 +2461,7 @@ function spoofStatus(m, g, now = Date.now()) {
 async function paintSpoof(g) {
   const el = $('ri-spoof');
   if (!el || !state) return;
-  try { cpdlcMod ||= await import('./cpdlc.js?v=443'); } catch { return; }
+  try { cpdlcMod ||= await import('./cpdlc.js?v=444'); } catch { return; }
   const m = state.model, r = spoofStatus(m, g);
   let html = '', cls = '';
   if (r && r.st) {
@@ -2499,7 +2497,7 @@ async function paintSpoof(g) {
 // screen, or null when it isn't flying or no FIR is listed.
 export async function spoofNow(leg, g) {
   if (!spoof.active().length || !leg || !leg.dep || !leg.arr || !legIsNow(leg)) return null;
-  try { cpdlcMod ||= await import('./cpdlc.js?v=443'); } catch { return null; }
+  try { cpdlcMod ||= await import('./cpdlc.js?v=444'); } catch { return null; }
   // With Route info open its own GPS fix is the fresher one.
   if (gpsFix && Date.now() - gpsFix.at < 90000) g = gpsFix;
   const r = spoofStatus(await nearModel(leg), g);
@@ -3319,6 +3317,7 @@ export async function open(legArg = null, { focus = '', keepDock = false } = {})
   if (!leg || !leg.dep || !leg.arr) { toast('Route info needs a leg with departure and destination'); return; }
   showOverlay('route-overlay');
   startGps();
+  $('ri-cpdlc').hidden = true;
   $('route-body').innerHTML = '<p class="muted small" style="padding:18px 4px;">Plotting the route…</p>';
   try {
     const cache = readCache(leg);
@@ -3360,7 +3359,7 @@ export async function refresh(announce = true) {
   }
   busy = true;
   const btn = $('route-refresh');
-  if (btn) { btn.disabled = true; btn.textContent = 'Updating…'; }
+  if (btn) { btn.disabled = true; btn.textContent = 'Updating…'; btn.classList.remove('is-saved'); }
   try {
     const model = await build(leg, { doFetch: true });
     if (!$('route-overlay').classList.contains('hidden')) {
@@ -3377,6 +3376,7 @@ export async function refresh(announce = true) {
   } finally {
     busy = false;
     if (btn) { btn.disabled = false; btn.textContent = 'Update'; }
+    paintReady().catch(() => {});
   }
 }
 
@@ -3462,6 +3462,7 @@ export function wire() {
   wired = true;
   $('route-close')?.addEventListener('click', closeRoute);
   $('route-refresh')?.addEventListener('click', () => refresh(true));
+  $('ri-mapwx-sel')?.addEventListener('change', (e) => setMapWx(e.target.value));
   $('route-plan')?.addEventListener('click', () => planAction($('ri-plan') ? 'close' : 'open'));
   // Full screen, remembered on this device — like the notes.
   const sheet = document.querySelector('.route-sheet');
@@ -3471,6 +3472,7 @@ export function wire() {
   new ResizeObserver(() => { clearTimeout(fitT); fitT = setTimeout(refit, 120); }).observe(sheet);
   // The saved-for-offline line follows the connection.
   for (const ev of ['online', 'offline']) window.addEventListener(ev, () => { if (state) paintReady(); });
+  setInterval(() => { if (state && !document.hidden && !busy) paintReady().catch(() => {}); }, 60000);   // ✓ Saved runs out by itself
   // A pinch with one finger off the map would zoom the whole page instead.
   for (const ev of ['gesturestart', 'gesturechange']) {
     $('route-overlay')?.addEventListener(ev, (e) => { if (e.target.closest?.('.ri-map-wrap')) e.preventDefault(); }, { passive: false });
@@ -3545,8 +3547,6 @@ export function wire() {
     if (zb) { mapZoom(zb.dataset.riZoom); return; }
     const pk = e.target.closest('[data-ri-pick]');
     if (pk) { closePick(); openCard(pk.dataset.riPick, { fromMap: true }); return; }
-    const mw = e.target.closest('[data-ri-mapwx]');
-    if (mw) { setMapWx(mw.dataset.riMapwx); return; }
     if (e.target.closest('#ri-map')) return;          // taps on the map: wireZoom
     if (e.target.closest('[data-ri-notes]')) {
       const icao = e.target.closest('.ri-card')?.dataset.icao;
