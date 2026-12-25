@@ -16,8 +16,8 @@
 // Each fetch is cached for ~9 min so a 10-minute refresh tick gets a fresh
 // pull without thrashing the network on UI re-renders.
 
-import { lookup } from './airports.js?v=444';
-import { WORKER_BASE } from './proxy.js?v=444';
+import { lookup } from './airports.js?v=446';
+import { WORKER_BASE } from './proxy.js?v=446';
 
 // TAF proxy URL — shared with the calendar feature via modules/proxy.js.
 // When WORKER_BASE is null the TAF section falls back to the ↗
@@ -47,6 +47,7 @@ function withStored(icao, entry) {
   return out;
 }
 
+export async function icaoOf(code) { if (!toIcao(code)) await codesReady(); return toIcao(code) || ''; }
 function toIcao(code) {
   if (!code) return null;
   const ap = lookup(code);
@@ -60,7 +61,7 @@ function toIcao(code) {
 // that reads the weather synchronously (peekCachedWx) awaits this first.
 let iataToIcao = null, codesLoad = null;
 export function codesReady() {
-  codesLoad ||= import('./route-info.js?v=444').then(ri => ri.loadDb())
+  codesLoad ||= import('./route-info.js?v=446').then(ri => ri.loadDb())
     .then(db => { iataToIcao = db.byIata; })
     .catch(() => { codesLoad = null; });
   return codesLoad;

@@ -6585,3 +6585,8 @@ body:not(.off-ri-cpdlc) :is(#route-overlay.is-docked .route-sheet, .route-sheet.
   .ri-cpdlc-side.is-next { flex: none; }
   .ri-cpdlc-side.is-now { flex: 0 1 auto; }
 }
+
+/* From the clearance over ACARS, not typed: blue label, saying which time it
+   is (CTOT, or the TSAT / ADT when the clearance gave no CTOT). */
+.hdr-ctot.is-acars::before { content: attr(data-kind); color: var(--accent); }
+.hdr-ctot.is-other input::placeholder { color: var(--fg); opacity: 1; }
