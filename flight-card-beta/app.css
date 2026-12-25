@@ -6585,3 +6585,6 @@ body:not(.off-ri-cpdlc) :is(#route-overlay.is-docked .route-sheet, .route-sheet.
   .ri-cpdlc-side.is-next { flex: none; }
   .ri-cpdlc-side.is-now { flex: 0 1 auto; }
 }
+
+/* v445: this CTOT came from the clearance over ACARS, not typed. */
+.hdr-ctot.is-acars::before { content: "ACARS"; color: var(--accent); }

@@ -1133,3 +1133,27 @@ test('crew card: one deadhead renamed or taken off', async () => {
   assert.equal(replaceDh('A ONE, B TWO, C THREE', 1, 'NEW'), 'A ONE, NEW, C THREE');
   assert.equal(replaceDh('A ONE, B TWO', 0, ''), 'B TWO');
 });
+
+// v445 — CTOT out of the flight's own ACARS clearance (made-up flights, real format).
+test('CTOT from the ACARS clearance', async () => {
+  const { parseCtot, decide } = await import('../flight-card-pwa/modules/ctot.js');
+  const std = Date.UTC(2026, 11, 25, 8, 20), q = { flight: '999', dep: 'EHAM', std };
+  const msg = (at, tail, cs = 'ELY999') => ({ timestamp: at, text: `/SPLCDYA.DC1/CLD 0812 261225 EHAM PDC\r\n 546\r\n${cs} CLRD TO LLBG OFF\r\n 18L VIA REND3E\r\n${tail}` });
+  const a = msg('2026-12-25T08:12:49Z', 'CTOT 0838-CLRD FL060\r\nMON. 121.655');
+  assert.equal(parseCtot([a], q).hhmm, '08:38');
+  assert.equal(parseCtot([a], { ...q, dep: 'LFPG' }), null);
+  assert.equal(parseCtot([a], { ...q, flight: '99' }), null);
+  assert.equal(parseCtot([msg('2026-12-24T08:12:49Z', 'CTOT 0838')], q), null);            // yesterday's
+  assert.equal(parseCtot([msg('2026-12-25T08:12:49Z', 'ACCORDING EOBT/CTOT0324')], q), null);  // check code
+  assert.equal(parseCtot([msg('2026-12-25T08:12:49Z', 'CTOT 08389D61')], q).hhmm, '08:38');  // time + check code
+  const b = msg('2026-12-25T08:30:00Z', 'CTOT 0905 ATIS S');
+  assert.equal(parseCtot([a, b], q).hhmm, '09:05');                                      // the newest
+  assert.equal(parseCtot([a, msg('2026-12-25T08:31:00Z', 'NO SLOT')], q), null);         // re-cleared without one
+  const n = parseCtot([msg('2026-12-25T23:50:00Z', 'CTOT 0010')], { ...q, std: Date.UTC(2026, 11, 25, 23, 55) });
+  assert.equal(n.ts, Date.UTC(2026, 11, 26, 0, 10));
+  const f = { hhmm: '08:38' };
+  assert.equal(decide(f, '', null), 'fill');
+  assert.equal(decide(f, '08:30', null), 'tell');                                         // typed stays
+  assert.equal(decide(f, '08:30', { hhmm: '08:30', filled: true }), 'fill');              // the app's own, revised
+  assert.equal(decide(f, '', { hhmm: '08:38', filled: true }), '');                       // cleared by the pilot
+});
