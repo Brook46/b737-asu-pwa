@@ -7,6 +7,17 @@
 
 export const TOURS = [
   {
+    id: 'tidy-1',
+    steps: [
+      { sel: '#more-menu > summary', title: 'The menu, all on one screen',
+        text: 'Tiles instead of a list. App is still on top; Reload is at the bottom.' },
+      { sel: '.crew-cell', title: 'Tap a name',
+        text: 'Note, WhatsApp, your flights together and Edit are in one card. "Note" shows on the box when there is one.' },
+      { sel: '.tabbar [data-tb="air"]', title: 'More map in flight',
+        text: 'CPDLC, map weather, Route and ✓ Saved share one row. Tap ✓ Saved to update; what\'s saved is listed under the map.' },
+    ],
+  },
+  {
     id: 'pages-1',
     steps: [
       { sel: '.tabbar [data-tb="ride"]', title: 'Ride is on the bar',

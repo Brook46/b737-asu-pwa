@@ -1117,3 +1117,19 @@ test('pages: a part switched off stays off, others untouched', async () => {
   pg.reset(); assert.deepEqual(pg.off(), []); assert.equal(cls.size, 0);
   document.body = was;
 });
+
+// v444 — the header's own facts aren't repeated; a deadhead is changed alone.
+test('flight boxes: route and block only when the header lacks them', async () => {
+  const { inHeader } = await import('../flight-card-pwa/modules/data-card.js');
+  const d = { dep: 'TLV', arr: 'ATH', block_time: '02:10', flight_time: '02:10' };
+  for (const k of ['dep', 'arr', 'block_time']) assert.equal(inHeader(k, d, 1), true);
+  assert.equal(inHeader('dep', d, 0), false);                              // no flight in the header
+  assert.equal(inHeader('arr', { ...d, arr: '' }, 1), false);              // still to be typed
+  assert.equal(inHeader('block_time', { ...d, flight_time: '01:50' }, 1), false);   // header shows the typed time
+  assert.equal(inHeader('flight_time', d, 1), false);
+});
+test('crew card: one deadhead renamed or taken off', async () => {
+  const { replaceDh } = await import('../flight-card-pwa/modules/crew-card.js');
+  assert.equal(replaceDh('A ONE, B TWO, C THREE', 1, 'NEW'), 'A ONE, NEW, C THREE');
+  assert.equal(replaceDh('A ONE, B TWO', 0, ''), 'B TWO');
+});

@@ -1,9 +1,9 @@
 // data-card.js — collapsible sub-groups with inline editable inputs.
 // Cells autosave on every keystroke (debounced inside storage).
 
-import * as storage from './storage.js?v=443';
-import * as wx from './wx.js?v=443';
-import { CREW_KEYS, PILOT_KEYS, CABIN_KEYS, crewLabel, slotsToShow, crewColor } from './crew.js?v=443';
+import * as storage from './storage.js?v=444';
+import * as wx from './wx.js?v=444';
+import { CREW_KEYS, PILOT_KEYS, CABIN_KEYS, crewLabel, slotsToShow, crewColor } from './crew.js?v=444';
 
 // kind: 'int' | 'dec' | 'text' | 'atis' | 'flaps' | 'fuel'
 // resettable: true → renders a ↻ button on the group head and lets the
@@ -160,6 +160,13 @@ export function resetOrder() {
 }
 export function repaint() { if (lastRoot) render(lastRoot); }
 
+// The header already says it: route, and the roster's block time until a
+// flight time is typed over it. Kept as a box whenever the header can't.
+export function inHeader(key, data, legs = storage.getLegs().length) {
+  if (!legs) return false;
+  if (key === 'dep' || key === 'arr') return has(data.dep) && has(data.arr);
+  return key === 'block_time' && (!has(data.block_time) || data.block_time === data.flight_time);
+}
 export function render(root) {
   const data = storage.getCurrent().dataCard;
   // Crew, Flight, weather, then the rest in the pilot's own order.
@@ -179,7 +186,7 @@ export function render(root) {
     const countCells = group.cells.filter(c => c.kind !== 'metar');
     const filled = countCells.filter(c => has(data[c.key])).length;
     const isCol = !(ALWAYS_OPEN.has(group.id) || opened.has(group.id));
-    let renderCells = group.cells.filter(c => !c.onlyIfSet || has(data[c.key]));
+    let renderCells = group.cells.filter(c => (!c.onlyIfSet || has(data[c.key])) && !(group.id === 'g-flt' && inHeader(c.key, data)));
     let crewAddBtn = '';
     const showAll = crewShowAll.has(group.id);
     if (group.crew && !(group.id === 'g-dh' && !dhNames.length)) {   // no deadheads: the empty row is the way to add
@@ -224,51 +231,23 @@ export function render(root) {
 
 const CREW_CELL_KEYS = new Set(CREW_KEYS);
 
-// The official WhatsApp glyph (chat bubble with handset). Sized via the
-// .crew-chip-wa CSS rule. fill="currentColor" so the colour follows the
-// CSS so we can paint it brand-green via the chip class.
-const WHATSAPP_SVG = `
-  <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="currentColor">
-    <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.297-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/>
-  </svg>`;
-
-// Crew action chips: ✎ edit · WhatsApp · ⏱ last flight. Now sit at the right
-// edge of the name input on the same row (see .crew-row in app.css).
-function renderCrewChips(rawName) {
-  const canonical = String(rawName || '').trim().toUpperCase();
-  if (!canonical) return '';
-  const entry = storage.getCrew(canonical);
-  const hasPhone = !!(entry && entry.phone);
-  const hasNick  = !!(entry && entry.nickname);
-  const waCls = 'crew-chip crew-chip-wa' + (hasPhone ? '' : ' is-disabled');
+// Someone in the seat: the whole box is one button, opening their card
+// (crew-card.js: note, WhatsApp, flights together, edit). "Note" shows only
+// when there is one. A deadhead row keeps a hidden input, so typing in the
+// empty row still joins every name.
+function renderCrewCell(c, name) {
+  const canonical = String(name).trim().toUpperCase();
+  const p = storage.getCrew(canonical);
+  const tag = crewColor(p?.color), disp = storage.displayCrew(name) || name;
   return `
-    <div class="crew-chips" data-crew-name="${escapeAttr(canonical)}">
-      <button type="button" class="crew-chip${hasNick ? ' has-nick' : ''}"
-              data-crew-action="edit"
-              title="Edit nickname &amp; phone"
-              aria-label="Edit nickname and phone for ${escapeAttr(canonical)}">✎</button>
-      <button type="button" class="${waCls}"
-              data-crew-action="whatsapp"
-              title="${hasPhone ? 'Open WhatsApp' : 'Set a phone first'}"
-              aria-label="Open WhatsApp chat with ${escapeAttr(canonical)}">${WHATSAPP_SVG}</button>
-      <button type="button" class="crew-chip"
-              data-crew-action="lastflight"
-              title="Last flight with this crew member"
-              aria-label="Show last flight with ${escapeAttr(canonical)}">⏱</button>
-    </div>
-  `;
-}
-
-// Beside the seat label: "+ note" with no note yet, "note" (highlighted)
-// when there is one. Either opens the crew notes window (crew-notes.js) on
-// this person; the note itself is kept with them (storage.setCrewNote), so
-// it's there on every flight with them.
-function crewNoteBtn(rawName) {
-  const canonical = String(rawName || '').trim().toUpperCase();
-  if (!canonical) return '';
-  const has = !!storage.getCrew(canonical)?.note;
-  return `<button type="button" class="crew-note-add${has ? ' has-note' : ''}" data-crew-name="${escapeAttr(canonical)}" data-crew-action="note"
-            title="${has ? 'Your note about this crew member' : 'Add your own note about this crew member'}">${has ? 'note' : '+ note'}</button>`;
+    <button type="button" class="data-cell span2 crew-cell${tag ? ' has-crew-color' : ''}"${tag ? ` style="--crew-c:${tag.hex}"` : ''}
+            data-crew-action="card" data-crew-name="${escapeAttr(canonical)}" data-crew-key="${c.key}"${c.dhIdx != null ? ` data-crew-dh="${c.dhIdx}"` : ''} data-crew-seat="${escapeAttr(c.label)}">
+      ${c.dhIdx != null ? `<input type="hidden" readonly data-dh-idx="${c.dhIdx}" data-raw="${escapeAttr(name)}">` : ''}
+      <span class="lbl">${escape(c.label)}</span>
+      <span class="crew-name" dir="auto">${escape(disp)}</span>
+      ${p?.note ? '<span class="crew-note-tag">Note</span>' : ''}
+      <svg class="crew-go" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>`;
 }
 
 // PF / PM tri-state cell — tap cycles through PF → PM → '' (none).
@@ -297,27 +276,11 @@ function renderCell(c, raw) {
   if (c.kind === 'metar')   return renderMetarCell(c);
   if (c.kind === 'role')    return renderRoleCell(c, raw);
   const v = raw == null ? '' : String(raw);
-  // Crew cells: display the nickname (if set) in the input so the pilot sees
-  // "Yuvi" instead of "YUVAL KOLAN" in the cockpit. The underlying storage
-  // keeps the canonical name; the input shows the display version. The
-  // input is read-only when a nickname is in effect so the display name
-  // never accidentally overwrites the canonical key.
-  let displayValue = v;
-  let inputReadonly = c.readonly ? ' readonly' : '';
   const isCrew = CREW_CELL_KEYS.has(c.key) || c.dhIdx != null;
-  if (isCrew && v) {
-    const display = storage.displayCrew(v);
-    if (display && display !== v.toUpperCase()) {
-      displayValue = display;
-      inputReadonly = ' readonly';
-    }
-  }
+  if (isCrew && v.trim()) return renderCrewCell(c, v);
+  const inputReadonly = c.readonly ? ' readonly' : '';
   const cls = ['data-cell'];
   if (c.wide) cls.push('span2');
-  if (isCrew && v) cls.push('crew-cell');
-  // The colour the pilot tagged this person with (crew notes window).
-  const tag = isCrew && v ? crewColor(storage.getCrew(v)?.color) : null;
-  if (tag) cls.push('has-crew-color');
   const inputmode = c.kind === 'text' ? 'text'
                   : c.kind === 'hhmm' ? 'numeric'
                   : 'decimal';
@@ -325,7 +288,6 @@ function renderCell(c, raw) {
   const labelStr = c.label + (c.suffix ? ' (' + c.suffix + ')' : '');
   const placeholder = c.kind === 'hhmm' ? 'HH:MM' : '—';
   const maxlen = '';      // no maxlength: a full HH:MM box must still take digits (formatHHMM)
-  const chips = isCrew ? renderCrewChips(v) : '';
   const inputHtml = `
       <input
         type="text"
@@ -336,20 +298,13 @@ function renderCell(c, raw) {
         spellcheck="false"
         data-key="${c.key}"
         data-kind="${c.kind}"${c.dhIdx != null ? ` data-dh-idx="${c.dhIdx}" data-raw="${escapeAttr(v)}"` : ''}
-        value="${escapeAttr(displayValue)}"
+        value="${escapeAttr(v)}"
         placeholder="${placeholder}"${maxlen}${inputReadonly}
       />`;
-  // Crew cells render the input + chip strip in a horizontal row so the
-  // chips sit at the right edge level with the name. Other cells stay
-  // single-column.
-  const body = chips
-    ? `<div class="crew-row">${inputHtml}${chips}</div>`
-    : inputHtml;
-  const noteBtn = chips ? crewNoteBtn(v) : '';
   return `
-    <label class="${cls.join(' ')}"${tag ? ` style="--crew-c:${tag.hex}"` : ''}>
-      ${noteBtn ? `<span class="lbl-row"><span class="lbl">${escape(labelStr)}</span>${noteBtn}</span>` : `<span class="lbl">${escape(labelStr)}</span>`}
-      ${body}
+    <label class="${cls.join(' ')}">
+      <span class="lbl">${escape(labelStr)}</span>
+      ${inputHtml}
     </label>
   `;
 }
@@ -545,6 +500,7 @@ function atisPhonetic(L) { return PHONETIC[L.toUpperCase()] || L; }
 // people — a slot can hold several comma-separated names (overflow,
 // deadheads).
 function groupMeta(group, data, filled, total) {
+  if (group.id === 'g-flt') return '';        // three boxes on one row: nothing to count
   if (!group.crew) return filled ? `${filled}/${total}` : '';   // nothing yet: no counter
   const people = (k) => String(data[k] || '').split(',').filter(x => x.trim()).length;
   const n = group.cells.reduce((sum, c) => sum + people(c.key), 0);
