@@ -1151,9 +1151,26 @@ test('CTOT from the ACARS clearance', async () => {
   assert.equal(parseCtot([a, msg('2026-12-25T08:31:00Z', 'NO SLOT')], q), null);         // re-cleared without one
   const n = parseCtot([msg('2026-12-25T23:50:00Z', 'CTOT 0010')], { ...q, std: Date.UTC(2026, 11, 25, 23, 55) });
   assert.equal(n.ts, Date.UTC(2026, 11, 26, 0, 10));
-  const f = { hhmm: '08:38' };
+  const f = { kind: 'CTOT', hhmm: '08:38' };
   assert.equal(decide(f, '', null), 'fill');
   assert.equal(decide(f, '08:30', null), 'tell');                                         // typed stays
   assert.equal(decide(f, '08:30', { hhmm: '08:30', filled: true }), 'fill');              // the app's own, revised
   assert.equal(decide(f, '', { hhmm: '08:38', filled: true }), '');                       // cleared by the pilot
+});
+
+// v446 — no CTOT in the clearance: its TSAT, else ADT, under its own name.
+test('TSAT or ADT when the clearance has no CTOT', async () => {
+  const { parseCtot, decide } = await import('../flight-card-pwa/modules/ctot.js');
+  const q = { flight: '999', dep: 'LFPG', std: Date.UTC(2026, 11, 24, 13, 45) };
+  const p = (tail) => parseCtot([{ timestamp: '2026-12-24T13:31:21Z', text: `/BODLNYA.DC1/CLD 1331 261224 LFPG PDC 514\r\nELY999 CLRD TO LLBG OFF 26R VIA LANVI7B\r\n${tail}` }], q);
+  const got = (tail) => { const f = p(tail); return f && `${f.kind} ${f.hhmm}`; };
+  assert.equal(got('SQUAWK 0675 ADT 1401/1416 NEXT FREQ 121.640 TSAT 13:51 CONFIRM FULLY READY ON 121.7304D03'), 'TSAT 13:51');
+  assert.equal(got('ADT 1401/1416 NEXT FREQ 121.640'), 'ADT 14:01');
+  assert.equal(got('TSAT 1351 CTOT 1405 ATIS V'), 'CTOT 14:05');
+  assert.equal(got('MON. 121.655 REPORT RDY IN TSAT WINDOW1420'), null);
+  const t = p('TSAT 1351 ATIS V');
+  assert.equal(decide(t, '', null), 'show');
+  assert.equal(decide(t, '14:05', null), '');                                             // a CTOT is there already
+  assert.equal(decide(t, '', { kind: 'TSAT', hhmm: '13:51' }), '');
+  assert.equal(decide({ kind: 'CTOT', hhmm: '13:51' }, '', { kind: 'TSAT', hhmm: '13:51' }), 'fill');
 });

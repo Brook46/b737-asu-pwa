@@ -7,10 +7,10 @@
 
 export const TOURS = [
   {
-    id: 'ctot-1',
+    id: 'ctot-2',
     steps: [
       { sel: '.hdr-ctot', title: 'The CTOT can fill itself in',
-        text: 'If your datalink clearance has a CTOT and it is heard on the free ACARS feed, it goes in here, marked ACARS. Amsterdam sends it; many airports do not. An empty box does not mean no slot.' },
+        text: 'If your datalink clearance has a CTOT and it is heard on the free ACARS feed, it goes in here, with a blue label. If it only has a TSAT, the box says TSAT instead. Many airports send neither, so an empty box does not mean no slot.' },
     ],
   },
   {

@@ -5,12 +5,16 @@
 // some airports write the slot into the datalink clearance, e.g. Amsterdam:
 //   /SPLCDYA.DC1/CLD 0812 261225 EHAM PDC 546
 //   ELY338 CLRD TO LLBG OFF 18L VIA REND3E … CTOT 0838-CLRD FL060 …
+// Others write a TSAT (start-up approval, Helsinki, Paris) or an ADT (approved
+// departure time, Edinburgh) instead. Each is shown under its own name and only
+// a CTOT is ever used as a take-off slot.
 // So it comes when the clearance does, only where the airport sends it and a
 // volunteer's receiver heard it. No message says nothing about a slot.
 
 const H = 3600e3;
 
-// { hhmm:'08:38', ts, at } from the newest clearance of this flight, or null.
+// { kind:'CTOT'|'TSAT'|'ADT', hhmm:'08:38', ts, at } from the newest clearance
+// of this flight, best kind first, or null.
 // flight digits, dep ICAO, std ms.
 export function parseCtot(msgs, { flight, dep, std }) {
   const n = String(flight || '').replace(/\D/g, '').replace(/^0+/, '');
@@ -26,13 +30,16 @@ export function parseCtot(msgs, { flight, dep, std }) {
   }
   if (!last) return null;
   // "EOBT/CTOTCA24" is a phrase with the message's check code glued on, not a time.
-  const t = /(?:^| )CTOT[ :]+([01]\d|2[0-3])([0-5]\d)(?=[0-9A-F]{4} ?$|\D|$)/.exec(last.text);
-  if (!t) return null;
-  const d = new Date(last.at);
-  let ts = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), +t[1], +t[2]);
-  if (ts < last.at - 12 * H) ts += 24 * H;
-  if (ts < last.at - 0.5 * H || ts > last.at + 8 * H) return null;
-  return { hhmm: `${t[1]}:${t[2]}`, ts, at: last.at };
+  for (const kind of ['CTOT', 'TSAT', 'ADT']) {
+    const t = new RegExp(`(?:^| )${kind}[ :]+([01]\\d|2[0-3]):?([0-5]\\d)(?=[0-9A-F]{4} ?$|\\D|$)`).exec(last.text);
+    if (!t) continue;
+    const d = new Date(last.at);
+    let ts = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), +t[1], +t[2]);
+    if (ts < last.at - 12 * H) ts += 24 * H;
+    if (ts < last.at - 0.5 * H || ts > last.at + 8 * H) continue;
+    return { kind, hhmm: `${t[1]}:${t[2]}`, ts, at: last.at };
+  }
+  return null;
 }
 
 export async function fetchCtot(q) {
@@ -50,9 +57,10 @@ export async function fetchCtot(q) {
 
 // What to do with a slot that was heard: 'fill' an empty box or one the app
 // filled itself; 'tell' when the pilot typed another time (theirs stays);
-// nothing when it's already dealt with.
+// 'show' a TSAT / ADT while no CTOT is there; nothing when it's already dealt with.
 export function decide(found, typed, auto) {
-  if (!found || (auto && auto.hhmm === found.hhmm)) return '';
+  if (!found || (auto && auto.hhmm === found.hhmm && (auto.kind || 'CTOT') === found.kind)) return '';
+  if (found.kind !== 'CTOT') return typed ? '' : 'show';
   if (typed === found.hhmm) return '';
   return !typed || (auto && auto.filled && auto.hhmm === typed) ? 'fill' : 'tell';
 }
