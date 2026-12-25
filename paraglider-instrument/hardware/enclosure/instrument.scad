@@ -23,8 +23,8 @@ fit = 0.25;            // clearance per side, skirt to wall
 cornerR = 4;
 
 // Parts (MEASURE)
-xiaoStack = [21, 17.8, 10.5];   // XIAO ESP32S3 on Wio-SX1262 (L, W, height incl. B2B)
-usbZ = 7.5;                     // USB-C centre above the floor, XIAO on its cradle
+xiaoStack = [21, 17.8, 10.5];   // MEASURE: the Wio-SX1262 plugs ON TOP of the XIAO, not under it
+usbZ = 7.5;                     // WRONG until measured: drawn for the XIAO above the Wio; it sits below. Do not print yet
 l76k = [21, 18, 4];
 patch = [25.5, 25.5, 4.5];      // L76K active patch antenna
 bme = [40, 20];                 // Grove BME280

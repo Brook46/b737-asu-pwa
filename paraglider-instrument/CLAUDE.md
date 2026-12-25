@@ -131,9 +131,11 @@ workers, Pages deploy) apply here.
   `firmware/pg-instrument-xiao-s3.bin` (merged, offset 0x0). **Rebuild and
   commit that file (`make firmware-bin`) whenever `src/` or `lib/core/`
   changes**, or the user flashes stale firmware.
-* D1/D3 are driven high at boot (`PIN_GNSS_HOLD_A/B`) so bench jumpers can
-  hold the L76K's D0/D2 high. Before giving either pin another job, remove
-  that and fit the 10 kΩ pull-ups.
+* Hardware facts, from the user's photo and other firmware for this kit: the
+  XIAO seems to come with pins soldered, pointing down (user to confirm); the Wio plugs onto its **top**
+  face; the L76K has bare pads. GPIO21 is a button on the Wio (never an
+  output), GPIO48 its LED. D0/D2 hold the L76K awake; the buzzer is on D3.
+* The browser flasher's console is receive-only: bench steps must not need typing.
 
 ## Physical build
 
@@ -145,6 +147,8 @@ workers, Pages deploy) apply here.
 * The GNSS patch never goes under the screen board (its ground plane shades
   it). The vent and BME280 stay at the end away from the XIAO (it warms in
   flight; the battery only warms while charging on the ground).
+* **The headless case is not printable yet**: `usbZ`/`xiaoStack` assumed the Wio
+  under the XIAO. Redraw from the user's measurements.
 * Remote buttons: the command bytes live in `lib/core/src/remote.h`
   (`NextPage` 0x0D included); the press map is in docs/physical-build.html.
   The remote's own firmware (XIAO ESP32-C6, Arduino 3.x) doesn't exist yet.

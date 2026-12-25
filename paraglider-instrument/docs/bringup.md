@@ -28,12 +28,11 @@ After assembly.html's checks pass, flash once: `pio run -t upload`. If it
 can't find the board, hold BOOT, tap RESET, release BOOT and retry. Then
 `pio device monitor`.
 
-**Selftest.** Fifteen seconds after boot the firmware prints one PASS/FAIL
-line per part (baro, humidity, imu, gnss, lora, ble, files) with the likely
-cause of any FAIL, then beeps (three short beeps if all passed, the error sound if
-not). Type `selftest` to repeat it. Fix every FAIL before going on. GNSS
-passes as soon as NMEA arrives; a fix is step 3. The 1 Hz status line is off
-by default; `show fc` turns it on.
+**Self-test.** Eight seconds after boot (and on the Wio board's button, or
+`selftest`) the firmware prints one line per part: PASS, FAIL (found but the
+reading is wrong) or `----` (not connected). Three beeps mean nothing failed.
+The table repeats silently every 10 s for ten minutes; any `show …` command
+replaces it. In the finished build every line but the XCTracer must say PASS.
 
 ## 2. BME280: altitude, vario, temperature, humidity
 

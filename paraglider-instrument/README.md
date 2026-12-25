@@ -208,7 +208,7 @@ reasoning and sources are in [docs/xc-tactics.md](docs/xc-tactics.md).
    Bring-up step 5 tests this. If it's a problem, this unit can later relay
    the stream to the phone as its own BLE UART.
 3. **Which Wio-SX1262?** `pins.h` assumes the XIAO ESP32S3 kit, which plugs
-   into the bottom B2B connector. The header-mounted "Wio-SX1262 for XIAO"
+   into the B2B connector on its top face. The header-mounted "Wio-SX1262 for XIAO"
    uses D-pins and would collide with the L76K.
 4. **Outside air sensor (future).** A second BME280 on a cable in shade and
    airflow would give true air temperature, with no calibration needed. It

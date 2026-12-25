@@ -29,6 +29,23 @@ static int8_t txPower(const pg::fanet::Region& r) {
 bool LoraFanet::begin(SPIClass& spi, const pg::fanet::Region& region) {
   ok_ = false;
   region_ = &region;
+  // Is the Wio board there at all? A real SX1262 pulls BUSY low once it's out
+  // of reset; with nothing plugged in the pull-up wins, and RadioLib would
+  // spend many seconds waiting for it.
+  pinMode(PIN_LORA_BUSY, INPUT_PULLUP);
+  pinMode(PIN_LORA_RESET, OUTPUT);
+  digitalWrite(PIN_LORA_RESET, LOW);
+  delay(2);
+  digitalWrite(PIN_LORA_RESET, HIGH);
+  const uint32_t t0 = millis();
+  while (digitalRead(PIN_LORA_BUSY) == HIGH) {
+    if (millis() - t0 > 200) {
+      lastErr_ = RADIOLIB_ERR_CHIP_NOT_FOUND;
+      return false;
+    }
+    delay(1);
+  }
+  pinMode(PIN_LORA_BUSY, INPUT);
   gModule = new Module(PIN_LORA_NSS, PIN_LORA_DIO1, PIN_LORA_RESET, PIN_LORA_BUSY, spi,
                        SPISettings(4000000, MSBFIRST, SPI_MODE0));
   gRadio = new SX1262(gModule);

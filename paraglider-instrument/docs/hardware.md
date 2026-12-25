@@ -32,7 +32,6 @@ Total about **$60** before shipping.
   80–130 mA draw; measure yours). Take 1000 mAh for long XC days if it fits.
 * Small slide switch (SPDT, ≥ 0.5 A) for the battery's + lead
 * Stripboard, about 25 × 35 mm, for the distribution board
-* 2 × 10 kΩ resistors (L76K D0/D2 pull-ups)
 * 26–28 AWG silicone wire, heat-shrink, Kapton tape
 * Open-cell foam scrap for the vent, M2 screws, a 3D-printed case
 
@@ -51,26 +50,24 @@ git history if you ever want it back.
 | I²C SCL | D5 | 6 | BME280, LSM6DS3: Grove **yellow** |
 | UART RX | D7 | 44 | L76K's D7 pad (wired, same name to same name) |
 | UART TX | D6 | 43 | L76K's D6 pad |
-| Buzzer | D0 | 1 | Grove Passive Buzzer SIG: **yellow** |
+| L76K control | D0 / D2 | 1 / 3 | L76K's D0 / D2 pads; firmware holds both high |
+| Buzzer | D3 | 4 | Grove Passive Buzzer SIG: **yellow** |
 | SPI SCK / MISO / MOSI | D8 / D9 / D10 | 7 / 8 / 9 | Wio-SX1262 (via the kit's B2B connector) |
 | LoRa NSS / DIO1 / RST / BUSY / RXEN | B2B | 41 / 39 / 42 / 40 / 38 | Wio-SX1262 |
 | User LED | — | 21 | on-board |
 | 3V3 / GND | 3V3 / GND | — | every Grove module: **red** / **black** |
 
-D1 (GPIO2) and D3 (GPIO4) are driven high at boot so the no-solder bench
-test (docs/bench-test.html) can hold the L76K's D0/D2 high with jumpers. In
-the soldered build they're otherwise free: before using one for something
-else, remove its line in `setup()`. Ideas for later: a battery-voltage
-divider or a second I²C sensor outside the case. Leave D2 (GPIO3) alone; it's
-a strapping pin.
+Free for later: D1 (GPIO2; the screen's chip select if one is fitted). The Wio
+board also has a push button on GPIO21 (runs the self-test) and an LED on
+GPIO48. GPIO21 is the XIAO's own LED too: never drive it as an output.
 
 ## Wiring notes
 
-* **The L76K is wired, not stacked**: four wires, same pad name to same pad
-  name (3V3, GND, D6, D7), so the XIAO's pads stay free for the other wires.
-  The module's D0 and D2 pads each get a 10 kΩ pull-up to its 3V3, because
-  Seeed's FAQ says the module misbehaves when those lines aren't held high.
-* **The Wio-SX1262** sits under the XIAO on the B2B connector. Unplug it while
+* **The L76K is wired, not stacked**: six wires, same pad name to same pad
+  name (3V3, GND, D6, D7, D0, D2). Seeed's FAQ says D0 and D2 must be held
+  high; the firmware does it, so no resistors. The module ships with bare pads
+  and loose sockets.
+* **The Wio-SX1262** plugs onto the top face of the XIAO, on the B2B connector beside the antenna plug. Unplug it while
   soldering the XIAO. D8–D10 carry its SPI bus: leave those pads alone.
 * **Grove modules**: keep the Grove plug end, cut off the jumper end. Power
   and I²C go through a small stripboard distribution board (4 strips: 3V3,

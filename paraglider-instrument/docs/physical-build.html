@@ -242,7 +242,7 @@ a { color: var(--accent); }
 
   <section class="sheet">
     <h2>The screen version</h2>
-    <p>Wiring for the Adafruit 4694: <span class="mono">VIN → 3V3, GND → GND, CLK → D8, DI → D10</span>. These share the SPI bus with the LoRa radio. <span class="mono">CS → D1</span>, which leaves D3 free for a battery-voltage divider. The Sharp panel's chip select is active high, unlike the radio's, and the radio's select must stay off while the screen is written. The firmware's screen driver isn't written yet; the screens are, and run in the simulator.</p>
+    <p>Wiring for the Adafruit 4694: <span class="mono">VIN → 3V3, GND → GND, CLK → D8, DI → D10</span>. These share the SPI bus with the LoRa radio. <span class="mono">CS → D1</span> (D3 is the buzzer). The Sharp panel's chip select is active high, unlike the radio's, and the radio's select must stay off while the screen is written. The firmware's screen driver isn't written yet; the screens are, and run in the simulator.</p>
     <p>Stack from the outside in: lid, clear cover sheet, the screen's glass, its board on the four posts. A thin bead of clear silicone around the cover sheet keeps water out of the window.</p>
   </section>
 

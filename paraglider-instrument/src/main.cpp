@@ -317,11 +317,11 @@ void printTask() {
 void consoleHelp() {
   Serial.println(
       "commands:\n"
-      "  selftest                         PASS/FAIL per part (also runs 15 s after boot)\n"
+      "  selftest                         PASS/FAIL per part (also: the Wio's button, and 8 s after boot)\n"
       "  status | health | air | gps | xc | task | pack | i2c | help\n"
       "  base                             I'm at cloud base now (learns the case temperature offset)\n"
       "  toff <C>                         set the case temperature offset by hand\n"
-      "  show baro|gnss|nmea|imu|fc|xct|off   periodic prints / raw streams for bring-up\n"
+      "  show live|baro|gnss|nmea|imu|fc|xct|off   periodic prints / raw streams for bring-up\n"
       "  mc <m/s> | automc on|off | vol <0-3> | mute | qnh <hPa>\n"
       "  beep stay|glide|msg|boot|err    play an alert\n"
       "  tone <Hz> | vario <m/s>          drive the piezo directly (bench)\n"
@@ -331,62 +331,82 @@ void consoleHelp() {
       "  rescan                           drop the XCTracer link and scan again");
 }
 
-// First-power check: one PASS/FAIL line per part, with the likely cause.
-// Runs once 15 s after boot (the monitor is rarely open in time for the boot
-// banner) and on `selftest`. Reads what the loop has already collected; the
-// only side effect is a short chirp so you can hear the buzzer.
-void selfTest() {
-  int fails = 0;
-  auto line = [&](bool ok, const char* part, const char* detail) {
-    if (!ok) ++fails;
-    Serial.printf("  %-4s %-9s %s\n", ok ? "PASS" : "FAIL", part, detail);
+// Bench check: one line per part. PASS = found and its reading makes sense,
+// FAIL = found but wrong, ---- = not connected (normal while testing one part
+// at a time). Runs 8 s after boot, on the Wio board's button, and on
+// `selftest`, with three beeps if nothing failed; repeats silently every 10 s
+// for ten minutes, so it can't be missed when the console opens late.
+void selfTest(bool sound = true) {
+  int pass = 0, fail = 0;
+  auto line = [&](const char* mark, const char* part, const char* detail) {
+    Serial.printf("  %-4s  %-13s %s\n", mark, part, detail);
   };
-  char d[112];
-  Serial.printf("selftest (%lu s after boot)\n", static_cast<unsigned long>(millis() / 1000));
+  auto check = [&](bool ok, const char* part, const char* detail) {
+    ++(ok ? pass : fail);
+    line(ok ? "PASS" : "FAIL", part, detail);
+  };
+  char d[128];
+  Serial.println("\n===== SELF-TEST =====");
 
   if (!baro) {
-    line(false, "baro", "nothing at 0x76/0x77: check red/black/white/yellow on strips 3V3/GND/SDA/SCL, D4->SDA, D5->SCL");
+    line("----", "barometer", "not connected");
   } else {
     const float hPa = lastBaro.pressurePa / 100.0f;
-    const bool plausible = lastBaro.valid && hPa > 300 && hPa < 1100;
-    snprintf(d, sizeof d, "%s at 0x%02X, %.1f hPa, %.1f C%s", baro->name(), baro == &bme ? bme.address() : dps.address(),
-             hPa, lastBaro.tempC, plausible ? "" : "  <- implausible reading");
-    line(plausible && baroCount > 10, "baro", d);
-    if (baro == &bme && !bme.hasHumidity())
-      line(false, "humidity", "this is a BMP280 (no humidity): cloud base and dew point need a BME280");
+    const bool ok = lastBaro.valid && baroCount > 10 && hPa > 300 && hPa < 1100;
+    snprintf(d, sizeof d, "%s, %.1f hPa, %.1f C%s", baro->name(), hPa, lastBaro.tempC,
+             baro == &bme && !bme.hasHumidity() ? " (BMP280: no humidity, so no cloud base)" : "");
+    check(ok, "barometer", d);
   }
 
   if (!imu.present()) {
-    line(false, "imu", "LSM6DS3 not at 0x6A/0x6B: check its Grove cable and the shared SDA/SCL strips");
+    line("----", "motion sensor", "not connected");
   } else {
     const float g = sqrtf(lastImu.ax * lastImu.ax + lastImu.ay * lastImu.ay + lastImu.az * lastImu.az);
-    const float w = sqrtf(lastImu.gx * lastImu.gx + lastImu.gy * lastImu.gy + lastImu.gz * lastImu.gz) * pg::kRadToDeg;
-    snprintf(d, sizeof d, "WHO_AM_I 0x%02X, |a| %.2f m/s2 (expect ~9.8 at rest), gyro %.1f dps", imu.whoAmI(), g, w);
-    line(lastImu.valid && g > 8.3f && g < 11.3f, "imu", d);
+    snprintf(d, sizeof d, "gravity %.1f m/s2 (9.8 when still)", g);
+    check(lastImu.valid && g > 8.3f && g < 11.3f, "motion sensor", d);
   }
 
   if (!gnss.present()) {
-    line(false, "gnss", "no NMEA: check XIAO D6->L76K D6, D7->D7 (same names, not crossed), its 3V3/GND, the D0/D2 pull-ups (bench: jumpers to XIAO D1/D3)");
+    line("----", "GPS", "not connected");
   } else {
-    snprintf(d, sizeof d, "%lu sentences, fix %d, %u sats%s", static_cast<unsigned long>(gnss.sentences()),
-             static_cast<int>(lastFix.fix), lastFix.sats,
-             lastFix.valid() ? "" : "  (talking; a fix needs open sky and up to a few minutes)");
-    line(true, "gnss", d);
+    snprintf(d, sizeof d, "talking, %u satellites%s", lastFix.sats, lastFix.valid() ? ", position found" : ", no position yet");
+    check(true, "GPS", d);
   }
 
-  if (lora.present()) {
-    snprintf(d, sizeof d, "SX1262 receiving, %s %.1f MHz, TX %s", lora.region().name, lora.region().freqMHz,
-             LoraFanet::txCompiledIn() ? "compiled in" : "compiled out");
-    line(true, "lora", d);
+  if (!lora.present()) {
+    line("----", "radio", "not connected");
   } else {
-    snprintf(d, sizeof d, "SX1262 not answering (RadioLib %d): reseat the Wio on the B2B connector", lora.lastError());
-    line(false, "lora", d);
+    snprintf(d, sizeof d, "listening on %.1f MHz, transmit %s", lora.region().freqMHz,
+             LoraFanet::txCompiledIn() ? "COMPILED IN" : "off");
+    check(true, "radio", d);
   }
 
-  line(true, "ble", ble.xctConnected() ? "XCTracer connected" : "up, scanning for the XCTracer (optional now)");
-  line(true, "files", fsMounted ? "LittleFS mounted" : "no LittleFS yet (optional: pio run -t uploadfs)");
-  Serial.printf("  %d failed. Listen: three short beeps = all passed, the error sound = something failed.\n", fails);
-  fc.notify(fails ? pg::Alert::Error : pg::Alert::Message, millis());
+  line(ble.xctConnected() ? "PASS" : "----", "XCTracer", ble.xctConnected() ? "connected" : "not connected");
+  Serial.printf("  %d working, %d faulty.\n\n", pass, fail);
+  if (sound) fc.notify(fail ? pg::Alert::Error : pg::Alert::Message, millis());
+}
+
+// The browser flasher's console can't send commands, so for the first ten
+// minutes show readings that visibly react: lift it, tilt it, watch the GPS.
+bool showLive = true;
+void printLive() {
+  static float alt0 = NAN;
+  char d[128];
+  int n = 0;
+  auto add = [&](const char* fmt, auto... v) {
+    if (n < static_cast<int>(sizeof d)) n += snprintf(d + n, sizeof d - n, fmt, v...);
+  };
+  if (baro && lastBaro.valid) {
+    const float alt = pg::pressureToAltitude(lastBaro.pressurePa, 101325.0f);
+    if (std::isnan(alt0)) alt0 = alt;
+    add("  height %+.1f m", alt - alt0);
+  }
+  if (imu.present()) add("  tilt x %+.1f y %+.1f z %+.1f", lastImu.ax, lastImu.ay, lastImu.az);
+  if (gnss.present()) {
+    add("  GPS %u sats", lastFix.sats);
+    if (lastFix.valid()) add(" %.5f,%.5f", lastFix.lat, lastFix.lon);
+  }
+  if (n) Serial.printf("live%s\n", d);
 }
 
 float benchVario = NAN;
@@ -429,6 +449,7 @@ void console() {
     else if (!strcmp(line, "rescan")) ble.rescan();
     else if (!strcmp(line, "show") && arg) {
       const bool off = !strcmp(arg, "off");
+      showLive = !strcmp(arg, "live");  // any other view replaces the bench table
       showBaro = !off && !strcmp(arg, "baro") ? !showBaro : (off ? false : showBaro);
       showGnss = !off && !strcmp(arg, "gnss") ? !showGnss : (off ? false : showGnss);
       showImu = !off && !strcmp(arg, "imu") ? !showImu : (off ? false : showImu);
@@ -548,7 +569,9 @@ void maybeSendTracking(uint32_t now) {
 }  // namespace
 
 void setup() {
+  Serial.setTxBufferSize(2048);  // the whole self-test fits, so a slow or absent reader can't stall the loop
   Serial.begin(115200);
+  Serial.setTxTimeoutMs(20);
   const uint32_t t0 = millis();
   while (!Serial && millis() - t0 < 1500) delay(10);  // USB CDC: give the host a moment, don't block forever
   Serial.println("\n== paragliding instrument ==");
@@ -557,11 +580,12 @@ void setup() {
   pinMode(PIN_LORA_NSS, OUTPUT);
   digitalWrite(PIN_LORA_NSS, HIGH);
 
-  // L76K D0/D2 held high when jumpered on the bench (see pins.h), before it boots fully.
-  pinMode(PIN_GNSS_HOLD_A, OUTPUT);
-  digitalWrite(PIN_GNSS_HOLD_A, HIGH);
-  pinMode(PIN_GNSS_HOLD_B, OUTPUT);
-  digitalWrite(PIN_GNSS_HOLD_B, HIGH);
+  // The L76K's wake and D2 lines, high before we talk to it (see pins.h).
+  for (int pin : {PIN_GNSS_D0, PIN_GNSS_D2}) {
+    pinMode(pin, OUTPUT);
+    digitalWrite(pin, HIGH);
+  }
+  pinMode(PIN_BUTTON, INPUT_PULLUP);
   buzzer.begin(PIN_PIEZO);
   led.begin(PIN_LED, LED_ACTIVE_LOW);
   loadSettings();
@@ -700,10 +724,26 @@ void loop() {
     ble.setStatusText(txt);
   }
 
-  static bool selfTested = false;
-  if (!selfTested && now > 15000) {
+  static bool selfTested = false, btnDown = false;
+  static uint32_t btnAt = 0, lastLive = 0, lastTable = 0;
+  if (!selfTested && now > 8000) {
     selfTested = true;
+    lastTable = now;
     selfTest();
+  }
+  const bool down = digitalRead(PIN_BUTTON) == LOW;
+  if (down != btnDown && now - btnAt > 50) {
+    btnDown = down;
+    btnAt = now;
+    if (down) selfTest();
+  }
+  if (showLive && selfTested && now < 600000 && now - lastLive >= 2000) {
+    lastLive = now;
+    printLive();
+    if (now - lastTable >= 10000) {
+      lastTable = now;
+      selfTest(false);
+    }
   }
 
   if (now - lastPrint >= 1000) {
