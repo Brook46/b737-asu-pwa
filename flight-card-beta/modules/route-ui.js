@@ -8,16 +8,16 @@
 // before departure until arrival (autoUpdate, called on the app's 10-minute
 // tick) — so whatever was last fetched is on the device for the flight.
 
-import * as storage from './storage.js?v=448';
-import * as ri from './route-info.js?v=448';
-import { legTs, nearestHm, legPlanActual } from './dates.js?v=448';
-import * as wxm from './wx.js?v=448';
-import * as nb from './notam-brief.js?v=448';
-import { toast, showOverlay, hideOverlay, raiseOverlay } from './ui.js?v=448';
-import * as plan from './plan-route.js?v=448';
-import * as ely from './ely-traffic.js?v=448';
-import * as al from './altn.js?v=448';
-import * as spoof from './spoof.js?v=448';
+import * as storage from './storage.js?v=449';
+import * as ri from './route-info.js?v=449';
+import { legTs, nearestHm, legPlanActual } from './dates.js?v=449';
+import * as wxm from './wx.js?v=449';
+import * as nb from './notam-brief.js?v=449';
+import { toast, showOverlay, hideOverlay, raiseOverlay } from './ui.js?v=449';
+import * as plan from './plan-route.js?v=449';
+import * as ely from './ely-traffic.js?v=449';
+import * as al from './altn.js?v=449';
+import * as spoof from './spoof.js?v=449';
 
 const FRESH_MS = 15 * 60 * 1000;
 const H = 3600000;
@@ -113,7 +113,7 @@ let avoidMod = null;
 const avoidMemo = new Map();
 async function avoidFor(a, b, keep) {
   try {
-    avoidMod ||= await import('./avoid.js?v=448');
+    avoidMod ||= await import('./avoid.js?v=449');
     const k = `${a.lat.toFixed(2)},${a.lon.toFixed(2)}>${b.lat.toFixed(2)},${b.lon.toFixed(2)}`;
     if (avoidMemo.has(k)) return avoidMemo.get(k);
     const r = avoidMod.avoidRoute(a, b);
@@ -613,7 +613,7 @@ function station(c, r) {
   if (wind && wind.src && wind.wspd != null) {
     const sp = Math.round(Number(wind.wspd) || 0), gs = Math.round(Number(wind.wgst) || 0);
     const xw = c.r.xw ? c.r.xw.xw : null;
-    const tb = ri.worstBand(c.r.xw && c.r.xw.lim ? ri.xwBandFor(xw, c.r.xw.lim) : '', ri.speedBand(sp, gs));
+    const tb = ri.worstBand(c.r.xw && c.r.xw.lim ? ri.xwBandFor(xw, c.r.xw.lim) : '', ri.windForce(sp, gs));
     const tone = tb ? ' is-' + tb : '';
     const kt = Math.round(sp / 5) * 5;
     if (kt === 0) barb = `<circle class="ri-st-calm${tone}" r="${r + 3}"/>`;
@@ -705,7 +705,8 @@ function relabel() {
 // Wind (route-info.js), by the runway headings: crosswind with the gust over
 // the QRH landing limit red, over the take-off limit orange, within 5 kt of
 // it yellow (dry 34 / 40 kt, less when wet or narrow); tailwind over 15 kt
-// red, 11–15 orange, 6–10 yellow; strength alone only at 65 kt+ (OM A max).
+// red, 11–15 orange, 6–10 yellow. Strong or gusty wind from any direction:
+// yellow 25 kt+, orange 35 kt+ or gusts 40+, red 65 kt+ (ri.windForce).
 // Approach categories aren't in the data, so "below minima" means below the
 // best a 737 can do — with only a VOR approach, orange is already too low.
 function visBand(m) {
@@ -734,7 +735,7 @@ function windParts(e, w) {
   const k = e && e.hdg != null ? components(e.hdg, w) : null;
   if (!k) return null;
   const lim = ri.xwLimits(w.rcc || ri.rccOfWx(w.wx), e.r && e.r[2]);
-  return { k, lim, xb: ri.xwBandFor(Math.max(k.cross, k.gustCross), lim), tb: ri.tailBand(-k.head), sb: ri.speedBand(w.wspd, w.wgst) };
+  return { k, lim, xb: ri.xwBandFor(Math.max(k.cross, k.gustCross), lim), tb: ri.tailBand(-k.head), sb: ri.windForce(w.wspd, w.wgst) };
 }
 const RANK = { r: 4, o: 3, y: 2, '': 1, g: 0 };
 function worst(...bands) { return bands.reduce((a, b) => (RANK[b] > RANK[a] ? b : a), 'g'); }
@@ -757,7 +758,8 @@ function tokBand(T, rwys, rcc = 6) {
   else if (/^(\d{3}|VRB)(\d{2,3})(G(\d{2,3}))?(KT|MPS)$/.test(T)) {
     const m = /^(\d{3}|VRB)(\d{2,3})(?:G(\d{2,3}))?(KT|MPS)$/.exec(T);
     const k = m[4] === 'MPS' ? 1.944 : 1;
-    b = ri.windBand(rwys, m[1] === 'VRB' ? null : +m[1], Math.round(+m[2] * k), m[3] ? Math.round(+m[3] * k) : 0, rcc);
+    const sp = Math.round(+m[2] * k), gs = m[3] ? Math.round(+m[3] * k) : 0;
+    b = ri.worstBand(ri.windBand(rwys, m[1] === 'VRB' ? null : +m[1], sp, gs, rcc), ri.windForce(sp, gs));
   }
   else if (/^[-+]?(VC)?(MI|BC|PR|DR|BL|SH|TS|FZ)?(DZ|RA|SN|SG|IC|PL|GR|GS|UP|BR|FG|FU|VA|DU|SA|HZ|PO|SQ|FC|SS|DS)+$/.test(T)
         || /^[-+]?TS$/.test(T)) b = wxPhenBand(T) || 'y';   // rain, mist, haze … yellow
@@ -992,7 +994,7 @@ function wxSummary(w, xw) {
   const verdict = { g: 'Good', y: 'Marginal', o: 'Below CAT I — CAT II/III ILS only', r: 'Below 737 minima / hazardous', '': 'Workable' }[band];
   return {
     band,
-    html: `<span class="wx-pill wx-bg-${band || 'n'}">${verdict}</span> ${[part(ceilB, ceil), part(visB, vis), part(xB, wind), part(phB, w.wx)].filter(Boolean).join(' · ')}`,
+    html: `<span class="wx-pill wx-bg-${band || 'n'}">${verdict}</span> ${[part(ceilB, ceil), part(visB, vis), part(ri.worstBand(xB, ri.windForce(w.wspd, w.wgst)), wind), part(phB, w.wx)].filter(Boolean).join(' · ')}`,
   };
 }
 
@@ -1322,7 +1324,7 @@ export async function atisWindInfo(code, { atis = '', metar = '', taf = '', when
   return { w, src, inUse, landing, ends, app };
 }
 // The wind's own strength band (g y o r) for a wind object, for app.js.
-export function windSpeedBand(w) { return w ? ri.speedBand(w.wspd, w.wgst) : ''; }
+export function windSpeedBand(w) { return w ? ri.windForce(w.wspd, w.wgst) : ''; }
 export function rwyWindHtml(info, id) {
   const e = info && info.ends.find(x => x.id === id);
   if (!e) return '';
@@ -1756,7 +1758,7 @@ async function saveDiagrams(leg) {
   if (contextFor(leg, legTs(leg.dep_date, leg.dep_time, leg.dep_year)) !== 'plan') return;
   diagramsBusy = true;
   try {
-    const ad = await import('./atis-diagram.js?v=448');
+    const ad = await import('./atis-diagram.js?v=449');
     for (const ap of await endAirports(leg)) {
       if (ad.hasGeo(ap.icao)) continue;
       await ad.airportGeo(ap.icao, ap.lat, ap.lon).catch(() => null);
@@ -1782,7 +1784,7 @@ export async function readiness(leg) {
   }
   let noMap = [];
   try {
-    const ad = await import('./atis-diagram.js?v=448');
+    const ad = await import('./atis-diagram.js?v=449');
     noMap = (await endAirports(leg)).filter(ap => !ad.hasGeo(ap.icao)).map(ap => ap.icao);
   } catch {}
   return {
@@ -2387,7 +2389,7 @@ async function paintCpdlc(g) {
   const el = $('ri-cpdlc');
   if (!el) return;
   if (!state) { el.hidden = true; return; }
-  try { cpdlcMod ||= await import('./cpdlc.js?v=448'); } catch { el.hidden = true; return; }
+  try { cpdlcMod ||= await import('./cpdlc.js?v=449'); } catch { el.hidden = true; return; }
   const m = state.model, B = m.B;
   const air = !!(g && g.airborne);
   const tag = (id) => {
@@ -2471,7 +2473,7 @@ function spoofStatus(m, g, now = Date.now()) {
 async function paintSpoof(g) {
   const el = $('ri-spoof');
   if (!el || !state) return;
-  try { cpdlcMod ||= await import('./cpdlc.js?v=448'); } catch { return; }
+  try { cpdlcMod ||= await import('./cpdlc.js?v=449'); } catch { return; }
   const m = state.model, r = spoofStatus(m, g);
   let html = '', cls = '';
   if (r && r.st) {
@@ -2507,7 +2509,7 @@ async function paintSpoof(g) {
 // screen, or null when it isn't flying or no FIR is listed.
 export async function spoofNow(leg, g) {
   if (!spoof.active().length || !leg || !leg.dep || !leg.arr || !legIsNow(leg)) return null;
-  try { cpdlcMod ||= await import('./cpdlc.js?v=448'); } catch { return null; }
+  try { cpdlcMod ||= await import('./cpdlc.js?v=449'); } catch { return null; }
   // With Route info open its own GPS fix is the fresher one.
   if (gpsFix && Date.now() - gpsFix.at < 90000) g = gpsFix;
   const r = spoofStatus(await nearModel(leg), g);

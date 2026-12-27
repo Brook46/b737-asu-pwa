@@ -1256,3 +1256,16 @@ test('plain words: weather codes and NOTAM abbreviations', async () => {
   assert.equal(p.plainNotam('RWY 16/34 CLSD DUE TO WIP.'), 'Runway 16/34 closed due to work in progress.');
   assert.match(p.plainNotam('TWY A, B AND C CLSD. SID KEA 1M. LOW VISIBILITY PROCEDURES(LVP)'), /Taxiway A, B and C closed\. SID KEA 1M\. Low visibility procedures\(LVP\)/);
 });
+
+// v449 — strong and gusty winds coloured from any direction, rating untouched.
+test('wind: strong and gusty winds have a colour', async () => {
+  const f = (s, g) => ri.windForce(s, g);
+  assert.deepEqual([f(12, 0), f(24, 0), f(10, 20), f(25, 0), f(18, 28), f(5, 20), f(35, 0), f(30, 40), f(64, 0), f(40, 65)],
+    ['', '', '', 'y', 'y', 'y', 'o', 'o', 'o', 'r']);
+  assert.equal(ri.speedBand(40, 60), '');                 // what the rating and red flags use
+  const ru = await import(M + 'route-ui.js');
+  const c = await ru.colouredWx('ZZZZ', { metar: 'METAR ZZZZ 271250Z 35020G31KT 9999 Q1011', taf: 'TAF ZZZZ 271100Z 2712/2812 36018KT 9999 TEMPO 2712/2715 02030G42KT' });
+  assert.match(c.metar, /wx-y">35020G31KT/);
+  assert.match(c.taf, /wx-o">02030G42KT/);
+  assert.doesNotMatch(c.taf, /">36018KT/);
+});

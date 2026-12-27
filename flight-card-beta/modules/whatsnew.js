@@ -13,6 +13,8 @@ export const TOURS = [
         text: 'Tap Plain words and each code is explained: +RA is heavy rain, CAVOK is cloud and visibility OK. The original stays beside it.' },
       { sel: '.tabbar [data-tb="air"]', title: 'NOTAMs too, closures first',
         text: 'A closed runway now leads the list, even if it closes a few hours before or after your time. Open a NOTAM and tap Plain words to read it in ordinary English.' },
+      { sel: '#before-wx .wx-card', title: 'Strong and gusty winds in colour',
+        text: 'Yellow from 25 kt or gusts of 25, orange from 35 kt or gusts of 40, red from 65. Crosswind and tailwind limits still count too.' },
     ],
   },
   {

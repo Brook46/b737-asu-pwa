@@ -25,8 +25,8 @@
 // /notams (autorouter / FAA, off until the pilot's login is set). OurAirports
 // carries no ILS, so approach categories are never guessed.
 
-import { WORKER_BASE } from './proxy.js?v=448';
-import { inForce, closure, norm } from './notam-brief.js?v=448';
+import { WORKER_BASE } from './proxy.js?v=449';
+import { inForce, closure, norm } from './notam-brief.js?v=449';
 
 export const RADIUS_NM = 420;            // one hour at a diversion speed of ~420 kt
 const NM_PER_RAD = 3440.065;
@@ -316,8 +316,8 @@ export function rccOfWx(wx) {
 // and across the runway heading, not how strong it is — 40 kt straight down
 // the runway is no problem. Crosswind (gust in) past the landing limit red,
 // past the take-off limit orange, within 5 kt of it yellow; tailwind over
-// 15 kt red, 11–15 orange, 6–10 yellow. The only colour for strength alone:
-// wind or gust 65 kt+ red (OM A company maximum).
+// 15 kt red, 11–15 orange, 6–10 yellow. Strength alone counts only at 65 kt+
+// (OM A company maximum); windForce below colours strong and gusty wind.
 export function xwBandFor(kt, lim) {
   if (!(kt > 0) || !lim) return '';
   return kt > lim.ldg ? 'r' : kt > lim.to ? 'o' : kt > lim.to - 5 ? 'y' : '';
@@ -326,6 +326,14 @@ export function tailBand(kt) { return kt > TAILWIND_MAX ? 'r' : kt > TAILWIND_MA
 export function speedBand(spd, gust) {
   const m = Math.max(Number(spd) || 0, Number(gust) || 0);
   return m >= WIND_MAX ? 'r' : '';
+}
+// Strong or gusty wind, whatever its direction (the pilot's request, v449):
+// colours the wind itself, never the airport's rating. Yellow from 25 kt, any
+// gust of 25+, or gusts 15+ over the wind; orange from 35 kt or gusts of 40+;
+// red at the 65 kt maximum.
+export function windForce(spd, gust) {
+  const s = Number(spd) || 0, g = Number(gust) || 0, m = Math.max(s, g);
+  return m >= WIND_MAX ? 'r' : s >= 35 || g >= 40 ? 'o' : m >= 25 || g - s >= 15 && g > 0 ? 'y' : '';
 }
 const BRANK = { r: 3, o: 2, y: 1, '': 0 };
 export function worstBand(...b) { return b.reduce((a, x) => (BRANK[x || ''] > BRANK[a || ''] ? x : a), ''); }
