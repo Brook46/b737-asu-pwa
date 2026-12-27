@@ -2,8 +2,8 @@
 // stands beside its meaning; a code this doesn't know is shown as it is and
 // said to be untranslated, never guessed. The original is always there.
 
-import { bottomLine, validity } from './notam-brief.js?v=453';
-import { showOverlay, hideOverlay } from './ui.js?v=453';
+import { bottomLine, validity } from './notam-brief.js?v=454';
+import { showOverlay, hideOverlay } from './ui.js?v=454';
 
 // ---------- Weather ----------
 const DESC = { MI: 'shallow', PR: 'partial', BC: 'patches of', DR: 'low drifting', BL: 'blowing', FZ: 'freezing' };
@@ -172,7 +172,7 @@ export function open(d) {
     $('plain-close').addEventListener('click', () => hideOverlay('plain-overlay'));
     $('plain-overlay').addEventListener('click', (e) => { if (e.target.id === 'plain-overlay') hideOverlay('plain-overlay'); });
   }
-  $('plain-title').textContent = `${d.code ? d.code + ' ' : ''}${d.nt ? (d.nt.length > 1 ? 'NOTAMs' : 'NOTAM') : 'weather'} in plain words`;
+  $('plain-title').textContent = `${d.code ? d.code + ' ' : ''}${d.nt ? (d.nt.length > 1 ? 'NOTAMs' : 'NOTAM') : 'weather'} decoded`;
   $('plain-body').innerHTML = (d.nt
     ? d.nt.map(ntHtml).join('')
     : wxHtml('METAR — now', d.metar, NaN) + wxHtml('TAF — forecast', d.taf, d.eta == null ? NaN : d.eta))

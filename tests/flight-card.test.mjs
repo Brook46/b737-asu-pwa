@@ -1315,3 +1315,14 @@ test('ride: a one-time address ends after its ride', async () => {
   assert.equal(onceUntil('t3', {}, now), now + 4 * H);
   for (const k of ['home', 'once', 'elal', 't3']) assert.match(pinSvg(k), /^<svg xmlns/);
 });
+
+// v454 — METAR / TAF or another runway on an airport card moved the page: the
+// rebuild must hold what was tapped, and the button reads Decode.
+test('airport card: a rebuild holds the page', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../flight-card-pwa/modules/route-ui.js', import.meta.url), 'utf8');
+  assert.match(src, /openCard\(icao, \{ keepView: true, tapped: wp \}\)/);
+  assert.match(src, /openCard\(icao, \{ keepView: true, tapped: end \}\)/);
+  const { plainBtn } = await import(M + 'route-ui.js');
+  assert.match(plainBtn({ code: 'LTAL' }), />Decode</);
+});
