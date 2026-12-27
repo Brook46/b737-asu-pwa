@@ -1326,3 +1326,23 @@ test('airport card: a rebuild holds the page', async () => {
   const { plainBtn } = await import(M + 'route-ui.js');
   assert.match(plainBtn({ code: 'LTAL' }), />Decode</);
 });
+
+// v455 — a taxi waiting at the door 15 min early made the ETA "leaving now":
+// in the taxi only after driving off together, and never into the next ride.
+test('ride: in the taxi only once it drives off with you', async () => {
+  const { rideTogether } = await import(M + 'ride.js');
+  const T = Date.parse('2026-12-28T07:00:00Z'), at = (k, t) => ({ lat: 32 + k / 111.2, lng: 34.8, at: t });
+  let s = {};
+  for (let i = 0; i < 40; i++) s = rideTogether(s, { me: at(0.02 * (i % 2), T + i * 12e3), pos: at(0.05, 0), now: T + i * 12e3 });
+  assert.ok(!s.riding);                                                       // 8 min at the door
+  s = rideTogether(s, { me: at(0, T + 5e5), pos: at(0.5, 0), now: T + 5e5 });  // it moves, you don't
+  assert.ok(!s.riding);
+  s = {};
+  for (let i = 0; i < 5; i++) s = rideTogether(s, { me: at(0.2 * i, T + i * 12e3), pos: at(Math.max(0, 0.2 * i - .15), 0), now: T + i * 12e3 });
+  assert.ok(s.riding);                                                        // driving, its position trailing
+  const t = T + 60e3;
+  assert.ok(rideTogether(s, { me: at(1, t), pos: null, now: t }).riding);      // position lost for a moment
+  assert.ok(!rideTogether(s, { me: at(1, t + 7e5), pos: null, now: t + 7e5 }).riding);   // ride over
+  assert.ok(!rideTogether(s, { me: at(1, t), pos: at(4, 0), now: t }).riding);           // it drove on
+  assert.ok(!rideTogether({}, { me: at(0, T - 3e5), pos: at(0, 0), now: T }).riding);
+});
