@@ -4883,6 +4883,7 @@ textarea.div-rules { width: 100%; resize: none; overflow: hidden; line-height: 1
 .ntb-y i { background: #e0b400; }
 /* In force now, but not at your time there (Item D schedule / validity). */
 .ntb-off i { background: var(--line); } .ntb-off .ntb-x { color: var(--fg-mute); }
+.ntb-r .ntb-offtag { color: inherit; }
 .ntb-offtag { font-weight: 700; font-size: .85em; color: var(--fg-mute); margin-right: 4px; }
 .nt-off { color: var(--fg-mute); font-weight: 400; }
 .ntb small { color: var(--fg-mute); font-weight: 600; }
@@ -6590,3 +6591,32 @@ body:not(.off-ri-cpdlc) :is(#route-overlay.is-docked .route-sheet, .route-sheet.
    is (CTOT, or the TSAT / ADT when the clearance gave no CTOT). */
 .hdr-ctot.is-acars::before { content: attr(data-kind); color: var(--accent); }
 .hdr-ctot.is-other input::placeholder { color: var(--fg); opacity: 1; }
+
+/* Plain words: the button, and the window (modules/plain.js). */
+.plain-btn { position: relative; padding: 4px 10px; border: 0; border-radius: 999px; background: var(--accent-soft); color: var(--accent);
+  font: 600 12px/1.3 -apple-system, system-ui, sans-serif; letter-spacing: 0; text-transform: none; white-space: nowrap; cursor: pointer; }
+.plain-btn::before { content: ""; position: absolute; inset: -8px -2px; }
+.nt .plain-btn, .ntb-n .plain-btn { display: block; margin-top: 6px; }
+.h-plain { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.overlay > .plain-sheet { max-width: 620px; align-self: center; display: flex; flex-direction: column; }
+#plain-body { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; min-height: 0; color: var(--fg); }
+#plain-body h4 { margin: 14px 0 4px; font-size: 14px; }
+#plain-body h4:first-child { margin-top: 0; }
+.pl-row { display: grid; grid-template-columns: 116px 1fr; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 14px; line-height: 1.4; }
+.pl-row code, .pl-sec code { font: 600 12.5px/1.55 ui-monospace, Menlo, monospace; color: var(--accent); overflow-wrap: anywhere; }
+.pl-sec { margin-top: 10px; padding: 6px 10px; border-radius: 8px; background: var(--bg-sunk); font-size: 13px; font-weight: 600; }
+.pl-sec.is-on { background: var(--accent-soft); }
+.pl-sec b { float: right; color: var(--accent); }
+.pl-nt { padding: 10px 0; border-top: 1px solid var(--line); }
+.pl-nt:first-child { border-top: 0; padding-top: 0; }
+.pl-nh { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.pl-nh small { color: var(--fg-mute); text-align: right; }
+.pl-nt p { margin: 4px 0; font-size: 14px; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
+.pl-nt summary { font-size: 12px; color: var(--accent); cursor: pointer; }
+.pl-nt pre { white-space: pre-wrap; margin: 4px 0 0; font-size: 12px; color: var(--fg-mute); }
+@media (max-width: 600px) { .pl-row { grid-template-columns: 92px 1fr; } }
+.wx-foot-btn.is-bad { text-align: left; }
+.nt-near { color: var(--danger); }
+/* A runway closed, but not at your time: red, with its hours. */
+.rd-clsd-t { fill: var(--danger); font-size: 9.5px; letter-spacing: 0; paint-order: stroke; stroke: var(--bg-elev); stroke-width: 3px; }
+.atis-diagram .ad-rwc-t { fill: var(--danger); font-size: calc(11px * var(--ad-k, 1)); font-weight: 800; text-anchor: middle; paint-order: stroke; stroke: var(--bg-sunk); stroke-width: calc(4px * var(--ad-k, 1)); }

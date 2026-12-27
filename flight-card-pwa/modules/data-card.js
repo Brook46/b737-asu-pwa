@@ -1,9 +1,9 @@
 // data-card.js — collapsible sub-groups with inline editable inputs.
 // Cells autosave on every keystroke (debounced inside storage).
 
-import * as storage from './storage.js?v=446';
-import * as wx from './wx.js?v=446';
-import { CREW_KEYS, PILOT_KEYS, CABIN_KEYS, crewLabel, slotsToShow, crewColor } from './crew.js?v=446';
+import * as storage from './storage.js?v=450';
+import * as wx from './wx.js?v=450';
+import { CREW_KEYS, PILOT_KEYS, CABIN_KEYS, crewLabel, slotsToShow, crewColor } from './crew.js?v=450';
 
 // kind: 'int' | 'dec' | 'text' | 'atis' | 'flaps' | 'fuel'
 // resettable: true → renders a ↻ button on the group head and lets the
@@ -196,7 +196,8 @@ export function render(root) {
     }
     if (group.crew && group.id !== 'g-dh') {
       const show = showAll ? new Set(slotsToShow(k => has(data[k]))) : filled ? null : new Set(EMPTY_CREW[group.id]);
-      renderCells = group.cells.filter(c => show ? show.has(c.key) : has(data[c.key]));
+      // A cabin without a purser keeps the purser's box, empty.
+      renderCells = group.cells.filter(c => show ? show.has(c.key) : has(data[c.key]) || c.key === 'cc1');
     }
     const summary = renderSummary(group, data);
     // Deadheads: a row each, and one empty row to add someone.

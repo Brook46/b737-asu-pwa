@@ -9,9 +9,9 @@
 //   history:  [ same shape as current, latest first, capped to HISTORY_MAX ]
 // }
 
-import { flipName } from './roster.js?v=446';
-import { dateTs, legTs } from './dates.js?v=446';
-import { CREW_KEYS, CREW_FIELDS, EXTRA_CPT_KEYS, EXTRA_FO_KEYS, CABIN_KEYS, intoSlots } from './crew.js?v=446';
+import { flipName } from './roster.js?v=450';
+import { dateTs, legTs } from './dates.js?v=450';
+import { CREW_KEYS, CREW_FIELDS, EXTRA_CPT_KEYS, EXTRA_FO_KEYS, CABIN_KEYS, intoSlots } from './crew.js?v=450';
 // The relief-pilot slots before v18 (see the v18 migration).
 const RELIEF_KEYS = ['rp1', 'rp2', 'rp3'];
 
@@ -1467,6 +1467,21 @@ function mergeLeg(target, source) {
   if (CREW_KEYS.some(k => srcCrew(k).trim())) {
     const seen = (target.rosterCrew && typeof target.rosterCrew === 'object') ? target.rosterCrew : {};
     const same = (a, b) => String(a || '').trim().toUpperCase() === String(b || '').trim().toUpperCase();
+    // Before v447 a cabin with no purser was stored one seat up (its first
+    // flight attendant as cc1). Now that the roster's cc1 is empty and that
+    // same person is its cc2, move what the pilot typed down with its seat;
+    // a purser typed into cc1 stays the purser.
+    if (!srcCrew('cc1').trim() && String(seen.cc1 || '').trim() && same(seen.cc1, srcCrew('cc2'))) {
+      for (let i = CABIN_KEYS.length - 1; i > 0; i--) {
+        const k = CABIN_KEYS[i], up = CABIN_KEYS[i - 1];
+        seen[k] = seen[up] || '';
+        if (i > 1 && pinned[up]) {
+          pinned[k] = true; delete pinned[up];
+          target[k] = target.dataCard[k] = target[up] || target.dataCard[up] || '';
+        }
+      }
+      seen.cc1 = '';
+    }
     for (const k of CREW_KEYS) {
       const v = srcCrew(k);
       if (pinned[k]) {

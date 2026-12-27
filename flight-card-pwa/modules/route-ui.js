@@ -8,16 +8,16 @@
 // before departure until arrival (autoUpdate, called on the app's 10-minute
 // tick) — so whatever was last fetched is on the device for the flight.
 
-import * as storage from './storage.js?v=446';
-import * as ri from './route-info.js?v=446';
-import { legTs, nearestHm, legPlanActual } from './dates.js?v=446';
-import * as wxm from './wx.js?v=446';
-import * as nb from './notam-brief.js?v=446';
-import { toast, showOverlay, hideOverlay, raiseOverlay } from './ui.js?v=446';
-import * as plan from './plan-route.js?v=446';
-import * as ely from './ely-traffic.js?v=446';
-import * as al from './altn.js?v=446';
-import * as spoof from './spoof.js?v=446';
+import * as storage from './storage.js?v=450';
+import * as ri from './route-info.js?v=450';
+import { legTs, nearestHm, legPlanActual } from './dates.js?v=450';
+import * as wxm from './wx.js?v=450';
+import * as nb from './notam-brief.js?v=450';
+import { toast, showOverlay, hideOverlay, raiseOverlay } from './ui.js?v=450';
+import * as plan from './plan-route.js?v=450';
+import * as ely from './ely-traffic.js?v=450';
+import * as al from './altn.js?v=450';
+import * as spoof from './spoof.js?v=450';
 
 const FRESH_MS = 15 * 60 * 1000;
 const H = 3600000;
@@ -113,7 +113,7 @@ let avoidMod = null;
 const avoidMemo = new Map();
 async function avoidFor(a, b, keep) {
   try {
-    avoidMod ||= await import('./avoid.js?v=446');
+    avoidMod ||= await import('./avoid.js?v=450');
     const k = `${a.lat.toFixed(2)},${a.lon.toFixed(2)}>${b.lat.toFixed(2)},${b.lon.toFixed(2)}`;
     if (avoidMemo.has(k)) return avoidMemo.get(k);
     const r = avoidMod.avoidRoute(a, b);
@@ -613,7 +613,7 @@ function station(c, r) {
   if (wind && wind.src && wind.wspd != null) {
     const sp = Math.round(Number(wind.wspd) || 0), gs = Math.round(Number(wind.wgst) || 0);
     const xw = c.r.xw ? c.r.xw.xw : null;
-    const tb = ri.worstBand(c.r.xw && c.r.xw.lim ? ri.xwBandFor(xw, c.r.xw.lim) : '', ri.speedBand(sp, gs));
+    const tb = ri.worstBand(c.r.xw && c.r.xw.lim ? ri.xwBandFor(xw, c.r.xw.lim) : '', ri.windForce(sp, gs));
     const tone = tb ? ' is-' + tb : '';
     const kt = Math.round(sp / 5) * 5;
     if (kt === 0) barb = `<circle class="ri-st-calm${tone}" r="${r + 3}"/>`;
@@ -705,7 +705,8 @@ function relabel() {
 // Wind (route-info.js), by the runway headings: crosswind with the gust over
 // the QRH landing limit red, over the take-off limit orange, within 5 kt of
 // it yellow (dry 34 / 40 kt, less when wet or narrow); tailwind over 15 kt
-// red, 11–15 orange, 6–10 yellow; strength alone only at 65 kt+ (OM A max).
+// red, 11–15 orange, 6–10 yellow. Strong or gusty wind from any direction:
+// yellow 25 kt+, orange 35 kt+ or gusts 40+, red 65 kt+ (ri.windForce).
 // Approach categories aren't in the data, so "below minima" means below the
 // best a 737 can do — with only a VOR approach, orange is already too low.
 function visBand(m) {
@@ -734,7 +735,7 @@ function windParts(e, w) {
   const k = e && e.hdg != null ? components(e.hdg, w) : null;
   if (!k) return null;
   const lim = ri.xwLimits(w.rcc || ri.rccOfWx(w.wx), e.r && e.r[2]);
-  return { k, lim, xb: ri.xwBandFor(Math.max(k.cross, k.gustCross), lim), tb: ri.tailBand(-k.head), sb: ri.speedBand(w.wspd, w.wgst) };
+  return { k, lim, xb: ri.xwBandFor(Math.max(k.cross, k.gustCross), lim), tb: ri.tailBand(-k.head), sb: ri.windForce(w.wspd, w.wgst) };
 }
 const RANK = { r: 4, o: 3, y: 2, '': 1, g: 0 };
 function worst(...bands) { return bands.reduce((a, b) => (RANK[b] > RANK[a] ? b : a), 'g'); }
@@ -757,7 +758,8 @@ function tokBand(T, rwys, rcc = 6) {
   else if (/^(\d{3}|VRB)(\d{2,3})(G(\d{2,3}))?(KT|MPS)$/.test(T)) {
     const m = /^(\d{3}|VRB)(\d{2,3})(?:G(\d{2,3}))?(KT|MPS)$/.exec(T);
     const k = m[4] === 'MPS' ? 1.944 : 1;
-    b = ri.windBand(rwys, m[1] === 'VRB' ? null : +m[1], Math.round(+m[2] * k), m[3] ? Math.round(+m[3] * k) : 0, rcc);
+    const sp = Math.round(+m[2] * k), gs = m[3] ? Math.round(+m[3] * k) : 0;
+    b = ri.worstBand(ri.windBand(rwys, m[1] === 'VRB' ? null : +m[1], sp, gs, rcc), ri.windForce(sp, gs));
   }
   else if (/^[-+]?(VC)?(MI|BC|PR|DR|BL|SH|TS|FZ)?(DZ|RA|SN|SG|IC|PL|GR|GS|UP|BR|FG|FU|VA|DU|SA|HZ|PO|SQ|FC|SS|DS)+$/.test(T)
         || /^[-+]?TS$/.test(T)) b = wxPhenBand(T) || 'y';   // rain, mist, haze … yellow
@@ -992,7 +994,7 @@ function wxSummary(w, xw) {
   const verdict = { g: 'Good', y: 'Marginal', o: 'Below CAT I — CAT II/III ILS only', r: 'Below 737 minima / hazardous', '': 'Workable' }[band];
   return {
     band,
-    html: `<span class="wx-pill wx-bg-${band || 'n'}">${verdict}</span> ${[part(ceilB, ceil), part(visB, vis), part(xB, wind), part(phB, w.wx)].filter(Boolean).join(' · ')}`,
+    html: `<span class="wx-pill wx-bg-${band || 'n'}">${verdict}</span> ${[part(ceilB, ceil), part(visB, vis), part(ri.worstBand(xB, ri.windForce(w.wspd, w.wgst)), wind), part(phB, w.wx)].filter(Boolean).join(' · ')}`,
   };
 }
 
@@ -1062,7 +1064,9 @@ function runwayDiagram(c) {
   const sc = (DW - 2 * PAD) / span;
   const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
   const P = ([x, y]) => [DW / 2 + (x - cx) * sc, Hh / 2 - (y - cy) * sc];
-  const closed = new Set((c.r.flags && c.r.flags.rwyClosed) || []);
+  const closed = new Set((c.r.flags && c.r.flags.rwyClosed) || []), noLdg = new Set((c.r.flags && c.r.flags.noLdg) || []);
+  // Closed, but not at your time: red all the same, with the hours on it.
+  const later = nb.nearClosures(c.notams, c.eta);
   const bestEnd = c.r.xw ? c.r.xw.rwy : null;
   const fmt = (n) => Math.round(n).toLocaleString('en-US');
   const strips = [], labels = [], endLabels = [];
@@ -1073,7 +1077,11 @@ function runwayDiagram(c) {
     const u = [(p2[0] - p1[0]) / len, (p2[1] - p1[1]) / len], n = [-u[1], u[0]];
     const hw = Math.max(3, Math.min(7, (r[2] || 148) * FT * sc / 2));
     const ends = String(r[0]).split('/');
-    const isClosed = closed.has(r[0]) || ends.some(e => closed.has(e));
+    const has = (set) => set.has(r[0]) || ends.some(e => set.has(e));
+    const isShut = has(closed);
+    const lt = isShut ? null : later.find(x => x.how === 'ad' || x.rwys.some(d => d.split('/').some(e => ends.includes(e))));
+    const isClosed = isShut || !!lt;
+    const shutTxt = { ldg: 'NO LANDING', tkof: 'NO TAKEOFF' }[lt ? lt.how : has(noLdg) ? 'ldg' : ''] || 'CLOSED';
     const cls = isClosed ? 'rd-closed' : r[1] < 5500 ? 'rd-short' : 'rd-rwy';
     const q = (pt, k) => `${(pt[0] + n[0] * k).toFixed(1)},${(pt[1] + n[1] * k).toFixed(1)}`;
     strips.push(`<polygon points="${q(p1, hw)} ${q(p2, hw)} ${q(p2, -hw)} ${q(p1, -hw)}" class="${cls}"/>`);
@@ -1087,8 +1095,13 @@ function runwayDiagram(c) {
       strips.push(`<line x1="${(t[0] + n[0] * (hw + 2)).toFixed(1)}" y1="${(t[1] + n[1] * (hw + 2)).toFixed(1)}" x2="${(t[0] - n[0] * (hw + 2)).toFixed(1)}" y2="${(t[1] - n[1] * (hw + 2)).toFixed(1)}" class="rd-dthr"/>`);
     }
     if (isClosed) {
-      const m = [(p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2];
-      labels.push(`<text x="${m[0].toFixed(1)}" y="${m[1].toFixed(1)}" class="rd-clsd" transform="rotate(${upright(Math.atan2(u[1], u[0]) * 180 / Math.PI).toFixed(1)} ${m[0].toFixed(1)} ${m[1].toFixed(1)})">CLOSED</text>`);
+      // On the stretch furthest from any other runway (they often cross).
+      const at = (f) => [p1[0] + (p2[0] - p1[0]) * f, p1[1] + (p2[1] - p1[1]) * f];
+      const clear = (q) => Math.min(99, ...geo.filter((_, k) => segs[k].r !== r).map(([s1, s2]) => {
+        const dx = s2[0] - s1[0], dy = s2[1] - s1[1], t = Math.max(0, Math.min(1, ((q[0] - s1[0]) * dx + (q[1] - s1[1]) * dy) / (dx * dx + dy * dy || 1)));
+        return Math.hypot(q[0] - s1[0] - t * dx, q[1] - s1[1] - t * dy); }));
+      const m = [0.5, 0.3, 0.7].map(at).reduce((b, q) => clear(q) > clear(b) + 8 ? q : b);
+      labels.push(`<text x="${m[0].toFixed(1)}" y="${m[1].toFixed(1)}" class="rd-clsd${lt ? ' is-later' : ''}" transform="rotate(${upright(Math.atan2(u[1], u[0]) * 180 / Math.PI).toFixed(1)} ${m[0].toFixed(1)} ${m[1].toFixed(1)})">${shutTxt}${lt ? `<tspan class="rd-clsd-t" x="${m[0].toFixed(1)}" dy="${(hw + 9).toFixed(1)}">${esc(lt.when)}</tspan>` : ''}</text>`);
     }
     // Runway ends are labelled after all strips are known (below), so the
     // labels can be placed clear of each other — Ben Gurion's 26 and 21
@@ -1144,14 +1157,14 @@ function runwayDiagram(c) {
 // The big NOTAM items, as red tags under the diagram: aerodrome closed,
 // runways closed, ILS / LOC / GP out. Everything else stays in the list.
 function bigNotamTags(c) {
-  const tags = notamTagList(c.r.flags);
+  const tags = [...notamTagList(c.r.flags), ...nb.nearClosures(c.notams, c.eta).map(x => `${x.text.replace(/closed.*/, s => s.toUpperCase())} ${x.when}`)];
   return tags.length ? `<div class="rd-tags">${tags.map(t => `<span class="rd-tag">⛔ ${esc(t)}</span>`).join('')}</div>` : '';
 }
 function notamTagList(f) {
   if (!f) return [];
   const tags = [];
   if (f.adClosed) tags.push('AERODROME CLOSED');
-  for (const rw of f.rwyClosed) tags.push(`RWY ${rw} CLOSED`);
+  for (const rw of f.rwyClosed) tags.push(`RWY ${rw} CLOSED${(f.noLdg || []).includes(rw) ? ' FOR LANDING' : ''}`);
   for (const t of f.ilsOut) {
     const m = /\b(ILS|LOC|LLZ|GP|GS)\b[^.]*?\bRWY\s*(\d{2}[LRC]?)/.exec(t) || /\bRWY\s*(\d{2}[LRC]?)\b[^.]*?\b(ILS|LOC|LLZ|GP|GS)\b/.exec(t);
     const sys = m ? (/^\d/.test(m[1]) ? m[2] : m[1]) : 'ILS';
@@ -1172,9 +1185,11 @@ export async function notamsFor(leg, code, ts = Date.now()) {
   if (!Array.isArray(n)) return null;
   const tags = notamTagList(ri.notamFlags(n, ts));
   const nowTags = Math.abs(ts - Date.now()) > 3600e3 ? notamTagList(ri.notamFlags(n, Date.now())).filter(t => !tags.includes(t)) : [];
+  // Closures within a day of your time there, with their hours.
+  const near = nb.nearClosures(n, ts).filter(x => !/^Now/.test(x.tag)).map(x => `${x.text} ${x.when}`);
   // Each NOTAM's id and one-line summary, for "new since you last looked".
   const list = n.map(x => ({ id: x.id || String(x.text || '').slice(0, 40), line: (nb.bottomLine(x) || {}).text || String(x.text || '').slice(0, 70) }));
-  return { icao: ap.icao, count: n.length, tags, nowTags, at: c.notamsAt || c.at, list };
+  return { icao: ap.icao, count: n.length, tags, nowTags, near, at: c.notamsAt || c.at, list };
 }
 function surfaceText(rw) {
   const SURF = { ASP: 'asphalt', ASPH: 'asphalt', ASPHALT: 'asphalt', CON: 'concrete', CONC: 'concrete', CONCRETE: 'concrete', PEM: 'part asphalt / concrete', BIT: 'bitumen', MAC: 'macadam' };
@@ -1319,7 +1334,7 @@ export async function atisWindInfo(code, { atis = '', metar = '', taf = '', when
   return { w, src, inUse, landing, ends, app };
 }
 // The wind's own strength band (g y o r) for a wind object, for app.js.
-export function windSpeedBand(w) { return w ? ri.speedBand(w.wspd, w.wgst) : ''; }
+export function windSpeedBand(w) { return w ? ri.windForce(w.wspd, w.wgst) : ''; }
 export function rwyWindHtml(info, id) {
   const e = info && info.ends.find(x => x.id === id);
   if (!e) return '';
@@ -1393,13 +1408,21 @@ function runwayPanel(c, m) {
     </div>`;
 }
 
+// Every NOTAM, worst first, closures leading.
+export function sortNotams(list) {
+  const rank = (n) => (RANK[n.sev] || 0) + ((nb.bottomLine(n) || {}).closes ? 10 : 0);
+  return list.map(n => ({ ...n, sev: ri.notamSeverity(n.text) })).sort((a, b) => rank(b) - rank(a));
+}
+// "Plain words": a window with the report or NOTAM translated (plain.js).
+// The button carries what it needs, so it works wherever it's put.
+export const plainBtn = (d) => `<button type="button" class="plain-btn" data-plain="${esc(JSON.stringify(d))}">Plain words</button>`;
 // One NOTAM: its text, then a muted line with its number, validity and
 // schedule (Item D) when the source gives them.
 function ntItem(n, sev) {
   const day = (iso) => { const d = new Date(iso); return Number.isFinite(d.getTime()) ? `${String(d.getUTCDate()).padStart(2, '0')}.${String(d.getUTCMonth() + 1).padStart(2, '0')} ${hm(d.getTime())}` : ''; };
   const from = n.start ? day(n.start) : '', to = n.end ? day(n.end) + (n.est ? ' EST' : '') : 'PERM';
   const meta = [n.id, from ? `${from} – ${to}` : '', n.sched].filter(Boolean).join(' · ');
-  return `<li class="nt nt-${sev || 'n'}">${esc(n.text)}${meta ? `<div class="nt-meta">${esc(meta)}</div>` : ''}</li>`;
+  return `<li class="nt nt-${sev || 'n'}">${esc(n.text)}${meta ? `<div class="nt-meta">${esc(meta)}</div>` : ''}${plainBtn({ nt: [n] })}</li>`;
 }
 
 function notamList(c, m) {
@@ -1410,9 +1433,8 @@ function notamList(c, m) {
   const stale = m.notamsErr ? `<div class="ri-sub"><span class="wx-o">Saved ${ago(m.notamsAt)} — refresh failed (${esc(m.notamsErr)}).</span></div>` : '';
   // The bottom lines only — what's in force an hour either side of when
   // you'd be there — coloured; every NOTAM, in full, folded under them.
-  const usable = new Set((c.r.usable || []).flatMap(r => String(r[0]).split('/')));
   const lines = nb.briefs(c.notams, c.eta, 3600e3, { lat: c.ap.lat, lon: c.ap.lon });
-  const all = c.notams.slice().map(n => ({ ...n, sev: ri.notamSeverity(n.text, usable) })).sort((a, b) => RANK[b.sev] - RANK[a.sev]);
+  const all = sortNotams(c.notams);
   return `${stale}${ntBriefHtml(lines, c.eta)}
     <details class="nt-more"><summary>All NOTAMs (${all.length})</summary><ul class="nt-list">${all.map(n => ntItem(n, n.sev)).join('')}</ul></details>`;
 }
@@ -1423,9 +1445,9 @@ export function ntBriefHtml(lines, ts) {
   if (!lines.length) return `<div class="ntb-none">Nothing that matters around ${hm(ts)}</div>`;
   return `<div class="ntb-list">${lines.map(l => {
     const keys = l.items.map(i => atisRefKey(i.kind, i.ref)).join(' ');
-    const when = l.ns.length === 1 ? nb.validity(l.ns[0]) : '';
-    const full = l.ns.map(n => `<div class="ntb-n"><div class="ntb-nm">${esc([n.id, nb.validity(n)].filter(Boolean).join(' · '))}</div>${esc(n.text)}</div>`).join('');
-    return `<details class="ntb ntb-${l.sev}"${keys && !l.off ? ` data-ntb-refs="${esc(keys)}"` : ''}><summary><i></i><span class="ntb-x">${l.off ? '<b class="ntb-offtag">Now · not at your time</b> ' : ''}${esc(l.text)}${l.count > 1 ? ` <small>×${l.count}</small>` : ''}${l.where ? ` <small>· ${esc(l.where)}</small>` : ''}</span>${when ? `<span class="ntb-t">${esc(when)}</span>` : ''}</summary>${full}</details>`;
+    const when = l.count === 1 ? nb.validity(l.n) : '';
+    const full = l.ns.map(n => `<div class="ntb-n"><div class="ntb-nm">${esc([n.id, nb.validity(n)].filter(Boolean).join(' · '))}</div>${esc(n.text)}${plainBtn({ nt: [n] })}</div>`).join('');
+    return `<details class="ntb ntb-${l.sev}"${keys && (!l.off || l.closes) ? ` data-ntb-refs="${esc(keys)}"` : ''}><summary><i></i><span class="ntb-x">${l.off ? `<b class="ntb-offtag">${esc(l.tag || 'Not at your time')}</b> ` : ''}${esc(l.text)}${l.count > 1 ? ` <small>×${l.count}</small>` : ''}${l.where ? ` <small>· ${esc(l.where)}</small>` : ''}${l.incl ? ` <small>· incl. ${esc(l.incl.join(', '))}</small>` : ''}</span>${when ? `<span class="ntb-t">${esc(when)}</span>` : ''}</summary>${full}</details>`;
   }).join('')}${lines.length > 1 ? '<button type="button" class="ntb-all" data-ntb-all>Open all</button>' : ''}</div>`;
 }
 function dayHm(ms) {
@@ -1516,7 +1538,7 @@ function cardHtml(c, m) {
       <h5>Runway</h5>
       ${runwayPanel(c, m)}
       </div><div class="ri-col">
-      <h5>Weather</h5>
+      <h5 class="h-plain">Weather${metar || taf ? plainBtn({ code: ap.icao, metar, taf, eta: c.eta }) : ''}</h5>
       <div class="ri-wxctx">${esc(wxContext(c, m, r))}</div>
       <div class="ri-upd">${m.fetchedAt ? `Fetched ${hm(m.fetchedAt)} (${ago(m.fetchedAt)}) from aviationweather.gov` : 'Not fetched yet — tap Update'}${c.wxEntry?.metar?.time ? ` · METAR issued ${hm(c.wxEntry.metar.time * 1000)}` : ''}</div>
       <div class="ri-wx">${ws.html}</div>
@@ -1534,7 +1556,7 @@ function cardHtml(c, m) {
       })()}
       <button type="button" class="wx-atis-go" data-atis-open="${esc(ap.icao)}" data-atis-end="${ap.icao === m.A.icao ? 'dep' : ap.icao === m.B.icao ? 'arr' : ''}">ATIS ›</button>
       <div class="ri-key"><span class="wx-g">good</span> · <span class="wx-y">marginal</span> · <span class="wx-o">below CAT I</span> · <span class="wx-r">below 737 minima / hazard</span> · <span class="wx-b">change</span> · <span class="wx-eta">in force ±1 h</span></div>
-      <h5>NOTAMs</h5>
+      <h5 class="h-plain">NOTAMs${c.notams && c.notams.length ? plainBtn({ nt: sortNotams(c.notams), code: ap.icao }) : ''}</h5>
       ${notamList(c, m)}
       </div></div>
     </div>`;
@@ -1746,7 +1768,7 @@ async function saveDiagrams(leg) {
   if (contextFor(leg, legTs(leg.dep_date, leg.dep_time, leg.dep_year)) !== 'plan') return;
   diagramsBusy = true;
   try {
-    const ad = await import('./atis-diagram.js?v=446');
+    const ad = await import('./atis-diagram.js?v=450');
     for (const ap of await endAirports(leg)) {
       if (ad.hasGeo(ap.icao)) continue;
       await ad.airportGeo(ap.icao, ap.lat, ap.lon).catch(() => null);
@@ -1772,7 +1794,7 @@ export async function readiness(leg) {
   }
   let noMap = [];
   try {
-    const ad = await import('./atis-diagram.js?v=446');
+    const ad = await import('./atis-diagram.js?v=450');
     noMap = (await endAirports(leg)).filter(ap => !ad.hasGeo(ap.icao)).map(ap => ap.icao);
   } catch {}
   return {
@@ -1848,7 +1870,7 @@ export async function glance(leg) {
     if (r.wind) { const sb = ri.speedBand(r.wind.wspd, r.wind.wgst); if (sb) { issues.push(`wind ${Math.max(r.wind.wspd || 0, r.wind.wgst || 0)} kt`); bump('r'); } }
     let red = 0;
     if (notams) {
-      const lines = nb.briefs(notams, eta, 3600e3).filter(l => l.sev === 'r');
+      const lines = nb.briefs(notams, eta, 3600e3).filter(l => l.sev === 'r' && !l.off);
       red = lines.length;
       const said = (t) => issues.some(x => x.toLowerCase().replace(/ by notam$/, '') === String(t).toLowerCase());
       if (red === 1 && !said(lines[0].text)) issues.push(lines[0].text);
@@ -2377,7 +2399,7 @@ async function paintCpdlc(g) {
   const el = $('ri-cpdlc');
   if (!el) return;
   if (!state) { el.hidden = true; return; }
-  try { cpdlcMod ||= await import('./cpdlc.js?v=446'); } catch { el.hidden = true; return; }
+  try { cpdlcMod ||= await import('./cpdlc.js?v=450'); } catch { el.hidden = true; return; }
   const m = state.model, B = m.B;
   const air = !!(g && g.airborne);
   const tag = (id) => {
@@ -2461,7 +2483,7 @@ function spoofStatus(m, g, now = Date.now()) {
 async function paintSpoof(g) {
   const el = $('ri-spoof');
   if (!el || !state) return;
-  try { cpdlcMod ||= await import('./cpdlc.js?v=446'); } catch { return; }
+  try { cpdlcMod ||= await import('./cpdlc.js?v=450'); } catch { return; }
   const m = state.model, r = spoofStatus(m, g);
   let html = '', cls = '';
   if (r && r.st) {
@@ -2497,7 +2519,7 @@ async function paintSpoof(g) {
 // screen, or null when it isn't flying or no FIR is listed.
 export async function spoofNow(leg, g) {
   if (!spoof.active().length || !leg || !leg.dep || !leg.arr || !legIsNow(leg)) return null;
-  try { cpdlcMod ||= await import('./cpdlc.js?v=446'); } catch { return null; }
+  try { cpdlcMod ||= await import('./cpdlc.js?v=450'); } catch { return null; }
   // With Route info open its own GPS fix is the fresher one.
   if (gpsFix && Date.now() - gpsFix.at < 90000) g = gpsFix;
   const r = spoofStatus(await nearModel(leg), g);

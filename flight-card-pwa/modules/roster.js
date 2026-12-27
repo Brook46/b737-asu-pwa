@@ -19,8 +19,8 @@
 //
 // Public API: parseRoster(text) → { flights, cpt, fo } | null
 
-import { yearNear } from './dates.js?v=446';
-import { CABIN_SLOTS, CREW_FIELDS, EXTRA_CPT_KEYS, EXTRA_FO_KEYS, intoSlots } from './crew.js?v=446';
+import { yearNear } from './dates.js?v=450';
+import { CABIN_SLOTS, CREW_FIELDS, EXTRA_CPT_KEYS, EXTRA_FO_KEYS, intoSlots } from './crew.js?v=450';
 
 const ROSTER_MARKERS = [
   /\bSlip\s+details\b/i,
@@ -277,9 +277,12 @@ export function parseRoster(text, opts = {}) {
     const pilots = assignPilots(f.pilots && f.pilots.length ? f.pilots : duty.pilots);
     Object.assign(f, intoSlots(pilots.cpt, ['cpt', ...EXTRA_CPT_KEYS]), intoSlots(pilots.fo, ['fo', ...EXTRA_FO_KEYS]));
     const cabin = (f.cabin.length ? f.cabin : duty.cabin).slice();
-    // cc1 is labelled Purser: put the purser there even if listed later.
+    // cc1 is the purser's: only someone ranked purser goes there, even if
+    // listed later. With no purser on the list it stays empty — the first
+    // flight attendant used to be shown as one.
     const pi = cabin.findIndex(p => PURSER_RANKS.has(p.rank));
     if (pi > 0) cabin.unshift(cabin.splice(pi, 1)[0]);
+    if (pi < 0 && cabin.length) cabin.unshift({ name: '', rank: '' });
     Object.assign(f, fillSlots(cabin.map(p => p.name), 'cc', CABIN_SLOTS));
     // Deadheads listed for the whole duty can't be tied to one leg, so they
     // show on every leg rather than on none.
@@ -403,8 +406,9 @@ function parseJsonRoster(arr) {
     Object.assign(leg,
       intoSlots(names(['CPT', 'CPT2']), ['cpt', ...EXTRA_CPT_KEYS]),
       intoSlots(names(['FO', 'FO2', 'FO3', 'RP1', 'RP2', 'RP3', 'RP', 'CRP', 'SO']), ['fo', ...EXTRA_FO_KEYS]));
-    const cabin = [crew.PU, ...Array.from({ length: 40 }, (_, i) => crew['CC' + (i + 2)])]
+    const cabin = Array.from({ length: 40 }, (_, i) => crew['CC' + (i + 2)])
       .filter(Boolean).map(n => flipName(String(n)));
+    if (crew.PU || cabin.length) cabin.unshift(crew.PU ? flipName(String(crew.PU)) : '');   // no PU: cc1 stays empty
     Object.assign(leg, fillSlots(cabin, 'cc', CABIN_SLOTS));
     if (leg.cpt) lastCpt = leg.cpt;
     if (leg.fo)  lastFo  = leg.fo;

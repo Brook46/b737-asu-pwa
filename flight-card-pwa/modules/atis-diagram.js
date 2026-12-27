@@ -331,7 +331,10 @@ export function diagram(geo, items, { whole = false, W = 600, H: Hwant = 0, with
       // A square cross a little wider than the runway, so it shows past its edges.
       const ax = rwW * 0.85, ay = rwW * 0.85, sw = Math.max(1.6, rwW * 0.26);
       g += `<g class="ad-mark ad-rwclosed" data-atis-ref="${k}">${m.rws.map(w => `<path class="ad-rwc-tint" d="${path(w.pts)}" style="stroke-width:${rwW.toFixed(1)}"/>`).join('')}`
-        + xs.map(([p, ang]) => `<path class="ad-x" transform="translate(${X(p)},${Y(p)}) rotate(${ang.toFixed(1)})" d="M${-ax},${-ay} L${ax},${ay} M${-ax},${ay} L${ax},${-ay}" style="stroke-width:${sw.toFixed(1)}"/>`).join('') + `</g>`;
+        + xs.map(([p, ang]) => `<path class="ad-x" transform="translate(${X(p)},${Y(p)}) rotate(${ang.toFixed(1)})" d="M${-ax},${-ay} L${ax},${ay} M${-ax},${ay} L${ax},${-ay}" style="stroke-width:${sw.toFixed(1)}"/>`).join('')
+        // Not closed at your time: the hours, beside the runway.
+        + (m.it.when && xs.length ? (([p, ang]) => { const a = ang > 90 || ang <= -90 ? ang + 180 : ang;
+          return `<text class="ad-rwc-t" transform="translate(${X(p)},${Y(p)}) rotate(${a.toFixed(1)})" dy="-1.1em">${esc(m.it.when)}</text>`; })(xs[1]) : '') + `</g>`;
     } else {
       g += `<g class="ad-mark ad-ils" data-atis-ref="${k}" transform="translate(${X(m.at)},${Y(m.at)})"><circle r="9"/><text y="-13">ILS ${esc(m.it.ref)} ✕</text></g>`;
     }
