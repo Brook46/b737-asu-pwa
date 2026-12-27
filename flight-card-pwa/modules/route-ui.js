@@ -8,16 +8,16 @@
 // before departure until arrival (autoUpdate, called on the app's 10-minute
 // tick) — so whatever was last fetched is on the device for the flight.
 
-import * as storage from './storage.js?v=451';
-import * as ri from './route-info.js?v=451';
-import { legTs, nearestHm, legPlanActual } from './dates.js?v=451';
-import * as wxm from './wx.js?v=451';
-import * as nb from './notam-brief.js?v=451';
-import { toast, showOverlay, hideOverlay, raiseOverlay } from './ui.js?v=451';
-import * as plan from './plan-route.js?v=451';
-import * as ely from './ely-traffic.js?v=451';
-import * as al from './altn.js?v=451';
-import * as spoof from './spoof.js?v=451';
+import * as storage from './storage.js?v=454';
+import * as ri from './route-info.js?v=454';
+import { legTs, nearestHm, legPlanActual } from './dates.js?v=454';
+import * as wxm from './wx.js?v=454';
+import * as nb from './notam-brief.js?v=454';
+import { toast, showOverlay, hideOverlay, raiseOverlay } from './ui.js?v=454';
+import * as plan from './plan-route.js?v=454';
+import * as ely from './ely-traffic.js?v=454';
+import * as al from './altn.js?v=454';
+import * as spoof from './spoof.js?v=454';
 
 const FRESH_MS = 15 * 60 * 1000;
 const H = 3600000;
@@ -113,7 +113,7 @@ let avoidMod = null;
 const avoidMemo = new Map();
 async function avoidFor(a, b, keep) {
   try {
-    avoidMod ||= await import('./avoid.js?v=451');
+    avoidMod ||= await import('./avoid.js?v=454');
     const k = `${a.lat.toFixed(2)},${a.lon.toFixed(2)}>${b.lat.toFixed(2)},${b.lon.toFixed(2)}`;
     if (avoidMemo.has(k)) return avoidMemo.get(k);
     const r = avoidMod.avoidRoute(a, b);
@@ -1413,9 +1413,9 @@ export function sortNotams(list) {
   const rank = (n) => (RANK[n.sev] || 0) + ((nb.bottomLine(n) || {}).closes ? 10 : 0);
   return list.map(n => ({ ...n, sev: ri.notamSeverity(n.text) })).sort((a, b) => rank(b) - rank(a));
 }
-// "Plain words": a window with the report or NOTAM translated (plain.js).
+// "Decode": a window with the report or NOTAM translated (plain.js).
 // The button carries what it needs, so it works wherever it's put.
-export const plainBtn = (d) => `<button type="button" class="plain-btn" data-plain="${esc(JSON.stringify(d))}">Plain words</button>`;
+export const plainBtn = (d) => `<button type="button" class="plain-btn" data-plain="${esc(JSON.stringify(d))}">Decode</button>`;
 // One NOTAM: its text, then a muted line with its number, validity and
 // schedule (Item D) when the source gives them.
 function ntItem(n, sev) {
@@ -1768,7 +1768,7 @@ async function saveDiagrams(leg) {
   if (contextFor(leg, legTs(leg.dep_date, leg.dep_time, leg.dep_year)) !== 'plan') return;
   diagramsBusy = true;
   try {
-    const ad = await import('./atis-diagram.js?v=451');
+    const ad = await import('./atis-diagram.js?v=454');
     for (const ap of await endAirports(leg)) {
       if (ad.hasGeo(ap.icao)) continue;
       await ad.airportGeo(ap.icao, ap.lat, ap.lon).catch(() => null);
@@ -1794,7 +1794,7 @@ export async function readiness(leg) {
   }
   let noMap = [];
   try {
-    const ad = await import('./atis-diagram.js?v=451');
+    const ad = await import('./atis-diagram.js?v=454');
     noMap = (await endAirports(leg)).filter(ap => !ad.hasGeo(ap.icao)).map(ap => ap.icao);
   } catch {}
   return {
@@ -2177,12 +2177,50 @@ function openSig(ids, { fromMap = false } = {}) {
   } else slot.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 
-function openCard(icao, { keepView = false, fromMap = false } = {}) {
+// Rebuilding a card (METAR ↔ TAF, another runway, fresh weather) must not
+// move the page: the lists opened in it stay open, and what was tapped stays
+// under the finger, however much taller or shorter the card gets.
+const TAPS = '[data-wx-pick], [data-rw-end]';
+const tapKey = (el) => el.dataset.wxPick ? `w${el.dataset.wxPick}` : `r${el.dataset.rwEnd}`;
+function holdCard(tapped = null) {
+  const slot = $('ri-card-slot'), card = slot?.querySelector('.ri-card[data-icao]');
+  if (!card) return () => {};
+  const icao = card.dataset.icao, sheet = document.querySelector('.route-sheet');
+  const keyed = (root) => { const n = {}; return [...root.querySelectorAll('details')].map(d => {
+    const k = `${d.className}|${(d.querySelector('summary')?.textContent || '').replace(/[\d\s()·]+/g, ' ').trim().slice(0, 60)}`;
+    n[k] = (n[k] || 0) + 1; return [`${k}|${n[k]}`, d]; }); };
+  const was = new Map(keyed(card).map(([k, d]) => [k, d.open]));
+  const all = [...card.querySelectorAll('.ntb-list')].map(l => l.classList.contains('is-all'));      // "Open all"
+  const key = tapped && card.contains(tapped) ? tapKey(tapped) : '';
+  const nth = key ? [...card.querySelectorAll(TAPS)].filter(x => tapKey(x) === key).indexOf(tapped) : 0;
+  const y = key ? tapped.getBoundingClientRect().top : 0;
+  const top = sheet?.scrollTop || 0, height = slot.offsetHeight;
+  return () => {
+    const now = $('ri-card-slot'), c = now?.querySelector('.ri-card[data-icao]');
+    if (!c || c.dataset.icao !== icao) return;
+    c.querySelectorAll('.ntb-list').forEach((l, i) => {
+      if (!all[i]) return;
+      l.classList.add('is-all');
+      const b = l.querySelector('[data-ntb-all]'); if (b) b.textContent = 'Close all';
+    });
+    for (const [k, d] of keyed(c)) if (was.has(k)) d.open = was.get(k);
+    if (!sheet?.isConnected) return;
+    // A shorter card near the page's end would pull the page up with it.
+    now.style.minHeight = `${height}px`;
+    sheet.scrollTop = top;
+    const same = key ? [...c.querySelectorAll(TAPS)].filter(x => tapKey(x) === key) : [];
+    const el = same[nth] || same[0];
+    if (el) sheet.scrollTop += el.getBoundingClientRect().top - y;
+  };
+}
+function openCard(icao, { keepView = false, fromMap = false, tapped = null } = {}) {
   if (!state) return;
   const c = state.model.pool.find(x => x.ap.icao === icao) || extraCand(icao);
   const slot = $('ri-card-slot');
   if (!c || !slot) return;
   if (c.extra) fetchExtraWx(c);
+  const release = keepView && slot.querySelector('.ri-card')?.dataset.icao === icao ? holdCard(tapped) : null;
+  if (!release) slot.style.minHeight = '';
   const xst = c.extra ? extraStatus(c) : '';
   slot.innerHTML = cardHtml(c, state.model);
   if (xst) slot.querySelector('.ri-card-head')?.insertAdjacentHTML('afterend', `<div class="ri-sub ri-xstat${c.fetching ? ' is-busy' : ''}">Off the route · ${esc(xst)}</div>`);
@@ -2194,6 +2232,7 @@ function openCard(icao, { keepView = false, fromMap = false } = {}) {
     pin.parentNode.insertBefore(pin, $('ri-iso-lbls') || null);
     relabel();
   }
+  if (release) release();
   if (keepView) return;
   if (fromMap) {
     // Down to the "Set as alternate" button (the card's head when there's
@@ -2399,7 +2438,7 @@ async function paintCpdlc(g) {
   const el = $('ri-cpdlc');
   if (!el) return;
   if (!state) { el.hidden = true; return; }
-  try { cpdlcMod ||= await import('./cpdlc.js?v=451'); } catch { el.hidden = true; return; }
+  try { cpdlcMod ||= await import('./cpdlc.js?v=454'); } catch { el.hidden = true; return; }
   const m = state.model, B = m.B;
   const air = !!(g && g.airborne);
   const tag = (id) => {
@@ -2483,7 +2522,7 @@ function spoofStatus(m, g, now = Date.now()) {
 async function paintSpoof(g) {
   const el = $('ri-spoof');
   if (!el || !state) return;
-  try { cpdlcMod ||= await import('./cpdlc.js?v=451'); } catch { return; }
+  try { cpdlcMod ||= await import('./cpdlc.js?v=454'); } catch { return; }
   const m = state.model, r = spoofStatus(m, g);
   let html = '', cls = '';
   if (r && r.st) {
@@ -2519,7 +2558,7 @@ async function paintSpoof(g) {
 // screen, or null when it isn't flying or no FIR is listed.
 export async function spoofNow(leg, g) {
   if (!spoof.active().length || !leg || !leg.dep || !leg.arr || !legIsNow(leg)) return null;
-  try { cpdlcMod ||= await import('./cpdlc.js?v=451'); } catch { return null; }
+  try { cpdlcMod ||= await import('./cpdlc.js?v=454'); } catch { return null; }
   // With Route info open its own GPS fix is the fresher one.
   if (gpsFix && Date.now() - gpsFix.at < 90000) g = gpsFix;
   const r = spoofStatus(await nearModel(leg), g);
@@ -3365,10 +3404,12 @@ async function repaintKeeping(model) {
   const sel = document.querySelector('#ri-card-slot .ri-card')?.dataset.icao || null;
   const vb = $('ri-map') ? currentView() : null;
   const scroll = document.querySelector('.route-sheet')?.scrollTop || 0;
+  const release = holdCard();
   await paint(model, state?.showAll);
   if (sel) openCard(sel, { keepView: true });
   if (vb) setViewBox(vb);
   const sh = document.querySelector('.route-sheet'); if (sh) sh.scrollTop = scroll;
+  release();
 }
 // Resolves true once the route's weather / NOTAMs were fetched and saved.
 export async function refresh(announce = true) {
@@ -3502,7 +3543,7 @@ export function wire() {
   $('route-overlay')?.addEventListener('click', (e) => {
     if (e.target.id === 'route-overlay') { if (!docked()) closeRoute(); return; }
     if (e.target.closest('[data-ri-close]')) {
-      $('ri-card-slot').innerHTML = '';
+      $('ri-card-slot').innerHTML = ''; $('ri-card-slot').style.minHeight = '';
       document.querySelectorAll('.ri-pin.is-sel, .ri-sig.is-sel').forEach(p => p.classList.remove('is-sel'));
       relabel();
       return;
@@ -3595,7 +3636,7 @@ export function wire() {
         if (eff !== wp.dataset.wxPick) srcPick.set(icao, wp.dataset.wxPick);
         else if (mapWx !== 'auto') srcPick.set(icao, 'auto');
         else srcPick.delete(icao);
-        openCard(icao, { keepView: true });
+        openCard(icao, { keepView: true, tapped: wp });
       }
       return;
     }
@@ -3604,7 +3645,7 @@ export function wire() {
     const end = e.target.closest('[data-rw-end]');
     if (end) {
       const icao = end.closest('.ri-card')?.dataset.icao;
-      if (icao) { selEnd.set(icao, end.dataset.rwEnd); openCard(icao, { keepView: true }); }
+      if (icao) { selEnd.set(icao, end.dataset.rwEnd); openCard(icao, { keepView: true, tapped: end }); }
       return;
     }
     const hit = e.target.closest('[data-icao]');
