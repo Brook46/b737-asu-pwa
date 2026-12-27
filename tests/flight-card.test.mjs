@@ -1289,3 +1289,17 @@ test('ride: the trip starts at the pickup', async () => {
   assert.deepEqual(s({ inCar: true, roster: pu }), [0, 'now']);
   assert.deepEqual(s({}), [0, 'now']);
 });
+
+// v452 — the ride map: house and LY blinked (markers rebuilt on every GPS fix)
+// and the taxi slid across the screen after a drag (a CSS glide on its pixels).
+test('ride map: markers stay, the taxi glides on the map and not the screen', async () => {
+  const { glideAt } = await import(M + 'ride.js');
+  const a = { lat: 32, lng: 34 }, b = { lat: 32.1, lng: 34.2 };
+  assert.deepEqual(glideAt(a, b, -1), a);
+  assert.ok(Math.abs(glideAt(a, b, .5).lng - 34.1) < 1e-9);
+  assert.ok(Math.abs(glideAt(a, b, 2).lat - 32.1) < 1e-9);
+  const { readFileSync } = await import('node:fs');
+  const css = readFileSync(new URL('../flight-card-pwa/app.css', import.meta.url), 'utf8');
+  for (const r of css.match(/\.rv-(gtaxi|taxi-ic)[^{]*\{[^}]*\}/g)) assert.ok(!/transition/.test(r), r);
+  assert.ok(!/\.setIcon\(/.test(readFileSync(new URL('../flight-card-pwa/modules/ride.js', import.meta.url), 'utf8')));
+});

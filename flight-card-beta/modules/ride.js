@@ -12,10 +12,10 @@
 // goes there): the link, the home address, and every driver met with the
 // pilot's stars, note, blacklist and the rides together.
 
-import { WORKER_BASE } from './proxy.js?v=451';
-import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=451';
-import { lt as puLt } from './pickup-alarm.js?v=451';
-import { tripRides, slotTime, driverText, matches } from './ride-trip.js?v=451';
+import { WORKER_BASE } from './proxy.js?v=452';
+import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=452';
+import { lt as puLt } from './pickup-alarm.js?v=452';
+import { tripRides, slotTime, driverText, matches } from './ride-trip.js?v=452';
 
 const K = { link: 'fc.ride.link', home: 'fc.ride.home', drivers: 'fc.ride.drivers', dir: 'fc.ride.dir', setup: 'fc.ride.setup', traffic: 'fc.ride.tomtom', src: 'fc.ride.src', gkey: 'fc.ride.gkey' };
 // To the airport the crew taxi drops you at El Al Building 1 (אל על מבנה 1,
@@ -588,10 +588,6 @@ async function mapInit() {
     map = L.map(el, { zoomControl: false, attributionControl: true }).setView([ELAL.lat, ELAL.lng], 12);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
     map._fitted = false;
-    // Zooming moves every marker on the screen: the taxi mustn't glide then.
-    const c = map.getContainer();
-    map.on('zoomstart viewreset', () => c.classList.add('rv-noglide'));
-    map.on('zoomend', () => setTimeout(() => c.classList.remove('rv-noglide'), 50));
   }
   // Live traffic colours on the roads, with the pilot's TomTom key.
   const tk = trafficKey();
@@ -714,6 +710,30 @@ export function tripStart({ inCar = false, pickAt = 0, roster = 0, release = 0, 
   return rel ? { at: rel, by: 'release' } : { at: 0, by: 'now' };
 }
 
+// The taxi drives smoothly to each new position: its place on the EARTH moves,
+// never its place on the screen, so dragging or zooming can't make it slide.
+export function glideAt(from, to, f) {
+  const k = Math.max(0, Math.min(1, f));
+  return { lat: from.lat + (to.lat - from.lat) * k, lng: from.lng + (to.lng - from.lng) * k };
+}
+const GLIDE_MS = 10000;
+function glide(o, to, set) {
+  if (o.to && o.to.lat === to.lat && o.to.lng === to.lng) return;      // already on its way there
+  const from = o.now;
+  o.to = { lat: to.lat, lng: to.lng };
+  cancelAnimationFrame(o.raf);
+  if (!from || km(from, to) > 3) { o.now = o.to; set(o.now); return; }
+  const t0 = performance.now();
+  const step = (t) => {
+    const f = (t - t0) / GLIDE_MS;
+    o.now = glideAt(from, to, f); set(o.now);
+    if (f < 1) o.raf = requestAnimationFrame(step);
+  };
+  o.raf = requestAnimationFrame(step);
+}
+// What the lines on a map were drawn from: drawn again only when it changes.
+const linesKey = () => `${onward?.at || 0}|${onward?.sel || 0}|${route?.at || 0}|${inCar}`;
+
 // ---------- live: markers, routes, ETA ----------
 // Two legs: A, the taxi to where you're picked up (home on the way out,
 // Terminal 3 on the way back), and B, the pickup to the destination, worked
@@ -756,8 +776,9 @@ async function paintLive1() {
   if (map && L) {
     const set = (name, p, icon) => {
       if (!p) { if (lyr[name]) { map.removeLayer(lyr[name]); delete lyr[name]; } return; }
+      // Moved, never given a new icon: that rebuilds the marker, and it blinks.
       if (!lyr[name]) lyr[name] = L.marker([p.lat, p.lng], { icon }).addTo(map);
-      else { lyr[name].setLatLng([p.lat, p.lng]); lyr[name].setIcon(icon); }
+      else if (!lyr[name].getLatLng().equals([p.lat, p.lng])) lyr[name].setLatLng([p.lat, p.lng]);
     };
     const home = getHome();
     set('me', me, dot('me'));
@@ -767,7 +788,8 @@ async function paintLive1() {
       const on = !!last?.active;
       if (!lyr.taxi) lyr.taxi = L.marker([pos.lat, pos.lng], { zIndexOffset: 1000, icon: L.divIcon({ className: 'rv-taxi-ic', iconSize: [48, 48], iconAnchor: [24, 24],
         html: `<div class="rv-taxi-rot"></div><b class="rv-taxi-n"></b><span class="rv-taxi-d"></span>` }) }).addTo(map);
-      else lyr.taxi.setLatLng([pos.lat, pos.lng]);
+      const mk = lyr.taxi;
+      glide(mk.fcGlide ||= {}, pos, (p) => mk.setLatLng([p.lat, p.lng]));
       const el = lyr.taxi.getElement();
       if (el) {
         const rot = el.querySelector('.rv-taxi-rot');
@@ -777,7 +799,7 @@ async function paintLive1() {
         n.textContent = on ? riders() : ''; n.hidden = !on;
         d.textContent = away != null ? dist(away) : ''; d.hidden = away == null;
       }
-    } else if (lyr.taxi) { map.removeLayer(lyr.taxi); delete lyr.taxi; }
+    } else if (lyr.taxi) { cancelAnimationFrame(lyr.taxi.fcGlide?.raf); map.removeLayer(lyr.taxi); delete lyr.taxi; }
     set('t3', T3, dot('dest', 'T3'));
     set('elal', ELAL, dot('dest', 'LY'));
     set('home', home, dot('home', '⌂'));
@@ -785,7 +807,8 @@ async function paintLive1() {
     // Lines: other options grey under, the chosen one blue, the taxi's way orange.
     try {
       map.invalidateSize();
-      if (map.getSize().x > 0) {
+      if (map.getSize().x > 0 && lyr.linesKey !== linesKey()) {
+        lyr.linesKey = linesKey();
         (lyr.lines || []).forEach(l => map.removeLayer(l));
         lyr.lines = [];
         const add = (line, o) => { const pl = L.polyline(line, o).addTo(map); lyr.lines.push(pl); return pl; };
@@ -921,7 +944,7 @@ async function loadGmap() {
 }
 function taxiOverlay(G) {
   const o = new G.OverlayView();
-  o.onAdd = () => { if (!o.getPanes()) return; o.el = document.createElement('div'); o.el.className = 'rv-gtaxi is-still'; o.el.innerHTML = '<div class="rv-taxi-rot"></div><b class="rv-taxi-n"></b><span class="rv-taxi-d"></span>'; o.getPanes().floatPane.appendChild(o.el); };
+  o.onAdd = () => { if (!o.getPanes()) return; o.el = document.createElement('div'); o.el.className = 'rv-gtaxi'; o.el.innerHTML = '<div class="rv-taxi-rot"></div><b class="rv-taxi-n"></b><span class="rv-taxi-d"></span>'; o.getPanes().floatPane.appendChild(o.el); };
   o.draw = () => {
     const p = o.at && o.el && o.getProjection()?.fromLatLngToDivPixel(new G.LatLng(o.at.lat, o.at.lng));
     if (!p) return;
@@ -933,12 +956,11 @@ function taxiOverlay(G) {
     const d = o.el.querySelector('.rv-taxi-d'), a = taxiAway(o.at);
     d.textContent = a != null ? dist(a) : ''; d.hidden = a == null;
   };
-  o.onRemove = () => { o.el?.remove(); o.el = null; };
-  // Google calls draw() on every zoom and drag: only our own moves glide.
-  o.move = (at, dir) => {
-    o.at = at; o.dir = dir;
-    if (o.el) { const first = !o.moved; o.moved = true; o.el.classList.toggle('is-still', first); o.draw(); clearTimeout(o.tm); o.tm = setTimeout(() => o.el?.classList.add('is-still'), 10500); }
-  };
+  o.onRemove = () => { cancelAnimationFrame(o.gl.raf); o.el?.remove(); o.el = null; };
+  // Google also calls draw() on every zoom and drag: it always puts the taxi
+  // straight at o.at, and only o.at itself moves smoothly.
+  o.gl = {};
+  o.move = (at, dir) => { o.dir = dir; glide(o.gl, at, (p) => { o.at = p; o.draw(); }); o.draw(); };
   return o;
 }
 function paintGmap(show) {
@@ -955,22 +977,33 @@ function paintGmap(show) {
     // Google's "Something went wrong" box, should it come without the call above.
     for (const ms of [1500, 5000]) setTimeout(() => { if (el.querySelector('.gm-err-container')) gmapFail(); }, ms);
     gly = { lines: [] }; gmapFit = '';
-    gmap.addListener('dragstart', () => gly.taxi?.el?.classList.add('is-still'));
-    gmap.addListener('zoom_changed', () => gly.taxi?.el?.classList.add('is-still'));
   }
   if (pos) {
-    if (!gly.taxi) { gly.taxi = taxiOverlay(G); gly.taxi.at = pos; gly.taxi.dir = last?.pos?.dir || 0; gly.taxi.setMap(gmap); }
-    else gly.taxi.move(pos, last?.pos?.dir || 0);
+    if (!gly.taxi) { gly.taxi = taxiOverlay(G); gly.taxi.setMap(gmap); }
+    gly.taxi.move(pos, last?.pos?.dir || 0);
   } else if (gly.taxi) { gly.taxi.setMap(null); gly.taxi = null; }
-  gly.lines.forEach(l => l.setMap(null)); gly.lines = [];
   const line = (pts, o) => { const l = new G.Polyline({ path: pts.map(([lat, lng]) => ({ lat, lng })), map: gmap, ...o }); gly.lines.push(l); return l; };
-  const mark = (p, text, color) => p && gly.lines.push(new G.Marker({ position: { lat: p.lat, lng: p.lng }, map: gmap,
-    label: { text, color: '#fff', fontWeight: '700', fontSize: '11px' }, icon: { path: G.SymbolPath.CIRCLE, scale: 12, fillColor: color, fillOpacity: 1, strokeColor: '#fff', strokeWeight: 2 } }));
+  // One marker each for T3, LY and home, kept and moved: made anew on every
+  // GPS fix, they blinked.
+  const marks = gly.marks ||= {}, used = new Set();
+  const mark = (p, text, color) => {
+    if (!p) return;
+    used.add(text);
+    const at = { lat: p.lat, lng: p.lng }, m = marks[text];
+    if (m) { if (m.at.lat !== at.lat || m.at.lng !== at.lng) { m.at = at; m.mk.setPosition(at); } return; }
+    marks[text] = { at, mk: new G.Marker({ position: at, map: gmap,
+      label: { text, color: '#fff', fontWeight: '700', fontSize: '11px' }, icon: { path: G.SymbolPath.CIRCLE, scale: 12, fillColor: color, fillOpacity: 1, strokeColor: '#fff', strokeWeight: 2 } }) };
+  };
+  if (gly.linesKey !== linesKey()) {
+  gly.linesKey = linesKey();
+  gly.lines.forEach(l => l.setMap(null)); gly.lines = [];
   onward?.opts.forEach((o, i) => { if (i !== onward.sel) line(o.line, { strokeColor: '#8E8E93', strokeWeight: 5, strokeOpacity: .6 }).addListener('click', () => { onward.sel = i; paintLive(); }); });
   if (onward) line(onward.opts[onward.sel].line, { strokeColor: '#1E6FD9', strokeWeight: 6, strokeOpacity: .9, zIndex: 2 });
   if (route && !riding) line(route.opts[0].line, { strokeColor: '#E8590C', strokeWeight: 5, strokeOpacity: .95, zIndex: 3 });
+  }
   if (!riding && pu) mark(pu, pu === T3 ? 'T3' : '⌂', pu === T3 ? '#1E6FD9' : '#34A853');
   if (ds) mark(ds, ds === ELAL ? 'LY' : '⌂', ds === ELAL ? '#1E6FD9' : '#34A853');
+  for (const k of Object.keys(marks)) if (!used.has(k)) { marks[k].mk.setMap(null); delete marks[k]; }
   // Framed on what matters now: the taxi and where it's going; again only
   // when that changes, so your own zoom stays.
   const pts = (pos ? [pos, riding ? ds : pu] : [bFrom, ds]).filter(Boolean);
