@@ -7,6 +7,15 @@
 
 export const TOURS = [
   {
+    id: 'plain-1',
+    steps: [
+      { sel: '#before-wx .plain-btn', title: 'Weather in plain words',
+        text: 'Tap Plain words and each code is explained: +RA is heavy rain, CAVOK is cloud and visibility OK. The original stays beside it.' },
+      { sel: '.tabbar [data-tb="air"]', title: 'NOTAMs too, closures first',
+        text: 'A closed runway now leads the list, even if it closes a few hours before or after your time. Open a NOTAM and tap Plain words to read it in ordinary English.' },
+    ],
+  },
+  {
     id: 'ctot-2',
     steps: [
       { sel: '.hdr-ctot', title: 'The CTOT can fill itself in',

@@ -8,16 +8,16 @@
 // before departure until arrival (autoUpdate, called on the app's 10-minute
 // tick) — so whatever was last fetched is on the device for the flight.
 
-import * as storage from './storage.js?v=447';
-import * as ri from './route-info.js?v=447';
-import { legTs, nearestHm, legPlanActual } from './dates.js?v=447';
-import * as wxm from './wx.js?v=447';
-import * as nb from './notam-brief.js?v=447';
-import { toast, showOverlay, hideOverlay, raiseOverlay } from './ui.js?v=447';
-import * as plan from './plan-route.js?v=447';
-import * as ely from './ely-traffic.js?v=447';
-import * as al from './altn.js?v=447';
-import * as spoof from './spoof.js?v=447';
+import * as storage from './storage.js?v=448';
+import * as ri from './route-info.js?v=448';
+import { legTs, nearestHm, legPlanActual } from './dates.js?v=448';
+import * as wxm from './wx.js?v=448';
+import * as nb from './notam-brief.js?v=448';
+import { toast, showOverlay, hideOverlay, raiseOverlay } from './ui.js?v=448';
+import * as plan from './plan-route.js?v=448';
+import * as ely from './ely-traffic.js?v=448';
+import * as al from './altn.js?v=448';
+import * as spoof from './spoof.js?v=448';
 
 const FRESH_MS = 15 * 60 * 1000;
 const H = 3600000;
@@ -113,7 +113,7 @@ let avoidMod = null;
 const avoidMemo = new Map();
 async function avoidFor(a, b, keep) {
   try {
-    avoidMod ||= await import('./avoid.js?v=447');
+    avoidMod ||= await import('./avoid.js?v=448');
     const k = `${a.lat.toFixed(2)},${a.lon.toFixed(2)}>${b.lat.toFixed(2)},${b.lon.toFixed(2)}`;
     if (avoidMemo.has(k)) return avoidMemo.get(k);
     const r = avoidMod.avoidRoute(a, b);
@@ -1145,13 +1145,14 @@ function runwayDiagram(c) {
 // runways closed, ILS / LOC / GP out. Everything else stays in the list.
 function bigNotamTags(c) {
   const tags = notamTagList(c.r.flags);
+  // (A closure outside your time isn't here: it leads the NOTAM lines.)
   return tags.length ? `<div class="rd-tags">${tags.map(t => `<span class="rd-tag">⛔ ${esc(t)}</span>`).join('')}</div>` : '';
 }
 function notamTagList(f) {
   if (!f) return [];
   const tags = [];
   if (f.adClosed) tags.push('AERODROME CLOSED');
-  for (const rw of f.rwyClosed) tags.push(`RWY ${rw} CLOSED`);
+  for (const rw of f.rwyClosed) tags.push(`RWY ${rw} CLOSED${(f.noLdg || []).includes(rw) ? ' FOR LANDING' : ''}`);
   for (const t of f.ilsOut) {
     const m = /\b(ILS|LOC|LLZ|GP|GS)\b[^.]*?\bRWY\s*(\d{2}[LRC]?)/.exec(t) || /\bRWY\s*(\d{2}[LRC]?)\b[^.]*?\b(ILS|LOC|LLZ|GP|GS)\b/.exec(t);
     const sys = m ? (/^\d/.test(m[1]) ? m[2] : m[1]) : 'ILS';
@@ -1172,9 +1173,11 @@ export async function notamsFor(leg, code, ts = Date.now()) {
   if (!Array.isArray(n)) return null;
   const tags = notamTagList(ri.notamFlags(n, ts));
   const nowTags = Math.abs(ts - Date.now()) > 3600e3 ? notamTagList(ri.notamFlags(n, Date.now())).filter(t => !tags.includes(t)) : [];
+  // Closures within a day of your time there, with their hours.
+  const near = [...new Set(n.map(x => { const b = nb.nearClosure(x, ts); return b && !/^Now/.test(b.tag) ? `${b.text} ${nb.validity(x)}` : ''; }).filter(Boolean))];
   // Each NOTAM's id and one-line summary, for "new since you last looked".
   const list = n.map(x => ({ id: x.id || String(x.text || '').slice(0, 40), line: (nb.bottomLine(x) || {}).text || String(x.text || '').slice(0, 70) }));
-  return { icao: ap.icao, count: n.length, tags, nowTags, at: c.notamsAt || c.at, list };
+  return { icao: ap.icao, count: n.length, tags, nowTags, near, at: c.notamsAt || c.at, list };
 }
 function surfaceText(rw) {
   const SURF = { ASP: 'asphalt', ASPH: 'asphalt', ASPHALT: 'asphalt', CON: 'concrete', CONC: 'concrete', CONCRETE: 'concrete', PEM: 'part asphalt / concrete', BIT: 'bitumen', MAC: 'macadam' };
@@ -1393,13 +1396,21 @@ function runwayPanel(c, m) {
     </div>`;
 }
 
+// Every NOTAM, worst first, closures leading.
+export function sortNotams(list) {
+  const rank = (n) => (RANK[n.sev] || 0) + ((nb.bottomLine(n) || {}).closes ? 10 : 0);
+  return list.map(n => ({ ...n, sev: ri.notamSeverity(n.text) })).sort((a, b) => rank(b) - rank(a));
+}
+// "Plain words": a window with the report or NOTAM translated (plain.js).
+// The button carries what it needs, so it works wherever it's put.
+export const plainBtn = (d) => `<button type="button" class="plain-btn" data-plain="${esc(JSON.stringify(d))}">Plain words</button>`;
 // One NOTAM: its text, then a muted line with its number, validity and
 // schedule (Item D) when the source gives them.
 function ntItem(n, sev) {
   const day = (iso) => { const d = new Date(iso); return Number.isFinite(d.getTime()) ? `${String(d.getUTCDate()).padStart(2, '0')}.${String(d.getUTCMonth() + 1).padStart(2, '0')} ${hm(d.getTime())}` : ''; };
   const from = n.start ? day(n.start) : '', to = n.end ? day(n.end) + (n.est ? ' EST' : '') : 'PERM';
   const meta = [n.id, from ? `${from} – ${to}` : '', n.sched].filter(Boolean).join(' · ');
-  return `<li class="nt nt-${sev || 'n'}">${esc(n.text)}${meta ? `<div class="nt-meta">${esc(meta)}</div>` : ''}</li>`;
+  return `<li class="nt nt-${sev || 'n'}">${esc(n.text)}${meta ? `<div class="nt-meta">${esc(meta)}</div>` : ''}${plainBtn({ nt: [n] })}</li>`;
 }
 
 function notamList(c, m) {
@@ -1410,9 +1421,8 @@ function notamList(c, m) {
   const stale = m.notamsErr ? `<div class="ri-sub"><span class="wx-o">Saved ${ago(m.notamsAt)} — refresh failed (${esc(m.notamsErr)}).</span></div>` : '';
   // The bottom lines only — what's in force an hour either side of when
   // you'd be there — coloured; every NOTAM, in full, folded under them.
-  const usable = new Set((c.r.usable || []).flatMap(r => String(r[0]).split('/')));
   const lines = nb.briefs(c.notams, c.eta, 3600e3, { lat: c.ap.lat, lon: c.ap.lon });
-  const all = c.notams.slice().map(n => ({ ...n, sev: ri.notamSeverity(n.text, usable) })).sort((a, b) => RANK[b.sev] - RANK[a.sev]);
+  const all = sortNotams(c.notams);
   return `${stale}${ntBriefHtml(lines, c.eta)}
     <details class="nt-more"><summary>All NOTAMs (${all.length})</summary><ul class="nt-list">${all.map(n => ntItem(n, n.sev)).join('')}</ul></details>`;
 }
@@ -1423,9 +1433,9 @@ export function ntBriefHtml(lines, ts) {
   if (!lines.length) return `<div class="ntb-none">Nothing that matters around ${hm(ts)}</div>`;
   return `<div class="ntb-list">${lines.map(l => {
     const keys = l.items.map(i => atisRefKey(i.kind, i.ref)).join(' ');
-    const when = l.ns.length === 1 ? nb.validity(l.ns[0]) : '';
-    const full = l.ns.map(n => `<div class="ntb-n"><div class="ntb-nm">${esc([n.id, nb.validity(n)].filter(Boolean).join(' · '))}</div>${esc(n.text)}</div>`).join('');
-    return `<details class="ntb ntb-${l.sev}"${keys && !l.off ? ` data-ntb-refs="${esc(keys)}"` : ''}><summary><i></i><span class="ntb-x">${l.off ? '<b class="ntb-offtag">Now · not at your time</b> ' : ''}${esc(l.text)}${l.count > 1 ? ` <small>×${l.count}</small>` : ''}${l.where ? ` <small>· ${esc(l.where)}</small>` : ''}</span>${when ? `<span class="ntb-t">${esc(when)}</span>` : ''}</summary>${full}</details>`;
+    const when = l.count === 1 ? nb.validity(l.n) : '';
+    const full = l.ns.map(n => `<div class="ntb-n"><div class="ntb-nm">${esc([n.id, nb.validity(n)].filter(Boolean).join(' · '))}</div>${esc(n.text)}${plainBtn({ nt: [n] })}</div>`).join('');
+    return `<details class="ntb ntb-${l.sev}"${keys && !l.off ? ` data-ntb-refs="${esc(keys)}"` : ''}><summary><i></i><span class="ntb-x">${l.off ? `<b class="ntb-offtag">${esc(l.tag || 'Not at your time')}</b> ` : ''}${esc(l.text)}${l.count > 1 ? ` <small>×${l.count}</small>` : ''}${l.where ? ` <small>· ${esc(l.where)}</small>` : ''}${l.incl ? ` <small>· incl. ${esc(l.incl.join(', '))}</small>` : ''}</span>${when ? `<span class="ntb-t">${esc(when)}</span>` : ''}</summary>${full}</details>`;
   }).join('')}${lines.length > 1 ? '<button type="button" class="ntb-all" data-ntb-all>Open all</button>' : ''}</div>`;
 }
 function dayHm(ms) {
@@ -1516,7 +1526,7 @@ function cardHtml(c, m) {
       <h5>Runway</h5>
       ${runwayPanel(c, m)}
       </div><div class="ri-col">
-      <h5>Weather</h5>
+      <h5 class="h-plain">Weather${metar || taf ? plainBtn({ code: ap.icao, metar, taf, eta: c.eta }) : ''}</h5>
       <div class="ri-wxctx">${esc(wxContext(c, m, r))}</div>
       <div class="ri-upd">${m.fetchedAt ? `Fetched ${hm(m.fetchedAt)} (${ago(m.fetchedAt)}) from aviationweather.gov` : 'Not fetched yet — tap Update'}${c.wxEntry?.metar?.time ? ` · METAR issued ${hm(c.wxEntry.metar.time * 1000)}` : ''}</div>
       <div class="ri-wx">${ws.html}</div>
@@ -1534,7 +1544,7 @@ function cardHtml(c, m) {
       })()}
       <button type="button" class="wx-atis-go" data-atis-open="${esc(ap.icao)}" data-atis-end="${ap.icao === m.A.icao ? 'dep' : ap.icao === m.B.icao ? 'arr' : ''}">ATIS ›</button>
       <div class="ri-key"><span class="wx-g">good</span> · <span class="wx-y">marginal</span> · <span class="wx-o">below CAT I</span> · <span class="wx-r">below 737 minima / hazard</span> · <span class="wx-b">change</span> · <span class="wx-eta">in force ±1 h</span></div>
-      <h5>NOTAMs</h5>
+      <h5 class="h-plain">NOTAMs${c.notams && c.notams.length ? plainBtn({ nt: sortNotams(c.notams), code: ap.icao }) : ''}</h5>
       ${notamList(c, m)}
       </div></div>
     </div>`;
@@ -1746,7 +1756,7 @@ async function saveDiagrams(leg) {
   if (contextFor(leg, legTs(leg.dep_date, leg.dep_time, leg.dep_year)) !== 'plan') return;
   diagramsBusy = true;
   try {
-    const ad = await import('./atis-diagram.js?v=447');
+    const ad = await import('./atis-diagram.js?v=448');
     for (const ap of await endAirports(leg)) {
       if (ad.hasGeo(ap.icao)) continue;
       await ad.airportGeo(ap.icao, ap.lat, ap.lon).catch(() => null);
@@ -1772,7 +1782,7 @@ export async function readiness(leg) {
   }
   let noMap = [];
   try {
-    const ad = await import('./atis-diagram.js?v=447');
+    const ad = await import('./atis-diagram.js?v=448');
     noMap = (await endAirports(leg)).filter(ap => !ad.hasGeo(ap.icao)).map(ap => ap.icao);
   } catch {}
   return {
@@ -2377,7 +2387,7 @@ async function paintCpdlc(g) {
   const el = $('ri-cpdlc');
   if (!el) return;
   if (!state) { el.hidden = true; return; }
-  try { cpdlcMod ||= await import('./cpdlc.js?v=447'); } catch { el.hidden = true; return; }
+  try { cpdlcMod ||= await import('./cpdlc.js?v=448'); } catch { el.hidden = true; return; }
   const m = state.model, B = m.B;
   const air = !!(g && g.airborne);
   const tag = (id) => {
@@ -2461,7 +2471,7 @@ function spoofStatus(m, g, now = Date.now()) {
 async function paintSpoof(g) {
   const el = $('ri-spoof');
   if (!el || !state) return;
-  try { cpdlcMod ||= await import('./cpdlc.js?v=447'); } catch { return; }
+  try { cpdlcMod ||= await import('./cpdlc.js?v=448'); } catch { return; }
   const m = state.model, r = spoofStatus(m, g);
   let html = '', cls = '';
   if (r && r.st) {
@@ -2497,7 +2507,7 @@ async function paintSpoof(g) {
 // screen, or null when it isn't flying or no FIR is listed.
 export async function spoofNow(leg, g) {
   if (!spoof.active().length || !leg || !leg.dep || !leg.arr || !legIsNow(leg)) return null;
-  try { cpdlcMod ||= await import('./cpdlc.js?v=447'); } catch { return null; }
+  try { cpdlcMod ||= await import('./cpdlc.js?v=448'); } catch { return null; }
   // With Route info open its own GPS fix is the fresher one.
   if (gpsFix && Date.now() - gpsFix.at < 90000) g = gpsFix;
   const r = spoofStatus(await nearModel(leg), g);

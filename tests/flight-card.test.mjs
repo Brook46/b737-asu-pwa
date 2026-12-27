@@ -1206,3 +1206,53 @@ test('crew: no purser on the list leaves the purser empty', async () => {
     assert.deepEqual(cc(st.getCurrent().dataCard), want);
   }
 });
+
+// v448 — a closed runway leads; its ILS folds in; an obstacle light on the
+// glide path mast is no ILS fault; "take-off only" is closed for LANDING.
+// (Real public NOTAM texts, LGAV and LGTS, December 2026.)
+test('notams: the closed runway comes first and reads the right way round', async () => {
+  const nb = await import(M + 'notam-brief.js'), ri = await import(M + 'route-info.js');
+  const T = Date.parse('2026-12-27T13:00:00Z');
+  const n = (id, text, start = '2026-12-01T00:00:00Z', end = '2027-02-01T00:00:00Z') => ({ id, text, start, end, est: false, sched: '' });
+  const gp = n('A1', 'RWY 10 GLIDEPATH OBSTACLE BEACON LIGHT ON 403120N 0225704E U/S.');
+  assert.equal(nb.bottomLine(gp), null);
+  assert.deepEqual(ri.notamFlags([gp], T).ilsOut, []);
+  const night = n('A2', 'RWY 16/34 CLSD DUE TO WIP.', '2026-12-27T21:00:00Z', '2026-12-28T04:00:00Z');
+  const vor = n('A3', 'FISKA VOR/DME FSK 116.40MHZ/CH111X U/S.');
+  const thes = nb.briefs([gp, vor, night], T, 3600e3, null, T);
+  assert.deepEqual(thes.map(l => l.text), ['RWY 16/34 closed', 'VOR/DME FSK U/S']);
+  assert.equal(thes[0].tag, 'Later');
+  assert.deepEqual(ri.notamFlags([night], T).rwyClosed, []);            // shown, not rated
+  assert.deepEqual(ri.notamFlags([night], T + 10 * 3600e3).rwyClosed, ['16/34']);
+
+  const tko = n('A4', 'RWY 03L/21R AVBL FOR TKOF ONLY.LDG PROHIBITED.\nRWY 03L/21R CLSD WHEN LOW VISIBILITY PROCEDURES(LVP) ARE IN FORCE.');
+  const ils = n('A5', 'ATHINAI ILS/DME CAT II RWY 21R (IEVR) 110.50MHZ,329.60MHZ,CH42X (375509.84N 0235500.84E (LGAV AD 2.19) U/S.');
+  const ath = nb.briefs([ils, tko], T, 3600e3, null, T);
+  assert.deepEqual(ath.map(l => [l.text, l.incl]), [['RWY 03L/21R closed for landing', ['ILS 21R U/S']]]);
+  const f = ri.notamFlags([ils, tko], T);
+  assert.deepEqual([f.rwyClosed, f.ilsOut, f.ilsOutEnds], [['03L/21R'], [], ['21R']]);
+  assert.equal(ri.notamFlags([ils], T).ilsOut.length, 1);               // open runway: still a fault
+  const how = (t) => nb.closure(nb.norm(t))?.how;
+  assert.equal(how('RWY 12/30 CLSD FOR TKOF'), 'tkof');
+  assert.equal(how('RWY 12/30 CLSD FOR LDG'), 'ldg');
+  assert.equal(how('RWY 12/30 CLSD FOR TKOF AND LDG'), 'full');
+  assert.equal(how('RWY 12 AVBL FOR LDG ONLY'), 'tkof');
+  assert.equal(how('RWY 12/30 CLSD WHEN LVP IN FORCE'), 'lvp');
+  assert.equal(nb.bottomLine(n('A6', 'THE FOLLOWING TWYS AND TWY LINKS CLSD:\n TWY LINK A14\n TWY Z\n TWY A BTN TWY LINKS A13 AND A14.')).text, 'TWY A14, Z, A (part) closed');
+});
+
+test('plain words: weather codes and NOTAM abbreviations', async () => {
+  const p = await import(M + 'plain.js');
+  const w = Object.entries({ RA: 'Rain', '+RA': 'Heavy rain', '-SHRA': 'Light rain showers', '+TSRA': 'Thunderstorm with heavy rain', FZFG: 'Freezing fog', BR: 'Mist', XX: '' });
+  for (const [k, v] of w) assert.equal(p.wxWord(k), v, k);
+  assert.match(p.wxWord('VCTS'), /vicinity/);
+  const s = p.decode('TAF LGAV 271100Z 2712/2818 02015G28KT CAVOK TEMPO 2802/2806 3000 RA BKN010 QQQ1=', Date.parse('2026-12-27T12:00:00Z'));
+  const rows = Object.fromEntries(s.flatMap(x => x.rows));
+  assert.equal(rows['02015G28KT'], 'Wind from 020°, 15 kt, gusting 28 kt');
+  assert.match(rows.CAVOK, /^Cloud and visibility OK/);
+  assert.equal(rows.BKN010, 'Broken clouds (5–7 eighths) at 1,000 ft');
+  assert.equal(rows.QQQ1, '');                                          // never guessed
+  assert.equal(s[1].from, Date.parse('2026-12-28T02:00:00Z'));
+  assert.equal(p.plainNotam('RWY 16/34 CLSD DUE TO WIP.'), 'Runway 16/34 closed due to work in progress.');
+  assert.match(p.plainNotam('TWY A, B AND C CLSD. SID KEA 1M. LOW VISIBILITY PROCEDURES(LVP)'), /Taxiway A, B and C closed\. SID KEA 1M\. Low visibility procedures\(LVP\)/);
+});

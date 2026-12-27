@@ -18,6 +18,19 @@
 // marks, the same way it marks the ATIS's own.
 
 const U = (s) => String(s || '').toUpperCase().replace(/\s+/g, ' ');
+// The text the patterns read: one line, without what sits between a facility
+// and its "U/S" — frequencies, channels, positions, AIP references (their
+// decimal points used to end the "sentence", so "ILS RWY 21R 110.50MHZ … U/S"
+// was missed). An obstacle light ON a glide path mast is no glide path fault.
+export function norm(text) {
+  return U(text)
+    .replace(/\([^()]*\bAD ?2\b[^()]*\)/g, ' ')
+    .replace(/\(?\b\d{4,6}(?:\.\d+)?[NS]\s?\d{5,7}(?:\.\d+)?[EW]\b\)?/g, ' ')
+    .replace(/\b\d{2,5}(?:\.\d+)?\s?[MK]HZ\b/g, ' ').replace(/\/?\s?\bCH ?\d{1,3}[XY]\b/g, ' ')
+    .replace(/(\d)\.(\d)/g, '$1,$2')
+    .replace(/\b(?:(?:ILS|LOC|LLZ|GP|GS|GLIDE ?PATH|GLIDE ?SLOPE|LOCALI[SZ]ER|VOR|DME|NDB)\b[^.]{0,20}?)?\bOBST\w*\s+(?:(?:BCN|BEACON|LGT|LGTS|LIGHTS?|LIGHTING)\b ?)+/g, 'OBSTLGT ')
+    .replace(/[ ,]{2,}/g, ' ');
+}
 const OUT = '(?:U\\/S|UNSERVICEABLE|NOT AVBL|NOT AVAILABLE|OUT OF SERVICE|OTS|WITHDRAWN|SUSPENDED|INOP)';
 // Runways a NOTAM names: "RWY34R" / "RWY 16L" first; bare numbers only when
 // it names none that way. The "REF AIP AD2 LIRF 1-23" tail and page numbers
@@ -32,25 +45,28 @@ const MARKER = { OM: 'Outer marker', MM: 'Middle marker', IM: 'Inner marker' };
 
 // → { sev, text, items: [{ kind, ref }] } | null
 export function bottomLine(n) {
-  const t = U(n && n.text);
-  if (!t) return null;
+  const t = norm(n && n.text);
+  if (!t.trim()) return null;
   let m;
-  if (/\b(AD|AERODROME|AIRPORT)\s+(CLSD|CLOSED)\b/.test(t)) return { sev: 'r', text: 'Aerodrome closed', items: [] };
-  const cr = closedRwys(t);
-  if (cr) return { sev: 'r', text: `RWY ${cr.rwys.join(' and ')} closed${/\bFOR (TKOF|TAKE-?OFF|DEP)/.test(t) ? ' for takeoff' : /\bFOR (LDG|LANDING|ARR)/.test(t) ? ' for landing' : ''}`,
-    items: cr.rwys.map(r => ({ kind: 'RWY', ref: r.split('/')[0] })) };
+  if (/\b(AD|AERODROME|AIRPORT)\s+(CLSD|CLOSED)\b/.test(t)) return { sev: 'r', text: 'Aerodrome closed', items: [], closes: 'ad' };
+  const cr = closure(t);
+  if (cr) {
+    const items = cr.rwys.map(r => ({ kind: 'RWY', ref: r.split('/')[0] }));
+    const text = `RWY ${cr.rwys.join(' and ')} closed${{ tkof: ' for takeoff', ldg: ' for landing', lvp: ' in low visibility (LVP)' }[cr.how] || ''}`;
+    return cr.how === 'lvp' ? { sev: 'o', text, items: [] } : { sev: 'r', text, items, closes: cr.how, rwys: cr.rwys };
+  }
   // Marker beacons (often written "OM (ILS 'FSS') RWY34R") — a navaid, not
   // the ILS itself.
   if ((m = new RegExp(`\\b(OM|MM|IM|OUTER MARKER|MIDDLE MARKER|INNER MARKER|MKR|MARKER)\\b[^.]{0,60}\\b${OUT}`).exec(t))) {
     const what = MARKER[m[1]] || (/OUTER/.test(m[1]) ? 'Outer marker' : /MIDDLE/.test(m[1]) ? 'Middle marker' : /INNER/.test(m[1]) ? 'Inner marker' : 'Marker');
     const rw = rwys(t)[0] || '';
-    return { sev: 'o', text: `${what}${rw ? ' RWY ' + rw : ''} U/S`, items: [] };
+    return { sev: 'o', text: `${what}${rw ? ' RWY ' + rw : ''} U/S`, items: [], rw, use: 'ldg' };
   }
   if ((m = new RegExp(`\\b(ILS|LOC|LLZ|GP|GS|GLIDE ?PATH|LOCALI[SZ]ER)\\b[^.]{0,40}?(?:RWY\\s*(\\d{2}[LRC]?))?[^.]{0,30}\\b${OUT}`).exec(t))
     || (m = new RegExp(`\\bRWY\\s*(\\d{2}[LRC]?)\\b[^.]{0,20}\\b(ILS|LOC|LLZ|GP|GS)\\b[^.]{0,30}\\b${OUT}`).exec(t))) {
     const sys = /^\d/.test(m[1]) ? m[2] : m[1].replace(/GLIDE ?PATH/, 'GP').replace(/LOCALI[SZ]ER/, 'LOC');
     const rw = /^\d/.test(m[1]) ? m[1] : (m[2] || (rwys(t)[0] || ''));
-    return { sev: 'r', text: `${sys}${rw ? ' ' + rw : ''} U/S`, items: rw ? [{ kind: 'ILS', ref: rw }] : [] };
+    return { sev: 'r', text: `${sys}${rw ? ' ' + rw : ''} U/S`, items: rw ? [{ kind: 'ILS', ref: rw }] : [], rw, use: 'ldg' };
   }
   if (/\b(NO FUEL|FUEL\b[^.]{0,30}\bNOT AVBL)/.test(t)) return { sev: 'r', text: 'No fuel', items: [] };
   if ((m = /\bRFFS?\b[^.]{0,40}\bCAT(?:EGORY)?\s*([1-9]|10)\b/.exec(t))) return { sev: +m[1] < 7 ? 'r' : 'o', text: `RFFS CAT ${m[1]}`, items: [] };
@@ -59,28 +75,33 @@ export function bottomLine(n) {
     const kind = /SID|DEP/.test(m[1]) ? 'SID' : 'STAR';
     const rw = (/\bRWY\s*(\d{2}[LRC]?)/.exec(t) || [])[1] || '';
     const proc = (t.match(/\b[A-Z]{3,5}\d[A-Z]\b/g) || []).slice(0, 2).join(', ');
-    return { sev: 'o', text: `${kind}${proc ? ' ' + proc : ''}${rw ? ' RWY ' + rw : ''} not available`, items: rw ? [{ kind, ref: rw }] : [] };
+    return { sev: 'o', text: `${kind}${proc ? ' ' + proc : ''}${rw ? ' RWY ' + rw : ''} not available`, items: rw ? [{ kind, ref: rw }] : [], rw, use: kind === 'SID' ? 'tkof' : 'ldg' };
   }
   // A SID / STAR changed ("AMEND TO READ", new level restrictions): yellow,
   // still marked on its runway.
   if ((m = /^\W*(SIDS?|STARS?|RNAV SID|RNAV STAR)\b[^.]{0,160}?\b(AMEND|AMENDED|CHANGED|REVISED|RESTRICTION)/.exec(t))) {
     const kind = /SID/.test(m[1]) ? 'SID' : 'STAR';
     const rw = (/\bRWY\s*(\d{2}[LRC]?)/.exec(t) || [])[1] || '';
-    return { sev: 'y', text: `${kind}${rw ? ' RWY ' + rw : ''} changed`, items: rw ? [{ kind, ref: rw, minor: true }] : [] };
+    return { sev: 'y', text: `${kind}${rw ? ' RWY ' + rw : ''} changed`, items: rw ? [{ kind, ref: rw, minor: true }] : [], rw, use: kind === 'SID' ? 'tkof' : 'ldg' };
   }
   // Approach minima (OCA / OCH) raised or changed.
   if (/\b(OCA|OCH|MINIMA|DA\/H|MDA)\b[^.]{0,80}\b(CHANGED|AMEND|RAISED|INCREASED|AS FOLLOWS)/.test(t)) {
     const rw = rwys(t.replace(/\d{6}(\.\d+)?[NSEW]/g, ''))[0] || '';
-    return { sev: 'o', text: `Approach minima changed${rw ? ' RWY ' + rw : ''}`, items: [] };
+    return { sev: 'o', text: `Approach minima changed${rw ? ' RWY ' + rw : ''}`, items: [], rw, use: 'ldg' };
+  }
+  // A list after a colon: "FOLLOWING … CLSD: TWY LINK A14, TWY Z".
+  if ((m = /\b(?:CLSD|CLOSED)\b[^:.]{0,30}:(.*)$/.exec(t)) && /\b(TWY|TAXIWAY)/.test(m[1])) {
+    const refs = twyList(m[1]);
+    if (refs.length) return { sev: 'o', text: `TWY ${refs.slice(0, 6).map(r => new RegExp(`\\b${r}\\s+(BTN|BETWEEN)\\b`).test(m[1]) ? r + ' (part)' : r).join(', ')}${refs.length > 6 ? ` +${refs.length - 6}` : ''} closed`, items: refs.map(ref => ({ kind: 'TWY', ref })) };
   }
   if ((m = /\b(TWY-LINK|TWY LINK|TWY|TAXIWAY|TAXILANE|TWL)S?\s+((?:[A-Z]{1,2}\d{0,3}[A-Z]?)(?:\s*(?:,|AND|\/|&)\s*[A-Z]{1,2}\d{0,3}[A-Z]?)*)\b[^.]{0,60}?\b(CLSD|CLOSED)\b/.exec(t))) {
     const refs = m[2].split(/\s*(?:,|AND|\/|&)\s*/).filter(r => r && !/^(AND|BTN|FM|TO)$/.test(r)).slice(0, 6);
-    return { sev: 'o', text: `TWY ${refs.join(', ')} closed`, items: refs.map(ref => ({ kind: 'TWY', ref })) };
+    if (refs.length) return { sev: 'o', text: `TWY ${refs.join(', ')} closed`, items: refs.map(ref => ({ kind: 'TWY', ref })) };
   }
   if ((m = /\b(STANDS?|STAND|PARKING POSITIONS?|GATES?)\s+([A-Z]?\d{1,3}[A-Z]?(?:\s*(?:,|AND|-|\/)\s*[A-Z]?\d{1,3}[A-Z]?)*)\b[^.]{0,40}?\b(CLSD|CLOSED)\b/.exec(t)))
     return { sev: 'o', text: `Stand ${m[2].replace(/\s+/g, '')} closed`, items: [] };
   if ((m = new RegExp(`\\b(DVOR\\/DME|VOR\\/DME|DVOR|VOR|DME|NDB|TACAN)\\b[^.]{0,50}\\b${OUT}`).exec(t))) {
-    const id = (/'([A-Z]{2,3})'/.exec(t) || [])[1] || '';
+    const id = (/'([A-Z]{2,3})'/.exec(t) || new RegExp(`\\b${m[1]}\\s+([A-Z]{3})\\s`).exec(t) || [])[1] || '';
     // A monitor or status light out isn't the beacon out.
     if (/\b(STATUS INDICATOR|MONITOR(ING)?|REMOTE STATUS)\b/.test(t) && !/\b(VOR|DME|NDB)\s+(U\/S|UNSERVICEABLE)/.test(t)) return null;
     return { sev: 'o', text: `${m[1]}${id ? ' ' + id : ''} U/S`, items: [] };
@@ -89,17 +110,31 @@ export function bottomLine(n) {
   if ((m = new RegExp(`\\b(ALS|APCH LGT|APPROACH LIGHT(?:ING|S)?|PAPI|VASIS?|RWY (?:EDGE |CL |CENTRE ?LINE )?LGT|TDZ LGT|RCLL|REDL)\\b[^.]{0,40}\\b${OUT}`).exec(t))) {
     const what = m[1].replace(/APCH LGT|APPROACH LIGHT(ING|S)?/, 'ALS').replace(/RWY (EDGE |CL |CENTRE ?LINE )?LGT/, (x) => /CL|CENTRE/.test(x) ? 'RWY CL lights' : 'RWY lights');
     const rw = rwys(t)[0] || '';
-    return { sev: 'o', text: `${what}${rw ? ' ' + rw : ''} U/S`, items: [] };
+    return { sev: 'o', text: `${what}${rw ? ' ' + rw : ''} U/S`, items: [], rw, use: /ALS|PAPI|VASI|TDZ/.test(what) ? 'ldg' : '' };
   }
   if (/\b(TORA|TODA|ASDA|LDA)\b[^.]{0,40}\b(REDUCED|RESTRICTED|CHANGED)|\bTHR\b[^.]{0,20}\bDISPLACED|\bSHORTENED\b/.test(t)) {
     const rw = rwys(t)[0] || '';
-    return { sev: 'o', text: `RWY${rw ? ' ' + rw : ''} declared distances changed`, items: [] };
+    return { sev: 'o', text: `RWY${rw ? ' ' + rw : ''} declared distances changed`, items: [], rw, use: '' };
   }
   if (/\b(WIP|WORK IN PROGRESS|CONST(?:RUCTION)?)\b/.test(t)) return { sev: 'y', text: 'Work in progress', items: [], group: true };
   if (/\bCRANES?\b/.test(t)) return { sev: 'y', text: 'Crane', items: [], group: true };
   if (/\b(OBST(ACLE)?S?|MOBILE EQPT|MOBILE EQUIPMENT|ANTENNA|MAST|TOWER)\b/.test(t) && coordsOf(t).length) return { sev: 'y', text: 'Obstacle', items: [], group: true };
   if (/\bBIRD/.test(t)) return { sev: 'y', text: 'Birds', items: [], group: true };
   return null;
+}
+
+// Taxiway names out of "TWY LINK A14 TWY Z TWY A BTN TWY LINKS A13 AND A14":
+// what follows each TWY / LINK, without the "between … and …" of a part.
+function twyList(s) {
+  const out = [];
+  let on = false;
+  for (const w of s.replace(/\b(BTN|BETWEEN)\b.*?\bAND\b\s*(?:TWYS?\s*)?(?:LINKS?\s*)?[A-Z]{1,2}\d{0,3}\b/g, ' ').replace(/[,.\-–/&]/g, ' ').split(/\s+/)) {
+    if (/^(TWYS?|TAXIWAYS?|LINKS?|TWY-LINKS?)$/.test(w)) on = true;
+    else if (w === 'AND' || !w) continue;
+    else if (on && /^[A-Z]{1,2}\d{0,3}[A-Z]?$/.test(w) && !/^(TO|FM|OF|ON|IN|AT|BY|OR|IS|DUE)$/.test(w)) { if (!out.includes(w)) out.push(w); }
+    else on = false;
+  }
+  return out;
 }
 
 // Positions written in a NOTAM — 345330.55N0333816.63E, 375656N 0235701E,
@@ -154,6 +189,26 @@ export function closedRwys(text) {
   const m = RW_CLSD.exec(t);
   if (!m) return null;
   return { rwys: [...new Set(m[1].match(new RegExp(RWD, 'g')))], end: m.index + m[0].length };
+}
+
+// What a NOTAM does to a runway: { rwys, how } or null. how: 'full', 'ldg'
+// (take-off only: "AVBL FOR TKOF ONLY", "LDG PROHIBITED" — it used to read as
+// closed for takeoff, the wrong way round), 'tkof', or 'lvp' (closed only
+// while low visibility procedures are in force). `t` is norm() text.
+const TKO = '(?:T\\/?O|TKOF|TAKE-?OFFS?|DEP\\w*)', LND = '(?:LDG|LANDINGS?|ARR\\w*)', BAN = '(?:PROHIBITED|NOT (?:PERMITTED|ALLOWED|AVBL|AVAILABLE|AUTHORI[SZ]ED))';
+const TKO_ONLY = new RegExp(`\\b(?:AVBL|AVAILABLE|OPEN|USABLE|USED?)\\s+(?:FOR\\s+)?${TKO}\\s+ONLY\\b|(?:^|[.,] ?|RWY \\S+ )${LND}\\s+${BAN}\\b`);
+const LND_ONLY = new RegExp(`\\b(?:AVBL|AVAILABLE|OPEN|USABLE|USED?)\\s+(?:FOR\\s+)?${LND}\\s+ONLY\\b|(?:^|[.,] ?|RWY \\S+ )${TKO}\\s+${BAN}\\b`);
+export function closure(t) {
+  const c = closedRwys(t);
+  const after = c ? t.slice(c.end) : '';
+  const how = !c ? '' : new RegExp(`^\\s*(?:FOR|TO)\\s+(?:ALL\\s+)?${TKO}\\b(?!\\s*(?:AND|\\/|&))`).test(after) ? 'tkof'
+    : new RegExp(`^\\s*(?:FOR|TO)\\s+(?:ALL\\s+)?${LND}\\b(?!\\s*(?:AND|\\/|&))`).test(after) ? 'ldg'
+    : /^\s*(WHEN|WHILE|IF|DURING|DRG|IN CASE)\b[^.]*\b(LVP|LVPS|LVTO|LOW VIS\w*)\b/.test(after) ? 'lvp' : 'full';
+  if (how && how !== 'lvp') return { rwys: c.rwys, how };
+  const part = TKO_ONLY.test(t) ? 'ldg' : LND_ONLY.test(t) ? 'tkof' : '';
+  const rw = part && new RegExp(`\\bRWY\\s*(${RWD})(?!\\d)`).exec(t);
+  if (rw) return { rwys: [rw[1]], how: part };
+  return c ? { rwys: c.rwys, how } : null;
 }
 
 const DOW = { SUN: 0, MON: 1, TUE: 2, WED: 3, THU: 4, FRI: 5, SAT: 6 };
@@ -245,6 +300,23 @@ export function inForce(n, from, to = from) {
 // worst first, one per distinct line; WIP / cranes / birds folded into one
 // counted line each. [{ sev, text, items, until, n }]
 const RANK = { r: 3, o: 2, y: 1, off: -1 };
+const DAY = 24 * 3600e3;
+// A closure (aerodrome or runway) always leads the list, and one that isn't
+// at your time but within a day of it is shown too, with its hours — a night
+// closure used to be left out altogether.
+const rankOf = (b) => !b.closes ? RANK[b.sev] || 0 : (b.off ? 6 : 8) + (b.closes === 'ad' ? 1 : 0);
+// Closures within a day of `ts` (or of now) but not at `ts`.
+export function nearClosure(n, ts, win = 3600e3, now = Date.now()) {
+  if (inForce(n, ts - win, ts + win)) return null;
+  const from = Math.max(ts - DAY, Math.min(now, ts));
+  if (!inForce(n, from, ts + DAY) && !inForce(n, now, now + DAY)) return null;
+  const b = bottomLine(n);
+  if (!b || !b.closes) return null;
+  const other = Math.abs(ts - now) > win;
+  const tag = other && inForce(n, now) ? 'Now · not at your time' : !other ? 'Later'
+    : inForce(n, ts + win, ts + DAY) ? 'After your time' : 'Before your time';
+  return { ...b, sev: 'o', off: true, tag };
+}
 // `arp` ({ lat, lon }): positions in a NOTAM become diagram points (and an
 // area when it gives three or more), and the line says where from the field.
 // A NOTAM in force now but not round `ts` (your time there) still gets its
@@ -255,20 +327,32 @@ export function briefs(notams, ts = Date.now(), win = 3600e3, arp = null, now = 
   const other = Math.abs(ts - now) > win;
   for (const n of notams || []) {
     const on = inForce(n, ts - win, ts + win);
+    const near = on ? null : nearClosure(n, ts, win, now);
     const off = !on && other && inForce(n, now, now + win);
-    if (!on && !off) continue;
-    const b0 = bottomLine(n);
+    if (!on && !off && !near) continue;
+    const b0 = near || bottomLine(n);
     if (!b0) continue;
-    const b = off ? { ...b0, sev: 'off', text: b0.text, off: true } : b0;
+    const b = near || !off ? b0 : { ...b0, sev: 'off', off: true, tag: 'Now · not at your time' };
     const pts = arp ? coordsOf(n.text) : [];
     const pos = [];
     if (pts.length >= 3) pos.push({ kind: 'AREA', ref: n.id || b.text, pts });
     else for (const p of pts.slice(0, 2)) pos.push({ kind: 'PT', ref: (n.id || b.text) + ':' + pos.length, lat: p[0], lon: p[1] });
-    const k = (off ? 'off|' : '') + b.text;
+    const k = (b.off ? 'off|' + b.tag + '|' : '') + b.text;
     const prev = seen.get(k);
     if (prev) { prev.count++; prev.ns.push(n); prev.items.push(...pos); continue; }
     seen.set(k, { ...b, items: [...b.items, ...pos], count: 1, ns: [n], n,
       where: arp && pts.length ? fromArp(arp, pts.length >= 3 ? [pts.reduce((a, p) => a + p[0], 0) / pts.length, pts.reduce((a, p) => a + p[1], 0) / pts.length] : pts[0]) : '' });
   }
-  return [...seen.values()].sort((a, b) => (RANK[b.sev] || 0) - (RANK[a.sev] || 0));
+  // What only matters on a runway that's closed anyway (its ILS, its lights)
+  // goes inside the closure's line.
+  const lines = [...seen.values()];
+  const shut = lines.filter(l => l.closes && !l.off && l.rwys);
+  const out = lines.filter(l => {
+    if (l.off || l.closes || !l.rw) return true;
+    const c = shut.find(x => x.rwys.some(r => r.split('/').includes(l.rw)) && (x.closes === 'full' || x.closes === l.use));
+    if (!c) return true;
+    (c.incl ||= []).push(l.text); c.ns.push(...l.ns);
+    return false;
+  });
+  return out.sort((a, b) => rankOf(b) - rankOf(a));
 }

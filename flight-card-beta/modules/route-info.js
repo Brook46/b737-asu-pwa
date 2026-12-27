@@ -25,8 +25,8 @@
 // /notams (autorouter / FAA, off until the pilot's login is set). OurAirports
 // carries no ILS, so approach categories are never guessed.
 
-import { WORKER_BASE } from './proxy.js?v=447';
-import { inForce, closedRwys } from './notam-brief.js?v=447';
+import { WORKER_BASE } from './proxy.js?v=448';
+import { inForce, closure, norm } from './notam-brief.js?v=448';
 
 export const RADIUS_NM = 420;            // one hour at a diversion speed of ~420 kt
 const NM_PER_RAD = 3440.065;
@@ -423,40 +423,48 @@ export function approachEnd(ap, usable, xw, out) {
 // diversion decision. Only NOTAMs in force at `ts` (or with no end) count.
 // In force within ±`win` of ts — validity AND the Item D schedule.
 export function notamFlags(items, ts, win = 30 * 60e3) {
-  const out = { adClosed: false, rwyClosed: [], ilsOut: [], ilsOutEnds: [], noFuel: false, rffs: null, distReduced: false, lightsOut: false, count: 0 };
+  const out = { adClosed: false, rwyClosed: [], noLdg: [], ilsOut: [], ilsOutEnds: [], noFuel: false, rffs: null, distReduced: false, lightsOut: false, count: 0 };
   if (!Array.isArray(items)) return out;
+  const ilsN = [];
   for (const n of items) {
     if (!inForce(n, ts - win, ts + win)) continue;
-    const t = String(n.text || '').toUpperCase();
+    const t = norm(n.text);
     out.count++;
     if (/\b(AD|AERODROME|AIRPORT)\s+(CLSD|CLOSED)\b/.test(t)) out.adClosed = true;
-    const rw = closedRwys(t);
-    // Closed for take-off only still takes a diversion landing.
-    if (rw && !/^\s*(FOR|TO)\s+(T\/?O|TKOF|TAKE-?OFF|DEP\w*)\b/.test(t.slice(rw.end))) out.rwyClosed.push(...rw.rwys);
+    // Closed for take-off only, or only in low visibility, still takes a
+    // diversion landing; take-off only doesn't.
+    const rw = closure(t);
+    if (rw && (rw.how === 'full' || rw.how === 'ldg')) out.rwyClosed.push(...rw.rwys);
+    if (rw && rw.how === 'ldg') out.noLdg.push(...rw.rwys);
     const ils = /\b(ILS|LOC|LLZ|GP|GS|GLIDE ?PATH)\b[^.]{0,50}\b(U\/S|UNSERVICEABLE|NOT AVBL|NOT AVAILABLE|OUT OF SERVICE|OTS|WITHDRAWN|SUSPENDED)/.exec(t);
-    if (ils) { out.ilsOut.push(t.slice(0, 80)); out.ilsOutEnds.push(...ilsOutEnds([t])); }
+    if (ils) ilsN.push({ t: t.slice(0, 80), ends: [...ilsOutEnds([t])] });
     if (/\b(NO FUEL|FUEL\b[^.]{0,30}\b(NOT AVBL|NOT AVAILABLE|U\/S|UNAVAILABLE))/.test(t)) out.noFuel = true;
     const rf = /\b(RFFS?|FIRE ?FIGHTING|RESCUE AND FIRE)\b[^.]{0,40}\bCAT(?:EGORY)?\s*([1-9]|10)\b/.exec(t);
     if (rf) out.rffs = out.rffs == null ? +rf[2] : Math.min(out.rffs, +rf[2]);
     if (/\b(TORA|TODA|ASDA|LDA)\b[^.]{0,40}\b(REDUCED|RESTRICTED)|\bSHORTENED\b/.test(t)) out.distReduced = true;
     if (/\b(ALS|APCH LGT|APPROACH LIGHT\w*|RWY (EDGE |CL |CENTRE ?LINE )?LGT|TDZ LGT)\b[^.]{0,40}\b(U\/S|UNSERVICEABLE|NOT AVBL|OUT OF SERVICE|OTS)/.test(t)) out.lightsOut = true;
   }
+  // The ILS of a runway that's closed anyway isn't a second problem.
+  const shut = new Set(out.rwyClosed.flatMap(r => r.split('/')));
+  for (const i of ilsN) {
+    out.ilsOutEnds.push(...i.ends);
+    if (!i.ends.length || i.ends.some(e => !shut.has(e))) out.ilsOut.push(i.t);
+  }
   return out;
 }
 
 // One NOTAM's weight for a diversion, for colour-coding the card:
-//   'r' red    — aerodrome closed, a usable runway closed, ILS/LOC/GP out,
+//   'r' red    — aerodrome closed, a runway closed, ILS/LOC/GP out,
 //                no fuel, fire cover below what a 737 needs
-//   'o' orange — a shorter runway / taxiway closed, VOR/DME/NDB out,
+//   'o' orange — a runway closed only in low visibility, a taxiway closed, VOR/DME/NDB out,
 //                approach / runway lighting out, declared distances reduced
 //   'y' yellow — work in progress, cranes / obstacles, birds
 //   ''  the rest
-// `usable` is the set of runway designators the rating can use (both ends).
-export function notamSeverity(text, usable = new Set()) {
-  const t = String(text || '').toUpperCase();
+export function notamSeverity(text) {
+  const t = norm(text);
   if (/\b(AD|AERODROME|AIRPORT)\s+(CLSD|CLOSED)\b/.test(t)) return 'r';
-  const rw = closedRwys(t);
-  if (rw) return rw.rwys.some(d => d.split('/').some(e => usable.has(e))) ? 'r' : 'o';
+  const rw = closure(t);
+  if (rw) return rw.how === 'lvp' ? 'o' : 'r';
   if (/\b(ILS|LOC|LLZ|GP|GS|GLIDE ?PATH)\b[^.]{0,50}\b(U\/S|UNSERVICEABLE|NOT AVBL|OUT OF SERVICE|OTS|WITHDRAWN|SUSPENDED|NOT AVAILABLE)/.test(t)) return 'r';
   if (/\b(NO FUEL|FUEL\b[^.]{0,30}\bNOT AVBL)/.test(t)) return 'r';
   if (/\bRFFS?\b[^.]{0,40}\bCAT(EGORY)?\s*([1-6])\b/.test(t)) return 'r';

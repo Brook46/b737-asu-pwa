@@ -21,7 +21,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./app.css?v=447" />
+  <link rel="stylesheet" href="./app.css?v=448" />
 </head>
 <body>
   <!-- Pinned as one block, so the flight strip never slides behind the bar. -->
@@ -460,7 +460,10 @@
       </section>
 
       <section class="wx-section wx-sec-wx">
-        <h3 class="wx-h">METAR</h3>
+        <div class="wx-section-head">
+          <h3 class="wx-h">METAR</h3>
+          <span id="wx-plain"></span>
+        </div>
         <pre id="wx-metar-text" class="wx-text">—</pre>
       </section>
 
@@ -1280,12 +1283,23 @@
     </div>
   </div>
 
+  <!-- Weather or NOTAMs in plain words (modules/plain.js). -->
+  <div id="plain-overlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="plain-title">
+    <div class="ocr-sheet plain-sheet">
+      <div class="pad-head">
+        <span id="plain-title" class="pad-label"></span>
+        <button id="plain-close" class="btn icon-btn" type="button" aria-label="Close">✕</button>
+      </div>
+      <div id="plain-body"></div>
+    </div>
+  </div>
+
   <!-- Filled only at print time; hidden on screen, visible to the printer. -->
   <div id="print-root" aria-hidden="true"></div>
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./app.js?v=447"></script>
-  <div class="beta-badge" aria-label="Beta version 447" style="position:fixed;top:calc(env(safe-area-inset-top,0px) + 2px);left:50%;transform:translateX(-50%);z-index:9999;padding:1px 8px;border-radius:999px;background:#c2410c;color:#fff;font:700 11px/16px -apple-system,system-ui,sans-serif;pointer-events:none;opacity:.9">β v447</div>
+  <script type="module" src="./app.js?v=448"></script>
+  <div class="beta-badge" aria-label="Beta version 448" style="position:fixed;top:calc(env(safe-area-inset-top,0px) + 2px);left:50%;transform:translateX(-50%);z-index:9999;padding:1px 8px;border-radius:999px;background:#c2410c;color:#fff;font:700 11px/16px -apple-system,system-ui,sans-serif;pointer-events:none;opacity:.9">β v448</div>
 </body>
 </html>
