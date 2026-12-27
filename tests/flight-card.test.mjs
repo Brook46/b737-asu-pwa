@@ -1174,3 +1174,35 @@ test('TSAT or ADT when the clearance has no CTOT', async () => {
   assert.equal(decide(t, '', { kind: 'TSAT', hhmm: '13:51' }), '');
   assert.equal(decide({ kind: 'CTOT', hhmm: '13:51' }, '', { kind: 'TSAT', hhmm: '13:51' }), 'fill');
 });
+
+// v447 — no purser on the roster: the purser's seat stays empty. The first
+// flight attendant used to be shown as the purser.
+test('crew: no purser on the list leaves the purser empty', async () => {
+  const ro = await import(M + 'roster.js');
+  const slip = (cabin) => `Cockpit:\r\nOPR 000001 CAP ALEF ADAM    [phone:,ASN]\r\n\r\nCabin:\r\n${cabin.map(([r, n], i) => `OPR 00001${i} ${r.padEnd(3)} ${n}    [phone:,ASN]`).join('\r\n')}\r\n\r\nSlip details (UTC):\r\n1) 0315 EKA TLV-LCA [20.12 09:00 - 20.12 10:00 , 01:00 Hrs]\r\n`;
+  const at = { anchorMs: Date.UTC(2026, 11, 20) };
+  const cc = (l) => [1, 2, 3, 4].map(i => l['cc' + i] || '');
+  const none = () => ro.parseRoster(slip([['ST', 'BET BELLA'], ['ST', 'GIMEL GAIA'], ['JU', 'DALET DANA']]), at).flights;
+  assert.deepEqual(cc(none()[0]), ['', 'BELLA BET', 'GAIA GIMEL', 'DANA DALET']);
+  const pur = ro.parseRoster(slip([['ST', 'BET BELLA'], ['PUR', 'GIMEL GAIA'], ['JU', 'DALET DANA']]), at).flights;
+  assert.deepEqual(cc(pur[0]), ['GAIA GIMEL', 'BELLA BET', 'DANA DALET', '']);
+  const json = ro.parseRoster(JSON.stringify([{ flt: '0315 EKA', edd: '20.12.2026', dep: 'TLV 09:00', arr: 'LCA 10:00', crew: { CPT: 'ALEF ADAM', CC2: 'BET BELLA', CC3: 'GIMEL GAIA' } }])).flights;
+  assert.deepEqual(cc(json[0]), ['', 'BELLA BET', 'GAIA GIMEL', '']);
+
+  // A flight saved by an older version is put right by the next sync, and
+  // what the pilot typed keeps its own seat.
+  const old = () => ({ ...none()[0], cc1: 'BELLA BET', cc2: 'GAIA GIMEL', cc3: 'DANA DALET', cc4: '' });
+  for (const [typed, want] of [
+    [{}, ['', 'BELLA BET', 'GAIA GIMEL', 'DANA DALET']],
+    [{ cc2: 'HILA HEY' }, ['', 'BELLA BET', 'HILA HEY', 'DANA DALET']],
+    [{ cc1: 'VERA VAV' }, ['VERA VAV', 'BELLA BET', 'GAIA GIMEL', 'DANA DALET']],
+  ]) {
+    localStorage.clear();
+    const st = await import(M + 'storage.js?v447' + Object.keys(typed).join());
+    st.appendLegs([old()]); st.setLegIndex(0);
+    for (const [k, v] of Object.entries(typed)) st.setDataField(k, v);
+    st.appendLegs(none()); st.appendLegs(none());
+    assert.deepEqual(cc(st.getLegs()[0]), want);
+    assert.deepEqual(cc(st.getCurrent().dataCard), want);
+  }
+});
