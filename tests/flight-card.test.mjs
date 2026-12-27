@@ -1303,3 +1303,15 @@ test('ride map: markers stay, the taxi glides on the map and not the screen', as
   for (const r of css.match(/\.rv-(gtaxi|taxi-ic)[^{]*\{[^}]*\}/g)) assert.ok(!/transition/.test(r), r);
   assert.ok(!/\.setIcon\(/.test(readFileSync(new URL('../flight-card-pwa/modules/ride.js', import.meta.url), 'utf8')));
 });
+
+// v453 — a one-time address lasts for its own ride, then home is back.
+test('ride: a one-time address ends after its ride', async () => {
+  const { onceUntil, pinSvg } = await import(M + 'ride.js');
+  const now = Date.parse('2026-12-27T07:00:00Z'), H = 3600e3;
+  assert.equal(onceUntil('t3', { pickup: now + 10 * H, report: now + 11 * H }, now), now + 14 * H);
+  assert.equal(onceUntil('home', { pickup: now + 10 * H, release: now + 20 * H }, now), now + 24 * H);
+  assert.equal(onceUntil('home', { pickupHome: now - H / 2 }, now), now + 4 * H);
+  assert.equal(onceUntil('t3', { report: now - 30 * H }, now), now + 4 * H);
+  assert.equal(onceUntil('t3', {}, now), now + 4 * H);
+  for (const k of ['home', 'once', 'elal', 't3']) assert.match(pinSvg(k), /^<svg xmlns/);
+});

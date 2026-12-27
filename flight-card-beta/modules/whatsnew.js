@@ -7,6 +7,13 @@
 
 export const TOURS = [
   {
+    id: 'ride-once-1',
+    steps: [
+      { sel: '.tabbar [data-tb="ride"]', title: 'Another address, one ride only',
+        text: 'Open Ride and tap Change under the direction to be picked up or dropped somewhere else this time. Next ride it is home again.' },
+    ],
+  },
+  {
     id: 'ride-pu-1',
     steps: [
       { sel: '.tabbar [data-tb="ride"]', title: 'ETA for your pickup time',

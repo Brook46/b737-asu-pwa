@@ -6002,11 +6002,6 @@ html.notes-split .mynotes-curname { display: inline; }
 .ride-map[hidden] { display: none; }
 .ride-dir { align-self: flex-start; }
 .ride-map { height: 300px; border-radius: 12px; overflow: hidden; background: var(--bg-sunk); }
-.ride-pin { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; color: #fff; font: 700 11px/1 system-ui; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.35); }
-.ride-pin.me { background: #378ADD; width: 18px; height: 18px; margin: 4px; }
-.ride-pin.taxi { background: #E24B4A; }
-.ride-pin.taxi i { font-style: normal; font-size: 12px; display: inline-block; }
-.ride-pin.dest { background: #1D9E75; }
 .ride-eta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; min-height: 30px; }
 .ride-eta .big { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .ride-pill { padding: 2px 9px; border-radius: 999px; font-size: 12.5px; font-weight: 700; color: var(--good); background: color-mix(in srgb, var(--good) 14%, transparent); }
@@ -6156,8 +6151,6 @@ body.rv-map-full .ride-sheet { transform: none !important; }
 }
 
 /* Ride v4: both legs + route options */
-.ride-pin.home { background: #6E56CF; font-size: 14px; }
-.ride-pin.taxi { background: #E8590C; }
 .rv-eta-l { display: flex; align-items: center; gap: 5px; }
 .rv-eta-l i { width: 10px; height: 4px; border-radius: 2px; background: #1E6FD9; }
 .rv-eta.a .rv-eta-l i { background: repeating-linear-gradient(90deg, #E8590C 0 3px, transparent 3px 6px); }
@@ -6617,3 +6610,20 @@ body:not(.off-ri-cpdlc) :is(#route-overlay.is-docked .route-sheet, .route-sheet.
 /* A runway closed, but not at your time: red, with its hours. */
 .rd-clsd-t { fill: var(--danger); font-size: 9.5px; letter-spacing: 0; paint-order: stroke; stroke: var(--bg-elev); stroke-width: 3px; }
 .atis-diagram .ad-rwc-t { fill: var(--danger); font-size: calc(11px * var(--ad-k, 1)); font-weight: 800; text-anchor: middle; paint-order: stroke; stroke: var(--bg-sunk); stroke-width: calc(4px * var(--ad-k, 1)); }
+
+/* v453 — Ride: drawn pins, and an address for one ride only. */
+.rv-pin svg { display: block; }
+.rv-me { width: 22px; height: 22px; box-sizing: border-box; border-radius: 50%; background: #2F80ED; border: 3px solid #fff; box-shadow: 0 0 0 5px rgba(47,128,237,.22), 0 1px 4px rgba(0,0,0,.35); }
+.rv-mapbtn { display: grid; place-items: center; }
+.rv-setup-ic .rv-taxi-svg { width: 22px; height: 39px; }
+.rv-spin { line-height: 0; transform-origin: 50% 50%; }
+.rv-pl { display: flex; align-items: center; gap: 8px; min-height: 40px; }
+.rv-pl-ic svg { display: block; width: 21px; height: 27px; }
+.rv-pl-t { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.rv-pl-t small { font-size: 11px; color: var(--fg-mute); }
+.rv-pl-t b { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: start; unicode-bidi: plaintext; }
+.rv-pl.is-once .rv-pl-t small { color: var(--warn); font-weight: 700; }
+.rv-pl-b { flex: none; min-height: 40px; padding: 0 8px; border: 0; background: none; color: var(--accent); font: 600 13.5px/1 inherit; font-family: inherit; cursor: pointer; }
+.rv-pl-edit { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 12px; background: var(--bg-sunk); }
+.rv-pl-edit label { font-size: 13.5px; }
+.rv-pl-edit p { margin: 0; }

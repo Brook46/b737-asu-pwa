@@ -12,12 +12,12 @@
 // goes there): the link, the home address, and every driver met with the
 // pilot's stars, note, blacklist and the rides together.
 
-import { WORKER_BASE } from './proxy.js?v=452';
-import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=452';
-import { lt as puLt } from './pickup-alarm.js?v=452';
-import { tripRides, slotTime, driverText, matches } from './ride-trip.js?v=452';
+import { WORKER_BASE } from './proxy.js?v=453';
+import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=453';
+import { lt as puLt } from './pickup-alarm.js?v=453';
+import { tripRides, slotTime, driverText, matches } from './ride-trip.js?v=453';
 
-const K = { link: 'fc.ride.link', home: 'fc.ride.home', drivers: 'fc.ride.drivers', dir: 'fc.ride.dir', setup: 'fc.ride.setup', traffic: 'fc.ride.tomtom', src: 'fc.ride.src', gkey: 'fc.ride.gkey' };
+const K = { link: 'fc.ride.link', home: 'fc.ride.home', drivers: 'fc.ride.drivers', dir: 'fc.ride.dir', setup: 'fc.ride.setup', traffic: 'fc.ride.tomtom', src: 'fc.ride.src', once: 'fc.ride.once', gkey: 'fc.ride.gkey' };
 // To the airport the crew taxi drops you at El Al Building 1 (אל על מבנה 1,
 // OSM); from the airport it picks you up at Terminal 3 arrivals.
 export const ELAL = { lat: 31.99237, lng: 34.89410, label: 'El Al Building 1' };
@@ -29,20 +29,32 @@ const REPORT_URL = '';
 const ICON_GMAPS = `<svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="9" fill="#fff" stroke="#dadce0"/><path d="M0 26 26 0h5L0 31z" fill="#34A853" opacity=".25"/><path d="M14 40 40 14v6L20 40z" fill="#4285F4" opacity=".25"/><path d="M20 7c-5 0-9 3.9-9 8.8 0 6.4 9 16.2 9 16.2s9-9.8 9-16.2C29 10.9 25 7 20 7z" fill="#EA4335"/><path d="M20 7c-2.6 0-4.9 1-6.6 2.7l4.6 4.5c.5-.6 1.2-.9 2-.9V7z" fill="#4285F4"/><path d="M11 15.8c0 1.8.7 3.8 1.8 5.8l5.6-5.4a2.6 2.6 0 0 1-.4-2L13.4 9.7A8.6 8.6 0 0 0 11 15.8z" fill="#FBBC04"/><path d="M20 32s4.1-4.5 6.6-9.2L21.9 18c-.5.5-1.2.8-1.9.8-.6 0-1.2-.2-1.6-.6l-5.6 5.4C15.5 28 20 32 20 32z" fill="#34A853"/><circle cx="20" cy="15.8" r="3" fill="#fff"/></svg>`;
 
 // The taxi seen from above, nose up (rotated to its heading on the map):
-// yellow body, dark glass, roof sign, chequered sides, lights.
-const taxiSvg = (on) => `<svg class="rv-taxi-svg${on ? ' on' : ''}" viewBox="0 0 26 46" aria-hidden="true">
-  <path d="M13 0 L17 4 H9 Z" fill="${on ? '#1E6FD9' : '#E8590C'}"/>
-  <rect x="1" y="7" width="3" height="3" rx="1" fill="#1a1a1a"/><rect x="22" y="7" width="3" height="3" rx="1" fill="#1a1a1a"/>
-  <rect x="3" y="5" width="20" height="40" rx="6.5" fill="${on ? '#F27A1A' : '#F7C500'}" stroke="#1a1a1a" stroke-width="1.4"/>
-  <rect x="5" y="5.8" width="4" height="2" rx="1" fill="#FFF8D0"/><rect x="17" y="5.8" width="4" height="2" rx="1" fill="#FFF8D0"/>
-  <path d="M6 14 Q13 10.5 20 14 L19 19 H7 Z" fill="#26323F"/>
-  <rect x="7" y="20" width="12" height="13" rx="2" fill="${on ? '#D9650C' : '#E5B200'}"/>
-  <rect x="9.5" y="24" width="7" height="4" rx="1" fill="#fff" stroke="#1a1a1a" stroke-width=".7"/>
-  <path d="M7 34 H19 L20 38 Q13 40.5 6 38 Z" fill="#26323F"/>
-  <g fill="#1a1a1a"><rect x="3.6" y="21" width="1.6" height="1.6"/><rect x="3.6" y="24.2" width="1.6" height="1.6"/><rect x="3.6" y="27.4" width="1.6" height="1.6"/>
-  <rect x="20.8" y="22.6" width="1.6" height="1.6"/><rect x="20.8" y="25.8" width="1.6" height="1.6"/><rect x="20.8" y="29" width="1.6" height="1.6"/></g>
-  <rect x="5" y="42.6" width="4" height="1.6" rx=".8" fill="#E0312B"/><rect x="17" y="42.6" width="4" height="1.6" rx=".8" fill="#E0312B"/>
-</svg>`;
+// yellow until a driver is assigned, then orange.
+const taxiSvg = (on) => { const [c, roof] = on ? ['#F5821F', '#FF9C42'] : ['#F9C80E', '#FFDB4D']; return `<svg class="rv-taxi-svg${on ? ' on' : ''}" viewBox="0 0 26 46" aria-hidden="true">
+  <rect x="1.2" y="13" width="3.4" height="3.6" rx="1.4" fill="${c}"/><rect x="21.4" y="13" width="3.4" height="3.6" rx="1.4" fill="${c}"/>
+  <path d="M13 1.5C18.6 1.5 22 3.6 22.4 8L23 20V37c0 5-2.6 7.5-10 7.5S3 42 3 37V20L3.6 8C4 3.6 7.4 1.5 13 1.5Z" fill="${c}" stroke="#fff" stroke-width="1.2"/>
+  <path d="M5.2 5.8C6 4.3 7.3 3.6 9 3.3L8.4 5.6 5 7.6Z" fill="#fff"/><path d="M20.8 5.8C20 4.3 18.7 3.6 17 3.3L17.6 5.6 21 7.6Z" fill="#fff"/>
+  <path d="M5.4 15.2C10 12.4 16 12.4 20.6 15.2L18.8 20.2C15 18.9 11 18.9 7.2 20.2Z" fill="#22303C"/>
+  <path d="M4.6 18.4 6.2 21.8V32.4L4.6 35Z" fill="#22303C"/><path d="M21.4 18.4 19.8 21.8V32.4L21.4 35Z" fill="#22303C"/>
+  <path d="M7 34.6C11 35.8 15 35.8 19 34.6L20.2 38.6C16 40.6 10 40.6 5.8 38.6Z" fill="#22303C"/>
+  <rect x="7.4" y="21" width="11.2" height="12.6" rx="2.6" fill="${roof}"/>
+  <rect x="8.2" y="25" width="9.6" height="4.6" rx="1.4" fill="#22303C"/>
+  <path d="M9.4 26h1.8v1.3H9.4zM13 26h1.8v1.3H13zM11.2 27.3H13v1.3h-1.8zM14.8 27.3h1.8v1.3h-1.8z" fill="#fff"/>
+  <rect x="5" y="41" width="4" height="1.7" rx=".8" fill="#D92D20"/><rect x="17" y="41" width="4" height="1.7" rx=".8" fill="#D92D20"/>
+</svg>`; };
+
+// The places on the map: one pin shape, a drawn symbol in each. The same
+// pictures go on both maps. Its point (17, 42) is the place itself.
+const PIN = {
+  home: ['#34A853', '<path d="M17 9.2 9.4 15.8h2.1v6.6h3.9v-4.3h3.2v4.3h3.9v-6.6h2.1Z"/>'],
+  once: ['#E8590C', '<path d="m17 8.4 2.4 5 5.4.7-4 3.8 1 5.4-4.8-2.7-4.8 2.7 1-5.4-4-3.8 5.4-.7Z"/>'],
+  elal: ['#1E4FA3', '<path fill-rule="evenodd" d="M11 9h12v13.6h-4.4v-3.4h-3.2v3.4H11Zm2.3 2.2v2h2v-2Zm5.4 0v2h2v-2Zm-5.4 3.9v2h2v-2Zm5.4 0v2h2v-2Z"/>'],
+  t3: ['#1E6FD9', '<path d="M17 7.6c.9 0 1.5 1 1.5 2.3v3l6 3.7v1.8l-6-1.8v3.6l1.8 1.4v1.3L17 22l-3.3.9v-1.3l1.8-1.4v-3.6l-6 1.8v-1.8l6-3.7v-3c0-1.3.6-2.3 1.5-2.3Z"/>'],
+};
+export const pinSvg = (k) => `<svg xmlns="http://www.w3.org/2000/svg" width="34" height="44" viewBox="0 0 34 44"><ellipse cx="17" cy="41.6" rx="5" ry="1.8" fill="#000" opacity=".22"/><path d="M17 42C15.6 36.6 3 28.6 3 16a14 14 0 0 1 28 0c0 12.6-12.6 20.6-14 26Z" fill="${PIN[k][0]}" stroke="#fff" stroke-width="2"/><g fill="#fff">${PIN[k][1]}</g></svg>`;
+const ico = (d) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const ICO_FULL = ico('<path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/>'), ICO_X = ico('<path d="m6 6 12 12M18 6 6 18"/>');
+const ICO_REFRESH = ico('<path d="M20 11a8 8 0 1 0-.7 4.5M20 5v6h-6"/>');
 
 const $ = (id) => document.getElementById(id);
 const dist = (k) => k < 1 ? `${Math.max(50, Math.round(k * 1000 / 50) * 50)} m` : `${k < 10 ? k.toFixed(1) : Math.round(k)} km`;
@@ -54,7 +66,7 @@ const riders = () => ridersOf(last);
 // taking you once you're in it.
 const awayPoint = () => inCar ? dest() : pickupPoint();
 const taxiAway = (pos) => { const to = awayPoint(); return pos && to ? km(pos, to) : null; };
-const awayName = () => { const p = awayPoint(); return p === ELAL ? 'El Al' : p === T3 ? 'Terminal 3' : p && p === me ? 'you' : 'home'; };
+const awayName = () => { const p = awayPoint(); return p === ELAL ? 'El Al' : p === T3 ? 'Terminal 3' : p && p === me ? 'you' : onceNow() ? 'the address' : 'home'; };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const get = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
@@ -185,6 +197,7 @@ export async function open(context = {}) {
   put(K.src, 'google');                 // Google's map first, each time
   embedKey = '';
   // A flight already flown opens on its own rides; else on the ride now.
+  placeEdit = false; placeKey = '';
   view = ctx.trip?.past ? 'trip' : 'now'; prof = ''; tripQ = {}; listQ = '';
   wire();
   showOverlay('ride-overlay'); raiseOverlay('ride-overlay');
@@ -198,7 +211,7 @@ function fullMap(on) {
   w.classList.toggle('is-full', on);
   document.body.classList.toggle('rv-map-full', on);
   const b = w.querySelector('[data-ride-full]');
-  if (b) { b.textContent = on ? '✕' : '⤢'; b.setAttribute('aria-label', on ? 'Close full screen' : 'Full screen'); }
+  if (b) { b.innerHTML = on ? ICO_X : ICO_FULL; b.setAttribute('aria-label', on ? 'Close full screen' : 'Full screen'); }
   if (map) { map._fitted = false; setTimeout(() => { map.invalidateSize(); paintLive(); }, 60); }
 }
 function close() {
@@ -219,14 +232,71 @@ function direction() {
   const h = getHome();
   if (me && (km(me, T3) < 4 || km(me, ELAL) < 4)) return 'home';
   if (me && h && km(me, h) < 2) return 't3';
+  const o = getOnce();
+  if (me && o?.dir === 't3' && km(me, o) < 2) return 't3';
   const now = Date.now();
   if (ctx.report && now < ctx.report + 3600e3) return 't3';
   if (ctx.release && now > ctx.release - 3600e3) return 'home';
   return 't3';
 }
+// Another address for one ride only (picked up from a friend's, dropped at a
+// hotel): it stands in for home, in the direction it was set for, until 4 h
+// after that ride's pickup. The home address itself is never touched.
+export function onceUntil(dir, c = {}, now = Date.now()) {
+  const t = dir === 'home' ? c.pickupHome || c.release : c.pickup || c.report;
+  return (t > now - 3600e3 && t < now + 7 * 86400e3 ? Math.max(t, now) : now) + 4 * 3600e3;
+}
+function getOnce() { const o = get(K.once, null); return o && o.until > Date.now() ? o : null; }
+const onceNow = () => { const o = getOnce(); return o && o.dir === direction() ? o : null; };
+function place() {
+  const o = onceNow(), h = getHome();
+  return o ? { lat: o.lat, lng: o.lng, label: o.label, once: true } : h ? { ...h, label: 'Home' } : null;
+}
+function setOnce(p) {
+  put(K.once, p ? { lat: p.lat, lng: p.lng, label: p.label, dir: direction(), until: onceUntil(direction(), ctx) } : null);
+  placeEdit = false; inCar = false; route = null; onward = null; if (map) map._fitted = false; embedKey = '';
+  paint();
+  glanceCb?.(glance());
+}
+// The address row under the direction. Its own box, painted only when it
+// changes: the rest is redrawn every few seconds and would wipe the typing.
+let placeEdit = false, placeKey = '';
+function paintPlace() {
+  const el = $('ride-place');
+  if (!el) return;
+  const dir = direction(), o = onceNow(), h = getHome();
+  const k = [dir, o?.label, h?.label, placeEdit, !!getLink()].join('|');
+  if (k === placeKey && el.firstChild) return;
+  placeKey = k;
+  el.hidden = !getLink();
+  const side = dir === 'home' ? 'To' : 'From';
+  el.innerHTML = placeEdit ? `
+    <div class="rv-pl-edit">
+      <label for="ride-place-in"><b>${dir === 'home' ? 'Drop-off' : 'Pickup'} for this ride only</b></label>
+      <input id="ride-place-in" class="cal-url" type="text" enterkeyhint="search" placeholder="Street, number, city" autocomplete="off" dir="auto" />
+      <div class="settings-row-btns"><button class="btn primary" type="button" data-ride-pl-go>Use address</button><button class="btn" type="button" data-ride-pl-here>Where I am</button><button class="btn" type="button" data-ride-pl-cancel>Cancel</button></div>
+      <p class="muted small" id="ride-place-msg" role="status">Your home address stays as it is.</p>
+    </div>` : `
+    <div class="rv-pl${o ? ' is-once' : ''}">
+      <span class="rv-pl-ic">${pinSvg(o ? 'once' : 'home')}</span>
+      <span class="rv-pl-t"><small>${side}${o ? ' · this ride only' : ''}</small><b dir="auto">${esc(o ? o.label : h ? h.label : dir === 'home' ? 'No address yet' : 'Where you are')}</b></span>
+      ${o ? `<button type="button" class="rv-pl-b" data-ride-pl-home>${h ? 'Back to home' : 'Remove'}</button>` : ''}
+      <button type="button" class="rv-pl-b" data-ride-pl-edit>Change</button>
+    </div>`;
+  if (placeEdit) $('ride-place-in')?.focus();
+}
+async function findPlace() {
+  const q = $('ride-place-in')?.value.trim(), msg = $('ride-place-msg');
+  if (!q) return;
+  msg.textContent = 'Finding the address…';
+  const p = await geocode(q);
+  if (!placeEdit) return;
+  if (!p) { msg.textContent = navigator.onLine === false ? 'No internet — the address can\'t be looked up.' : 'Address not found — try "street number, city".'; return; }
+  setOnce(p);
+}
 let shownDir = '';
 function dest() {
-  if (direction() === 'home') { const h = getHome(); return h ? { ...h, label: 'Home' } : null; }
+  if (direction() === 'home') { return place(); }
   return ELAL;
 }
 
@@ -359,7 +429,7 @@ function paint() {
   // First time: the link and home address here, once. After that, Settings.
   if (!get(K.setup, false)) { body.innerHTML = setupHtml(); return; }
   if (!$('ride-map')) {
-    body.innerHTML = `<div id="ride-now"><div id="ride-top"></div><div id="ride-eta" class="rv-sum"></div><div id="ride-drv" class="rv-drv" hidden></div><div class="rv-mapwrap" id="ride-mapwrap"><div id="ride-map" class="ride-map"></div><div id="ride-gmap" class="ride-map rv-gmap" hidden></div><iframe id="ride-embed" class="ride-map rv-embed" title="Live map" hidden referrerpolicy="no-referrer-when-downgrade" allow="geolocation"></iframe><div class="rv-mapsrc view-switch" role="tablist"><button type="button" class="vs-btn" data-ride-src="map">Map</button><button type="button" class="vs-btn" data-ride-src="google">Google</button></div><div class="rv-mapbtns"><button type="button" class="rv-mapbtn" data-ride-full aria-label="Full screen">⤢</button></div></div><div id="ride-opts" class="rv-sec"></div><div id="ride-info"></div></div>
+    body.innerHTML = `<div id="ride-now"><div id="ride-top"></div><div id="ride-place"></div><div id="ride-eta" class="rv-sum"></div><div id="ride-drv" class="rv-drv" hidden></div><div class="rv-mapwrap" id="ride-mapwrap"><div id="ride-map" class="ride-map"></div><div id="ride-gmap" class="ride-map rv-gmap" hidden></div><iframe id="ride-embed" class="ride-map rv-embed" title="Live map" hidden referrerpolicy="no-referrer-when-downgrade" allow="geolocation"></iframe><div class="rv-mapsrc view-switch" role="tablist"><button type="button" class="vs-btn" data-ride-src="map">Map</button><button type="button" class="vs-btn" data-ride-src="google">Google</button></div><div class="rv-mapbtns"><button type="button" class="rv-mapbtn" data-ride-full aria-label="Full screen">${ICO_FULL}</button></div></div><div id="ride-opts" class="rv-sec"></div><div id="ride-info"></div></div>
       <div id="ride-list"></div>
       <div class="rv-tabs view-switch" role="tablist">
         <button type="button" class="vs-btn" data-ride-view="trip">This flight</button>
@@ -384,7 +454,7 @@ function paint() {
 function setupHtml() {
   const h = getHome();
   return `<div class="rv-setup">
-    <div class="rv-setup-h"><span class="rv-setup-ic">🚕</span><div><b>Set up your ride</b><div class="muted small">Once — after this, change them in Settings → Ride.</div></div></div>
+    <div class="rv-setup-h"><span class="rv-setup-ic">${taxiSvg(false)}</span><div><b>Set up your ride</b><div class="muted small">Once — after this, change them in Settings → Ride.</div></div></div>
     <label class="rv-field"><span>1 · Ride link from the transport SMS</span>
       <input id="ride-link-in" class="cal-url" type="url" inputmode="url" value="${esc(getLink())}" placeholder="https://webapps.appbyweb.net/…?k=…" autocomplete="off" /></label>
     <div class="settings-row-btns"><button class="btn" type="button" data-ride-paste>Paste</button></div>
@@ -418,12 +488,13 @@ function paintNow() {
       <button type="button" class="vs-btn${dir === 't3' ? ' is-on' : ''}" data-ride-dir="t3">To El Al Bldg 1</button>
       <button type="button" class="vs-btn${dir === 'home' ? ' is-on' : ''}" data-ride-dir="home">T3 → Home</button>
     </div>`;
+  paintPlace();
   info.innerHTML = !link
     ? `<div class="rv-empty">No ride link. Add it in <b>Settings → Ride</b>.</div>`
     : `${!ds ? `<p class="muted small">Add your home address in Settings → Ride for the way home.</p>` : ''}
     <div class="ride-nav">
       <a class="rv-act rv-app" id="ride-gmaps" target="_blank" rel="noopener">${ICON_GMAPS}Google Maps</a>
-      ${(() => { const on = busy || Date.now() < spinUntil; return `<button class="rv-act${on ? ' is-spin' : ''}" type="button" data-ride-refresh><span class="rv-spin">↻</span>${on ? 'Refreshing…' : 'Refresh'}</button>`; })()}
+      ${(() => { const on = busy || Date.now() < spinUntil; return `<button class="rv-act${on ? ' is-spin' : ''}" type="button" data-ride-refresh><span class="rv-spin">${ICO_REFRESH}</span>${on ? 'Refreshing…' : 'Refresh'}</button>`; })()}
     </div>
     ${statusHtml(r)}
     ${d ? cardHtml(key, p || { ...d, rides: [] }, true) : ''}
@@ -599,7 +670,8 @@ async function mapInit() {
   requestAnimationFrame(() => { map?.invalidateSize(); setTimeout(paintLive, 350); });
   paintLive();
 }
-const dot = (cls, html = '') => L.divIcon({ className: '', iconSize: [26, 26], iconAnchor: [13, 13], html: `<div class="ride-pin ${cls}">${html}</div>` });
+const meIcon = () => L.divIcon({ className: '', iconSize: [22, 22], iconAnchor: [11, 11], html: '<div class="rv-me"></div>' });
+const pinIcon = (k) => L.divIcon({ className: 'rv-pin', iconSize: [34, 44], iconAnchor: [17, 42], html: pinSvg(k) });
 
 // ---------- routing ----------
 // With the pilot's own TomTom key (Settings → Ride): live traffic, straight
@@ -686,7 +758,8 @@ async function routeOptions(from, to, dep) {
 // A leg's options, fetched again when either end moved 300 m, it leaves 10
 // minutes earlier or later, or it's stale.
 async function leg(cur, from, to, maxAge, dep = 0) {
-  const k = `${onGoogle() ? 'g' : 'm'}|${to.lat.toFixed(4)},${to.lng.toFixed(4)}`;
+  const o = onceNow();      // another address is another trip, however near
+  const k = `${onGoogle() ? 'g' : 'm'}|${o ? `${o.lat},${o.lng}` : ''}|${to.lat.toFixed(4)},${to.lng.toFixed(4)}`;
   if (cur && cur.to === k && Date.now() - cur.at < maxAge && km(cur.from, from) < (onGoogle() ? 4 : 0.3) && Math.abs((cur.dep || 0) - dep) < 600000) return cur;
   try {
     const opts = await routeOptions(from, to, dep);
@@ -740,8 +813,7 @@ const linesKey = () => `${onward?.at || 0}|${onward?.sel || 0}|${route?.at || 0}
 // out even before the taxi shows, with up to three route options.
 function pickupPoint() {
   if (direction() === 'home') return T3;
-  const h = getHome();
-  return h ? { ...h, label: 'Home' } : me;
+  return place() || me;
 }
 let painting = false, again = false;
 async function paintLive() {
@@ -780,8 +852,8 @@ async function paintLive1() {
       if (!lyr[name]) lyr[name] = L.marker([p.lat, p.lng], { icon }).addTo(map);
       else if (!lyr[name].getLatLng().equals([p.lat, p.lng])) lyr[name].setLatLng([p.lat, p.lng]);
     };
-    const home = getHome();
-    set('me', me, dot('me'));
+    const pl = place(), way = direction();
+    set('me', me, meIcon());
     // The taxi: one marker that glides to each new position and turns to
     // its heading (a new icon each time would jump).
     if (pos) {
@@ -800,9 +872,11 @@ async function paintLive1() {
         d.textContent = away != null ? dist(away) : ''; d.hidden = away == null;
       }
     } else if (lyr.taxi) { cancelAnimationFrame(lyr.taxi.fcGlide?.raf); map.removeLayer(lyr.taxi); delete lyr.taxi; }
-    set('t3', T3, dot('dest', 'T3'));
-    set('elal', ELAL, dot('dest', 'LY'));
-    set('home', home, dot('home', '⌂'));
+    // Only the places of this ride.
+    set('t3', way === 'home' ? T3 : null, pinIcon('t3'));
+    set('elal', way === 'home' ? null : ELAL, pinIcon('elal'));
+    set('home', pl && !pl.once ? pl : null, pinIcon('home'));
+    set('once', pl?.once ? pl : null, pinIcon('once'));
     delete lyr.dest;
     // Lines: other options grey under, the chosen one blue, the taxi's way orange.
     try {
@@ -833,8 +907,8 @@ async function paintLive1() {
   }
 
   paintEmbed({ pos, pu, bFrom, ds, inCar });
-  const where = ds === ELAL ? 'El Al Bldg 1' : 'home';
-  const from = direction() === 'home' ? 'Terminal 3' : getHome() ? 'home' : 'here';
+  const where = ds === ELAL ? 'El Al Bldg 1' : place()?.once ? 'the address' : 'home';
+  const from = direction() === 'home' ? 'Terminal 3' : place()?.once ? 'the address' : getHome() ? 'home' : 'here';
   const now = Date.now();
   // Times with traffic: the taxi's way from now, the trip from when it starts.
   const startB = leaves || (inCar && onward ? onward.at : now);
@@ -851,7 +925,7 @@ async function paintLive1() {
   let html = '';
   if (eta) {
     const puCell = !inCar && rpu && rpu > now - 3 * 3600e3 ? cell(direction() === 'home' ? 'Pickup home' : 'Pickup', puLt(rpu), 'roster, Israel time', 'is-pu') : '';
-    if (!ds) html = `<div class="rv-sum-empty">Add your home address in Settings → Ride.</div>`;
+    if (!ds) html = `<div class="rv-sum-empty">Tap Change above for an address, or add your home in Settings → Ride.</div>`;
     else if (!bFrom) html = `${puCell ? `<div class="rv-cells">${puCell}</div>` : ''}<div class="rv-sum-empty">Waiting for your location…</div>`;
     else {
       const src = tB?.src === 'google' ? 'Google' : onGoogle() ? 'not Google' : 'Map';
@@ -877,7 +951,7 @@ async function paintLive1() {
   const ob = $('ride-opts');
   // On Google's map Google shows its own route choices: ours only on Map.
   if (ob) ob.innerHTML = opts.length && get(K.src, 'google') !== 'google' ? `
-    <div class="ride-lbl">${inCar ? 'Routes from here' : `Routes ${direction() === 'home' ? 'from Terminal 3 home' : `from ${from} to El Al Building 1`}`}</div>
+    <div class="ride-lbl">${inCar ? 'Routes from here' : `Routes ${direction() === 'home' ? `from Terminal 3 ${place()?.once ? 'to the address' : 'home'}` : `from ${from} to El Al Building 1`}`}</div>
     <div class="rv-opts">${opts.map((o, i) => `
       <button type="button" class="rv-opt${i === onward.sel ? ' is-on' : ''}" data-ride-opt="${i}">
         <span class="rv-opt-t">${mins(o.t)}${o.t === fastest ? '<em>Fastest</em>' : `<small>+${mins(o.t - fastest)}</small>`}</span>
@@ -986,13 +1060,13 @@ function paintGmap(show) {
   // One marker each for T3, LY and home, kept and moved: made anew on every
   // GPS fix, they blinked.
   const marks = gly.marks ||= {}, used = new Set();
-  const mark = (p, text, color) => {
+  const mark = (p, text) => {
     if (!p) return;
     used.add(text);
     const at = { lat: p.lat, lng: p.lng }, m = marks[text];
     if (m) { if (m.at.lat !== at.lat || m.at.lng !== at.lng) { m.at = at; m.mk.setPosition(at); } return; }
     marks[text] = { at, mk: new G.Marker({ position: at, map: gmap,
-      label: { text, color: '#fff', fontWeight: '700', fontSize: '11px' }, icon: { path: G.SymbolPath.CIRCLE, scale: 12, fillColor: color, fillOpacity: 1, strokeColor: '#fff', strokeWeight: 2 } }) };
+      icon: { url: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(pinSvg(text)), scaledSize: new G.Size(34, 44), anchor: new G.Point(17, 42) } }) };
   };
   if (gly.linesKey !== linesKey()) {
   gly.linesKey = linesKey();
@@ -1001,8 +1075,8 @@ function paintGmap(show) {
   if (onward) line(onward.opts[onward.sel].line, { strokeColor: '#1E6FD9', strokeWeight: 6, strokeOpacity: .9, zIndex: 2 });
   if (route && !riding) line(route.opts[0].line, { strokeColor: '#E8590C', strokeWeight: 5, strokeOpacity: .95, zIndex: 3 });
   }
-  if (!riding && pu) mark(pu, pu === T3 ? 'T3' : '⌂', pu === T3 ? '#1E6FD9' : '#34A853');
-  if (ds) mark(ds, ds === ELAL ? 'LY' : '⌂', ds === ELAL ? '#1E6FD9' : '#34A853');
+  if (!riding && pu) { if (pu !== me) mark(pu, pu === T3 ? 't3' : pu.once ? 'once' : 'home'); }
+  if (ds) mark(ds, ds === ELAL ? 'elal' : ds.once ? 'once' : 'home');
   for (const k of Object.keys(marks)) if (!used.has(k)) { marks[k].mk.setMap(null); delete marks[k]; }
   // Framed on what matters now: the taxi and where it's going; again only
   // when that changes, so your own zoom stays.
@@ -1025,6 +1099,7 @@ function wire() {
   $('ride-overlay')?.addEventListener('click', (e) => { if (e.target === e.currentTarget) close(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && isOpen()) poll(); });
   const body = $('ride-body');
+  body.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'ride-place-in') { e.preventDefault(); findPlace(); } });
   body.addEventListener('click', async (e) => {
     const t = e.target.closest('button, a');
     if (!t) return;
@@ -1034,6 +1109,17 @@ function wire() {
     if (t.dataset.rideDir) {
       put(K.dir, { v: t.dataset.rideDir, until: Date.now() + 2 * 3600e3 });
       route = null; onward = null; map && (map._fitted = false); embedKey = ''; paint(); return;
+    }
+    if (t.hasAttribute('data-ride-pl-edit')) { placeEdit = true; paintPlace(); return; }
+    if (t.hasAttribute('data-ride-pl-cancel')) { placeEdit = false; paintPlace(); return; }
+    if (t.hasAttribute('data-ride-pl-home')) { setOnce(null); return; }
+    if (t.hasAttribute('data-ride-pl-go')) { findPlace(); return; }
+    if (t.hasAttribute('data-ride-pl-here')) {
+      const msg = $('ride-place-msg');
+      msg.textContent = 'Getting your location…';
+      navigator.geolocation?.getCurrentPosition((g) => { if (placeEdit) setOnce({ lat: g.coords.latitude, lng: g.coords.longitude, label: `My location at ${hm(Date.now())}` }); },
+        () => { msg.textContent = 'Location not available — type the address instead.'; }, { enableHighAccuracy: true, timeout: 20000 });
+      return;
     }
     if (t.hasAttribute('data-ride-refresh')) {
       if (t.classList.contains('is-spin')) return;
