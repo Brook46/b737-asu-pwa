@@ -12,10 +12,10 @@
 // goes there): the link, the home address, and every driver met with the
 // pilot's stars, note, blacklist and the rides together.
 
-import { WORKER_BASE } from './proxy.js?v=454';
-import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=454';
-import { lt as puLt } from './pickup-alarm.js?v=454';
-import { tripRides, slotTime, driverText, matches } from './ride-trip.js?v=454';
+import { WORKER_BASE } from './proxy.js?v=455';
+import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=455';
+import { lt as puLt } from './pickup-alarm.js?v=455';
+import { tripRides, slotTime, driverText, matches } from './ride-trip.js?v=455';
 
 const K = { link: 'fc.ride.link', home: 'fc.ride.home', drivers: 'fc.ride.drivers', dir: 'fc.ride.dir', setup: 'fc.ride.setup', traffic: 'fc.ride.tomtom', src: 'fc.ride.src', once: 'fc.ride.once', gkey: 'fc.ride.gkey' };
 // To the airport the crew taxi drops you at El Al Building 1 (אל על מבנה 1,
@@ -190,6 +190,7 @@ let me = null;              // { lat, lng, acc, at }
 let watchId = null, pollTm = 0, routeAt = 0, routeFrom = null, route = null;
 let onward = null, spinUntil = 0;          // while waiting: your place → T3 / home, { s, km, at, to }
 let map = null, L = null, lyr = {};
+let together = {};          // you and the taxi: { meet, riding, seen }
 let inCar = false, wired = false, busy = false;
 
 export async function open(context = {}) {
@@ -254,7 +255,7 @@ function place() {
 }
 function setOnce(p) {
   put(K.once, p ? { lat: p.lat, lng: p.lng, label: p.label, dir: direction(), until: onceUntil(direction(), ctx) } : null);
-  placeEdit = false; inCar = false; route = null; onward = null; if (map) map._fitted = false; embedKey = '';
+  placeEdit = false; inCar = false; together = {}; route = null; onward = null; if (map) map._fitted = false; embedKey = '';
   paint();
   glanceCb?.(glance());
 }
@@ -334,7 +335,7 @@ async function fetchRide(link) {
     const r = await fetch(`${WORKER_BASE}/ride?u=${encodeURIComponent(link)}`, { cache: 'no-store' });
     last = await r.json();
     if (!r.ok) last = { error: last.error || `Error ${r.status}` };
-    else { if (trk0 && last.trk !== trk0) inCar = false; remember(last); }
+    else { if (trk0 && last.trk !== trk0) { inCar = false; together = {}; } remember(last); }
   } catch { last = { ...(last || {}), offline: true }; }
   busy = false;
 }
@@ -807,6 +808,22 @@ function glide(o, to, set) {
 // What the lines on a map were drawn from: drawn again only when it changes.
 const linesKey = () => `${onward?.at || 0}|${onward?.sel || 0}|${route?.at || 0}|${inCar}`;
 
+// In the taxi only once you and it have driven off together: both moved since
+// you met, still side by side. A taxi waiting at your door, or passing by,
+// isn't a ride — the ETA keeps counting from the pickup. It ends when the two
+// part, or when they haven't been seen together for 10 minutes.
+export function rideTogether(was, { me, pos, now = Date.now() }) {
+  const s = was || {}, fresh = me && now - (me.at || 0) < 60000;
+  const over = s.riding && now - (s.seen || 0) > 600000;
+  if (!pos || !fresh) return over ? {} : s;
+  const d = km(me, pos);
+  // The taxi's position comes up to 12 s late: at speed it trails behind you.
+  if (d > 0.6) return s.riding && d < 1.5 && !over ? s : {};
+  const meet = s.meet || { me: { lat: me.lat, lng: me.lng }, pos: { lat: pos.lat, lng: pos.lng } };
+  const riding = !!s.riding || (km(me, meet.me) > 0.3 && km(pos, meet.pos) > 0.2);
+  return { meet, riding, seen: now };
+}
+
 // ---------- live: markers, routes, ETA ----------
 // Two legs: A, the taxi to where you're picked up (home on the way out,
 // Terminal 3 on the way back), and B, the pickup to the destination, worked
@@ -825,19 +842,22 @@ async function paintLive() {
 async function paintLive1() {
   const pos = last?.pos?.trip && last.pos.lat ? { lat: last.pos.lat, lng: last.pos.lng } : null;
   const ds = dest();
-  if (pos && me && km(pos, me) < 0.15 && !inCar) { inCar = true; route = null; onward = null; if (map) map._fitted = false; }
+  together = rideTogether(together, { me, pos });
+  if (!!together.riding !== !!inCar) { inCar = !!together.riding; route = null; onward = null; if (map) map._fitted = false; }
   const pu = inCar ? null : pickupPoint();
   const bFrom = inCar ? (pos || me) : pu;
   const eta = $('ride-eta');
   // Routes (A every minute while the taxi moves, B every 5 min, or 1 min in the car).
-  route = !inCar && pos && pu ? await leg(route, pos, pu, onGoogle() ? 180000 : 60000) : null;
+  // At the door: no drive left to ask about (one-way streets make it minutes).
+  const here = !inCar && !!pos && !!pu && km(pos, pu) < 0.15;
+  route = !inCar && !here && pos && pu ? await leg(route, pos, pu, onGoogle() ? 180000 : 60000) : null;
   const A = route?.opts[0] || null, tA = timed(A, Date.now());
   // Counted from when it was asked: Google is asked every 3 min, not every look.
   if (tA) tA.t = Math.max(60, tA.t - (Date.now() - route.at) / 1000);
   // The roster's pickup for this direction (Israel time). The trip starts
   // at that pickup — or when the taxi gets there, if that's later.
   const rpu = direction() === 'home' ? ctx.pickupHome : ctx.pickup;
-  const pickAt = tA ? Date.now() + tA.t * 1000 : 0;
+  const pickAt = here ? Date.now() : tA ? Date.now() + tA.t * 1000 : 0;
   const plan = tripStart({ inCar, pickAt, roster: rpu, release: direction() === 'home' ? ctx.release : 0 });
   const leaves = plan.at;
   // Hours ahead the forecast hardly moves: asked less often.
@@ -933,11 +953,12 @@ async function paintLive1() {
       else if (puCell) html += `<div class="rv-cells">${puCell}</div>`;
       const away = pos ? taxiAway(pos) : null;
       const taxi = inCar ? `<b>In the taxi</b><span class="muted">${away != null ? `${dist(away)} to ${where}` : `on the way to ${where}`}</span>`
+        : here ? `<b>Taxi is here</b>${plan.by === 'roster' ? `<span class="muted">pickup ${hm(rpu)}</span>` : ''}`
         : tA ? `<b>Taxi at ${direction() === 'home' ? 'Terminal 3' : 'pickup'} ${hm(pickAt)}</b><span class="muted">in ${mins(tA.t)}${away != null ? ` · ${dist(away)} away` : ''}</span>`
         : last?.active && !pos ? `<b>Driver assigned</b><span class="muted">no position yet</span>`
         : `<b>Taxi not on the way yet</b>`;
       const on = !!last?.active;
-      if (tB && leaves > now + 15 * 60000 && plan.by !== 'taxi') {
+      if (tB && leaves > now + 60000 && plan.by !== 'taxi') {
         html += `<div class="rv-sum-note">${plan.by === 'roster' ? `For the ${hm(leaves)} pickup` : `If you leave at release, ${hm(leaves)}`}, with the traffic expected then. The map shows traffic now.</div>`;
       }
       html += `<div class="rv-sum-taxi"><span class="rv-sum-car">${taxiSvg(on)}${on ? `<b class="rv-taxi-n">${riders()}</b>` : ''}</span>${taxi}</div>`;
@@ -1160,7 +1181,7 @@ function wire() {
         if (!h) { msg.textContent = 'Address not found — try "street number, city", or use where you are now.'; return; }
         setHome(h);
       }
-      setLink(v); put(K.setup, true); last = null; inCar = false; route = null; view = 'now';
+      setLink(v); put(K.setup, true); last = null; inCar = false; together = {}; route = null; view = 'now';
       paint(); poll(); return;
     }
     const all = drivers();
