@@ -1222,6 +1222,9 @@ test('notams: the closed runway comes first and reads the right way round', asyn
   const thes = nb.briefs([gp, vor, night], T, 3600e3, null, T);
   assert.deepEqual(thes.map(l => l.text), ['RWY 16/34 closed', 'VOR/DME FSK U/S']);
   assert.equal(thes[0].tag, 'Later');
+  assert.equal(thes[0].sev, 'r');                                      // v450: red, though not at your time
+  assert.deepEqual(nb.nearClosures([gp, night, night], T, T).map(x => [x.rwys, x.how, x.when]), [[['16/34'], 'full', '21:00 – 28.12 04:00']]);
+  assert.deepEqual(nb.nearClosures([night], T + 10 * 3600e3, T), []);  // in force then: the normal closure
   assert.deepEqual(ri.notamFlags([night], T).rwyClosed, []);            // shown, not rated
   assert.deepEqual(ri.notamFlags([night], T + 10 * 3600e3).rwyClosed, ['16/34']);
 

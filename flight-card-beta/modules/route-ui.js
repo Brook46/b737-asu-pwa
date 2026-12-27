@@ -8,16 +8,16 @@
 // before departure until arrival (autoUpdate, called on the app's 10-minute
 // tick) — so whatever was last fetched is on the device for the flight.
 
-import * as storage from './storage.js?v=449';
-import * as ri from './route-info.js?v=449';
-import { legTs, nearestHm, legPlanActual } from './dates.js?v=449';
-import * as wxm from './wx.js?v=449';
-import * as nb from './notam-brief.js?v=449';
-import { toast, showOverlay, hideOverlay, raiseOverlay } from './ui.js?v=449';
-import * as plan from './plan-route.js?v=449';
-import * as ely from './ely-traffic.js?v=449';
-import * as al from './altn.js?v=449';
-import * as spoof from './spoof.js?v=449';
+import * as storage from './storage.js?v=450';
+import * as ri from './route-info.js?v=450';
+import { legTs, nearestHm, legPlanActual } from './dates.js?v=450';
+import * as wxm from './wx.js?v=450';
+import * as nb from './notam-brief.js?v=450';
+import { toast, showOverlay, hideOverlay, raiseOverlay } from './ui.js?v=450';
+import * as plan from './plan-route.js?v=450';
+import * as ely from './ely-traffic.js?v=450';
+import * as al from './altn.js?v=450';
+import * as spoof from './spoof.js?v=450';
 
 const FRESH_MS = 15 * 60 * 1000;
 const H = 3600000;
@@ -113,7 +113,7 @@ let avoidMod = null;
 const avoidMemo = new Map();
 async function avoidFor(a, b, keep) {
   try {
-    avoidMod ||= await import('./avoid.js?v=449');
+    avoidMod ||= await import('./avoid.js?v=450');
     const k = `${a.lat.toFixed(2)},${a.lon.toFixed(2)}>${b.lat.toFixed(2)},${b.lon.toFixed(2)}`;
     if (avoidMemo.has(k)) return avoidMemo.get(k);
     const r = avoidMod.avoidRoute(a, b);
@@ -1064,7 +1064,9 @@ function runwayDiagram(c) {
   const sc = (DW - 2 * PAD) / span;
   const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
   const P = ([x, y]) => [DW / 2 + (x - cx) * sc, Hh / 2 - (y - cy) * sc];
-  const closed = new Set((c.r.flags && c.r.flags.rwyClosed) || []);
+  const closed = new Set((c.r.flags && c.r.flags.rwyClosed) || []), noLdg = new Set((c.r.flags && c.r.flags.noLdg) || []);
+  // Closed, but not at your time: red all the same, with the hours on it.
+  const later = nb.nearClosures(c.notams, c.eta);
   const bestEnd = c.r.xw ? c.r.xw.rwy : null;
   const fmt = (n) => Math.round(n).toLocaleString('en-US');
   const strips = [], labels = [], endLabels = [];
@@ -1075,7 +1077,11 @@ function runwayDiagram(c) {
     const u = [(p2[0] - p1[0]) / len, (p2[1] - p1[1]) / len], n = [-u[1], u[0]];
     const hw = Math.max(3, Math.min(7, (r[2] || 148) * FT * sc / 2));
     const ends = String(r[0]).split('/');
-    const isClosed = closed.has(r[0]) || ends.some(e => closed.has(e));
+    const has = (set) => set.has(r[0]) || ends.some(e => set.has(e));
+    const isShut = has(closed);
+    const lt = isShut ? null : later.find(x => x.how === 'ad' || x.rwys.some(d => d.split('/').some(e => ends.includes(e))));
+    const isClosed = isShut || !!lt;
+    const shutTxt = { ldg: 'NO LANDING', tkof: 'NO TAKEOFF' }[lt ? lt.how : has(noLdg) ? 'ldg' : ''] || 'CLOSED';
     const cls = isClosed ? 'rd-closed' : r[1] < 5500 ? 'rd-short' : 'rd-rwy';
     const q = (pt, k) => `${(pt[0] + n[0] * k).toFixed(1)},${(pt[1] + n[1] * k).toFixed(1)}`;
     strips.push(`<polygon points="${q(p1, hw)} ${q(p2, hw)} ${q(p2, -hw)} ${q(p1, -hw)}" class="${cls}"/>`);
@@ -1089,8 +1095,13 @@ function runwayDiagram(c) {
       strips.push(`<line x1="${(t[0] + n[0] * (hw + 2)).toFixed(1)}" y1="${(t[1] + n[1] * (hw + 2)).toFixed(1)}" x2="${(t[0] - n[0] * (hw + 2)).toFixed(1)}" y2="${(t[1] - n[1] * (hw + 2)).toFixed(1)}" class="rd-dthr"/>`);
     }
     if (isClosed) {
-      const m = [(p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2];
-      labels.push(`<text x="${m[0].toFixed(1)}" y="${m[1].toFixed(1)}" class="rd-clsd" transform="rotate(${upright(Math.atan2(u[1], u[0]) * 180 / Math.PI).toFixed(1)} ${m[0].toFixed(1)} ${m[1].toFixed(1)})">CLOSED</text>`);
+      // On the stretch furthest from any other runway (they often cross).
+      const at = (f) => [p1[0] + (p2[0] - p1[0]) * f, p1[1] + (p2[1] - p1[1]) * f];
+      const clear = (q) => Math.min(99, ...geo.filter((_, k) => segs[k].r !== r).map(([s1, s2]) => {
+        const dx = s2[0] - s1[0], dy = s2[1] - s1[1], t = Math.max(0, Math.min(1, ((q[0] - s1[0]) * dx + (q[1] - s1[1]) * dy) / (dx * dx + dy * dy || 1)));
+        return Math.hypot(q[0] - s1[0] - t * dx, q[1] - s1[1] - t * dy); }));
+      const m = [0.5, 0.3, 0.7].map(at).reduce((b, q) => clear(q) > clear(b) + 8 ? q : b);
+      labels.push(`<text x="${m[0].toFixed(1)}" y="${m[1].toFixed(1)}" class="rd-clsd${lt ? ' is-later' : ''}" transform="rotate(${upright(Math.atan2(u[1], u[0]) * 180 / Math.PI).toFixed(1)} ${m[0].toFixed(1)} ${m[1].toFixed(1)})">${shutTxt}${lt ? `<tspan class="rd-clsd-t" x="${m[0].toFixed(1)}" dy="${(hw + 9).toFixed(1)}">${esc(lt.when)}</tspan>` : ''}</text>`);
     }
     // Runway ends are labelled after all strips are known (below), so the
     // labels can be placed clear of each other — Ben Gurion's 26 and 21
@@ -1146,8 +1157,7 @@ function runwayDiagram(c) {
 // The big NOTAM items, as red tags under the diagram: aerodrome closed,
 // runways closed, ILS / LOC / GP out. Everything else stays in the list.
 function bigNotamTags(c) {
-  const tags = notamTagList(c.r.flags);
-  // (A closure outside your time isn't here: it leads the NOTAM lines.)
+  const tags = [...notamTagList(c.r.flags), ...nb.nearClosures(c.notams, c.eta).map(x => `${x.text.replace(/closed.*/, s => s.toUpperCase())} ${x.when}`)];
   return tags.length ? `<div class="rd-tags">${tags.map(t => `<span class="rd-tag">⛔ ${esc(t)}</span>`).join('')}</div>` : '';
 }
 function notamTagList(f) {
@@ -1176,7 +1186,7 @@ export async function notamsFor(leg, code, ts = Date.now()) {
   const tags = notamTagList(ri.notamFlags(n, ts));
   const nowTags = Math.abs(ts - Date.now()) > 3600e3 ? notamTagList(ri.notamFlags(n, Date.now())).filter(t => !tags.includes(t)) : [];
   // Closures within a day of your time there, with their hours.
-  const near = [...new Set(n.map(x => { const b = nb.nearClosure(x, ts); return b && !/^Now/.test(b.tag) ? `${b.text} ${nb.validity(x)}` : ''; }).filter(Boolean))];
+  const near = nb.nearClosures(n, ts).filter(x => !/^Now/.test(x.tag)).map(x => `${x.text} ${x.when}`);
   // Each NOTAM's id and one-line summary, for "new since you last looked".
   const list = n.map(x => ({ id: x.id || String(x.text || '').slice(0, 40), line: (nb.bottomLine(x) || {}).text || String(x.text || '').slice(0, 70) }));
   return { icao: ap.icao, count: n.length, tags, nowTags, near, at: c.notamsAt || c.at, list };
@@ -1437,7 +1447,7 @@ export function ntBriefHtml(lines, ts) {
     const keys = l.items.map(i => atisRefKey(i.kind, i.ref)).join(' ');
     const when = l.count === 1 ? nb.validity(l.n) : '';
     const full = l.ns.map(n => `<div class="ntb-n"><div class="ntb-nm">${esc([n.id, nb.validity(n)].filter(Boolean).join(' · '))}</div>${esc(n.text)}${plainBtn({ nt: [n] })}</div>`).join('');
-    return `<details class="ntb ntb-${l.sev}"${keys && !l.off ? ` data-ntb-refs="${esc(keys)}"` : ''}><summary><i></i><span class="ntb-x">${l.off ? `<b class="ntb-offtag">${esc(l.tag || 'Not at your time')}</b> ` : ''}${esc(l.text)}${l.count > 1 ? ` <small>×${l.count}</small>` : ''}${l.where ? ` <small>· ${esc(l.where)}</small>` : ''}${l.incl ? ` <small>· incl. ${esc(l.incl.join(', '))}</small>` : ''}</span>${when ? `<span class="ntb-t">${esc(when)}</span>` : ''}</summary>${full}</details>`;
+    return `<details class="ntb ntb-${l.sev}"${keys && (!l.off || l.closes) ? ` data-ntb-refs="${esc(keys)}"` : ''}><summary><i></i><span class="ntb-x">${l.off ? `<b class="ntb-offtag">${esc(l.tag || 'Not at your time')}</b> ` : ''}${esc(l.text)}${l.count > 1 ? ` <small>×${l.count}</small>` : ''}${l.where ? ` <small>· ${esc(l.where)}</small>` : ''}${l.incl ? ` <small>· incl. ${esc(l.incl.join(', '))}</small>` : ''}</span>${when ? `<span class="ntb-t">${esc(when)}</span>` : ''}</summary>${full}</details>`;
   }).join('')}${lines.length > 1 ? '<button type="button" class="ntb-all" data-ntb-all>Open all</button>' : ''}</div>`;
 }
 function dayHm(ms) {
@@ -1758,7 +1768,7 @@ async function saveDiagrams(leg) {
   if (contextFor(leg, legTs(leg.dep_date, leg.dep_time, leg.dep_year)) !== 'plan') return;
   diagramsBusy = true;
   try {
-    const ad = await import('./atis-diagram.js?v=449');
+    const ad = await import('./atis-diagram.js?v=450');
     for (const ap of await endAirports(leg)) {
       if (ad.hasGeo(ap.icao)) continue;
       await ad.airportGeo(ap.icao, ap.lat, ap.lon).catch(() => null);
@@ -1784,7 +1794,7 @@ export async function readiness(leg) {
   }
   let noMap = [];
   try {
-    const ad = await import('./atis-diagram.js?v=449');
+    const ad = await import('./atis-diagram.js?v=450');
     noMap = (await endAirports(leg)).filter(ap => !ad.hasGeo(ap.icao)).map(ap => ap.icao);
   } catch {}
   return {
@@ -1860,7 +1870,7 @@ export async function glance(leg) {
     if (r.wind) { const sb = ri.speedBand(r.wind.wspd, r.wind.wgst); if (sb) { issues.push(`wind ${Math.max(r.wind.wspd || 0, r.wind.wgst || 0)} kt`); bump('r'); } }
     let red = 0;
     if (notams) {
-      const lines = nb.briefs(notams, eta, 3600e3).filter(l => l.sev === 'r');
+      const lines = nb.briefs(notams, eta, 3600e3).filter(l => l.sev === 'r' && !l.off);
       red = lines.length;
       const said = (t) => issues.some(x => x.toLowerCase().replace(/ by notam$/, '') === String(t).toLowerCase());
       if (red === 1 && !said(lines[0].text)) issues.push(lines[0].text);
@@ -2389,7 +2399,7 @@ async function paintCpdlc(g) {
   const el = $('ri-cpdlc');
   if (!el) return;
   if (!state) { el.hidden = true; return; }
-  try { cpdlcMod ||= await import('./cpdlc.js?v=449'); } catch { el.hidden = true; return; }
+  try { cpdlcMod ||= await import('./cpdlc.js?v=450'); } catch { el.hidden = true; return; }
   const m = state.model, B = m.B;
   const air = !!(g && g.airborne);
   const tag = (id) => {
@@ -2473,7 +2483,7 @@ function spoofStatus(m, g, now = Date.now()) {
 async function paintSpoof(g) {
   const el = $('ri-spoof');
   if (!el || !state) return;
-  try { cpdlcMod ||= await import('./cpdlc.js?v=449'); } catch { return; }
+  try { cpdlcMod ||= await import('./cpdlc.js?v=450'); } catch { return; }
   const m = state.model, r = spoofStatus(m, g);
   let html = '', cls = '';
   if (r && r.st) {
@@ -2509,7 +2519,7 @@ async function paintSpoof(g) {
 // screen, or null when it isn't flying or no FIR is listed.
 export async function spoofNow(leg, g) {
   if (!spoof.active().length || !leg || !leg.dep || !leg.arr || !legIsNow(leg)) return null;
-  try { cpdlcMod ||= await import('./cpdlc.js?v=449'); } catch { return null; }
+  try { cpdlcMod ||= await import('./cpdlc.js?v=450'); } catch { return null; }
   // With Route info open its own GPS fix is the fresher one.
   if (gpsFix && Date.now() - gpsFix.at < 90000) g = gpsFix;
   const r = spoofStatus(await nearModel(leg), g);

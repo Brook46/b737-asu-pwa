@@ -173,6 +173,19 @@ export function validity(n, now = Date.now()) {
   return n.sched ? `${s} · ${String(n.sched).trim()}` : s;
 }
 
+// The closures that aren't at your time, one per runway, for the drawings and
+// the tags: { rwys, how, when: '21:00 – 28.12 04:00', text }.
+export function nearClosures(notams, ts, now = Date.now()) {
+  const seen = new Set(), out = [];
+  for (const n of notams || []) {
+    const b = nearClosure(n, ts, 3600e3, now), when = b && validity(n, now);
+    if (!b || seen.has(b.text + when)) continue;
+    seen.add(b.text + when);
+    out.push({ rwys: b.rwys || [], how: b.closes, when, text: b.text, tag: b.tag });
+  }
+  return out;
+}
+
 // ---------- Schedule (Item D) ----------
 // A NOTAM valid "03.11 08:30 – 29.12 10:30" with Item D "EVERY TUE 0830-1030"
 // is in force two hours a week, not eight weeks straight (LROP's two runway
@@ -315,7 +328,7 @@ export function nearClosure(n, ts, win = 3600e3, now = Date.now()) {
   const other = Math.abs(ts - now) > win;
   const tag = other && inForce(n, now) ? 'Now · not at your time' : !other ? 'Later'
     : inForce(n, ts + win, ts + DAY) ? 'After your time' : 'Before your time';
-  return { ...b, sev: 'o', off: true, tag };
+  return { ...b, sev: 'r', off: true, tag };
 }
 // `arp` ({ lat, lon }): positions in a NOTAM become diagram points (and an
 // area when it gives three or more), and the line says where from the field.
