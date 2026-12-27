@@ -12,10 +12,10 @@
 // goes there): the link, the home address, and every driver met with the
 // pilot's stars, note, blacklist and the rides together.
 
-import { WORKER_BASE } from './proxy.js?v=455';
-import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=455';
-import { lt as puLt } from './pickup-alarm.js?v=455';
-import { tripRides, slotTime, driverText, matches } from './ride-trip.js?v=455';
+import { WORKER_BASE } from './proxy.js?v=456';
+import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=456';
+import { lt as puLt } from './pickup-alarm.js?v=456';
+import { tripRides, slotTime, driverText, matches } from './ride-trip.js?v=456';
 
 const K = { link: 'fc.ride.link', home: 'fc.ride.home', drivers: 'fc.ride.drivers', dir: 'fc.ride.dir', setup: 'fc.ride.setup', traffic: 'fc.ride.tomtom', src: 'fc.ride.src', once: 'fc.ride.once', gkey: 'fc.ride.gkey' };
 // To the airport the crew taxi drops you at El Al Building 1 (אל על מבנה 1,
@@ -65,6 +65,8 @@ const riders = () => ridersOf(last);
 // The taxi's distance to the address: where it picks you up, or where it's
 // taking you once you're in it.
 const awayPoint = () => inCar ? dest() : pickupPoint();
+// Its label: at your door it reads "Here", until you've driven off in it.
+export const awayText = (k, riding) => k == null ? '' : !riding && k < 0.15 ? 'Here' : dist(k);
 const taxiAway = (pos) => { const to = awayPoint(); return pos && to ? km(pos, to) : null; };
 const awayName = () => { const p = awayPoint(); return p === ELAL ? 'El Al' : p === T3 ? 'Terminal 3' : p && p === me ? 'you' : onceNow() ? 'the address' : 'home'; };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -335,7 +337,7 @@ async function fetchRide(link) {
     const r = await fetch(`${WORKER_BASE}/ride?u=${encodeURIComponent(link)}`, { cache: 'no-store' });
     last = await r.json();
     if (!r.ok) last = { error: last.error || `Error ${r.status}` };
-    else { if (trk0 && last.trk !== trk0) { inCar = false; together = {}; } remember(last); }
+    else { if (trk0 && last.trk !== trk0) { inCar = false; together = {}; atDoor = false; } remember(last); }
   } catch { last = { ...(last || {}), offline: true }; }
   busy = false;
 }
@@ -350,8 +352,30 @@ let glanceCb = null, glanceCtx = null, glanceTm = 0;
 export function glance() {
   const on = !!last?.active && !last?.error;
   const pos = last?.pos?.trip && last.pos.lat ? last.pos : null;
-  const away = pos ? taxiAway(pos) : null;
-  return { on, riders: on ? riders() : 0, away: away != null ? dist(away) : '', svg: taxiSvg(on) };
+  let away = pos ? taxiAway(pos) : null;
+  if (pos && !inCar && away < 0.15) atDoor = true;
+  // It was at the door and drove away, and there's no GPS to tell whether
+  // you're in it: no number rather than a wrong one.
+  if (atDoor && !inCar && away > 0.6 && !(me && Date.now() - me.at < 60000)) away = null;
+  return { on, riders: on ? riders() : 0, away: awayText(away, inCar), svg: taxiSvg(on) };
+}
+let atDoor = false;
+// With the window closed nothing follows your GPS: while a taxi is moving,
+// one look per check, only where you've already allowed it (never a prompt).
+async function lookOnce() {
+  try {
+    if ((await navigator.permissions.query({ name: 'geolocation' })).state !== 'granted') return;
+    await new Promise((ok) => navigator.geolocation.getCurrentPosition((p) => {
+      me = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy, at: Date.now() }; ok();
+    }, ok, { enableHighAccuracy: true, maximumAge: 10000, timeout: 8000 }));
+  } catch {}
+}
+// Are you in the taxi? Asked the same way by the window and the button.
+function seeRide(pos) {
+  together = rideTogether(together, { me, pos });
+  const was = !!inCar;
+  inCar = !!together.riding;
+  return was !== inCar;
 }
 export function startGlance(ctxFn, cb) {
   glanceCtx = ctxFn; glanceCb = cb;
@@ -368,6 +392,9 @@ async function glanceTick() {
   if (!isOpen() && !document.hidden && !busy) {
     ctx = { ...c };
     await fetchRide(getLink());
+    const pos = last?.pos?.trip && last.pos.lat ? last.pos : null;
+    if (pos) await lookOnce();
+    if (!isOpen()) seeRide(pos);
   }
   glanceCb?.(glance());
   const live = last?.pos?.trip && last.pos.lat;
@@ -842,8 +869,7 @@ async function paintLive() {
 async function paintLive1() {
   const pos = last?.pos?.trip && last.pos.lat ? { lat: last.pos.lat, lng: last.pos.lng } : null;
   const ds = dest();
-  together = rideTogether(together, { me, pos });
-  if (!!together.riding !== !!inCar) { inCar = !!together.riding; route = null; onward = null; if (map) map._fitted = false; }
+  if (seeRide(pos)) { route = null; onward = null; if (map) map._fitted = false; }
   const pu = inCar ? null : pickupPoint();
   const bFrom = inCar ? (pos || me) : pu;
   const eta = $('ride-eta');
@@ -889,7 +915,7 @@ async function paintLive1() {
         rot.style.transform = `rotate(${last?.pos?.dir || 0}deg)`;
         const n = el.querySelector('.rv-taxi-n'), d = el.querySelector('.rv-taxi-d'), away = taxiAway(pos);
         n.textContent = on ? riders() : ''; n.hidden = !on;
-        d.textContent = away != null ? dist(away) : ''; d.hidden = away == null;
+        d.textContent = awayText(away, inCar); d.hidden = away == null;
       }
     } else if (lyr.taxi) { cancelAnimationFrame(lyr.taxi.fcGlide?.raf); map.removeLayer(lyr.taxi); delete lyr.taxi; }
     // Only the places of this ride.
@@ -1049,7 +1075,7 @@ function taxiOverlay(G) {
     rot.style.transform = `rotate(${o.dir || 0}deg)`;
     o.el.querySelector('.rv-taxi-n').textContent = riders();
     const d = o.el.querySelector('.rv-taxi-d'), a = taxiAway(o.at);
-    d.textContent = a != null ? dist(a) : ''; d.hidden = a == null;
+    d.textContent = awayText(a, inCar); d.hidden = a == null;
   };
   o.onRemove = () => { cancelAnimationFrame(o.gl.raf); o.el?.remove(); o.el = null; };
   // Google also calls draw() on every zoom and drag: it always puts the taxi

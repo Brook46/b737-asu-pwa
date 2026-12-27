@@ -1346,3 +1346,14 @@ test('ride: in the taxi only once it drives off with you', async () => {
   assert.ok(!rideTogether(s, { me: at(1, t), pos: at(4, 0), now: t }).riding);           // it drove on
   assert.ok(!rideTogether({}, { me: at(0, T - 3e5), pos: at(0, 0), now: T }).riding);
 });
+
+// v456 — the taxi at the door, not yet boarded, showed the 15 km to the
+// destination: "Here" until you drive off in it.
+test('ride: the taxi at the door reads Here', async () => {
+  const { awayText } = await import(M + 'ride.js');
+  assert.equal(awayText(0.04, false), 'Here');
+  assert.equal(awayText(0.3, false), '300 m');
+  assert.equal(awayText(15.2, true), '15 km');
+  assert.equal(awayText(0.1, true), '100 m');
+  assert.equal(awayText(null, false), '');
+});
