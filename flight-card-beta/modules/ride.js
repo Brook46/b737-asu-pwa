@@ -12,10 +12,10 @@
 // goes there): the link, the home address, and every driver met with the
 // pilot's stars, note, blacklist and the rides together.
 
-import { WORKER_BASE } from './proxy.js?v=450';
-import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=450';
-import { lt as puLt } from './pickup-alarm.js?v=450';
-import { tripRides, slotTime, driverText, matches } from './ride-trip.js?v=450';
+import { WORKER_BASE } from './proxy.js?v=451';
+import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=451';
+import { lt as puLt } from './pickup-alarm.js?v=451';
+import { tripRides, slotTime, driverText, matches } from './ride-trip.js?v=451';
 
 const K = { link: 'fc.ride.link', home: 'fc.ride.home', drivers: 'fc.ride.drivers', dir: 'fc.ride.dir', setup: 'fc.ride.setup', traffic: 'fc.ride.tomtom', src: 'fc.ride.src', gkey: 'fc.ride.gkey' };
 // To the airport the crew taxi drops you at El Al Building 1 (אל על מבנה 1,
@@ -696,9 +696,23 @@ async function leg(cur, from, to, maxAge, dep = 0) {
     const opts = await routeOptions(from, to, dep);
     if (opts.length) return { opts: opts.sort((x, y) => x.s - y.s), at: Date.now(), from, to: k, dep, sel: cur?.to === k ? Math.min(cur.sel || 0, opts.length - 1) : 0 };
   } catch {}
-  return cur && cur.to === k ? cur : null;
+  // Offline: the last answer, but never one for another departure time.
+  return cur && cur.to === k && Math.abs((cur.dep || 0) - dep) < 600000 ? cur : null;
 }
 let trafficErr = null;
+// When the trip starts, and so the time Google is asked about and the ETA is
+// counted from: the roster's pickup (or the taxi's arrival, if later — a taxi
+// that's early, or still on another job, waits for the pickup), the release
+// when the way home has no pickup in the roster, else now (at: 0).
+export function tripStart({ inCar = false, pickAt = 0, roster = 0, release = 0, now = Date.now() }) {
+  const ahead = (t) => t > now && t < now + 6.9 * 86400e3 ? t : 0;      // Google is asked up to a week ahead
+  if (inCar) return { at: 0, by: 'now' };
+  const p = ahead(roster), taxi = pickAt ? pickAt + 120000 : 0;
+  if (p && p >= taxi) return { at: p, by: 'roster' };
+  if (taxi) return { at: taxi, by: 'taxi' };
+  const rel = roster > now - 3 * 3600e3 && roster ? 0 : ahead(release);
+  return rel ? { at: rel, by: 'release' } : { at: 0, by: 'now' };
+}
 
 // ---------- live: markers, routes, ETA ----------
 // Two legs: A, the taxi to where you're picked up (home on the way out,
@@ -729,12 +743,14 @@ async function paintLive1() {
   // Counted from when it was asked: Google is asked every 3 min, not every look.
   if (tA) tA.t = Math.max(60, tA.t - (Date.now() - route.at) / 1000);
   // The roster's pickup for this direction (Israel time). The trip starts
-  // when the taxi gets there, else at that pickup, else now.
+  // at that pickup — or when the taxi gets there, if that's later.
   const rpu = direction() === 'home' ? ctx.pickupHome : ctx.pickup;
   const pickAt = tA ? Date.now() + tA.t * 1000 : 0;
-  const atRoster = !inCar && !tA && rpu > Date.now() && rpu < Date.now() + 18 * 3600e3;
-  const leaves = inCar ? 0 : tA ? pickAt + 120000 : atRoster ? rpu : 0;
-  onward = bFrom && ds ? await leg(onward, bFrom, ds, onGoogle() ? (inCar ? 180000 : 600000) : inCar ? 60000 : 300000, leaves) : null;
+  const plan = tripStart({ inCar, pickAt, roster: rpu, release: direction() === 'home' ? ctx.release : 0 });
+  const leaves = plan.at;
+  // Hours ahead the forecast hardly moves: asked less often.
+  const far = leaves > Date.now() + 2 * 3600e3;
+  onward = bFrom && ds ? await leg(onward, bFrom, ds, far ? 1800000 : onGoogle() ? (inCar ? 180000 : 600000) : inCar ? 60000 : 300000, leaves) : null;
   const B = onward ? onward.opts[onward.sel] : null;
 
   if (map && L) {
@@ -824,6 +840,9 @@ async function paintLive1() {
         : last?.active && !pos ? `<b>Driver assigned</b><span class="muted">no position yet</span>`
         : `<b>Taxi not on the way yet</b>`;
       const on = !!last?.active;
+      if (tB && leaves > now + 15 * 60000 && plan.by !== 'taxi') {
+        html += `<div class="rv-sum-note">${plan.by === 'roster' ? `For the ${hm(leaves)} pickup` : `If you leave at release, ${hm(leaves)}`}, with the traffic expected then. The map shows traffic now.</div>`;
+      }
       html += `<div class="rv-sum-taxi"><span class="rv-sum-car">${taxiSvg(on)}${on ? `<b class="rv-taxi-n">${riders()}</b>` : ''}</span>${taxi}</div>`;
       if (onGoogle() && trafficErr === 'daily limit reached') html += `<div class="rv-eta-warn">Google's daily limit is reached — usual traffic until tomorrow</div>`;
       else if ((onGoogle() || trafficKey()) && trafficErr && !(tB?.kind === 'live')) html += `<div class="rv-eta-warn">${onGoogle() ? 'Google' : 'Live traffic'} didn't answer (${esc(String(trafficErr))}) — usual traffic for the hour</div>`;

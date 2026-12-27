@@ -7,6 +7,13 @@
 
 export const TOURS = [
   {
+    id: 'ride-pu-1',
+    steps: [
+      { sel: '.tabbar [data-tb="ride"]', title: 'ETA for your pickup time',
+        text: 'Open Ride in the morning for a 17:05 pickup, and the ETA and drive are for leaving at 17:05, with the traffic Google expects then.' },
+    ],
+  },
+  {
     id: 'plain-1',
     steps: [
       { sel: '#before-wx .plain-btn', title: 'Weather in plain words',

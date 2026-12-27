@@ -1272,3 +1272,20 @@ test('wind: strong and gusty winds have a colour', async () => {
   assert.match(c.taf, /wx-o">02030G42KT/);
   assert.doesNotMatch(c.taf, /">36018KT/);
 });
+
+// v451 — the ride's ETA is for the pickup, not for now: also a day ahead, and
+// also when a taxi already shows a position long before the pickup.
+test('ride: the trip starts at the pickup', async () => {
+  const { tripStart } = await import(M + 'ride.js');
+  const now = Date.parse('2026-12-27T07:00:00Z'), H = 3600e3, pu = Date.parse('2026-12-27T15:05:00Z');
+  const s = (o) => { const r = tripStart({ now, ...o }); return [r.at, r.by]; };
+  assert.deepEqual(s({ roster: pu }), [pu, 'roster']);
+  assert.deepEqual(s({ roster: pu + 48 * H }), [pu + 48 * H, 'roster']);
+  assert.deepEqual(s({ roster: pu, pickAt: now + 600000 }), [pu, 'roster']);              // early taxi waits
+  assert.deepEqual(s({ roster: pu, pickAt: pu + 600000 }), [pu + 720000, 'taxi']);        // late taxi
+  assert.deepEqual(s({ roster: now - 600000, pickAt: now + 300000 }), [now + 420000, 'taxi']);
+  assert.deepEqual(s({ roster: now - 600000, release: now + H }), [0, 'now']);
+  assert.deepEqual(s({ release: pu }), [pu, 'release']);
+  assert.deepEqual(s({ inCar: true, roster: pu }), [0, 'now']);
+  assert.deepEqual(s({}), [0, 'now']);
+});
