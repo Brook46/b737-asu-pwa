@@ -1357,3 +1357,12 @@ test('ride: the taxi at the door reads Here', async () => {
   assert.equal(awayText(0.1, true), '100 m');
   assert.equal(awayText(null, false), '');
 });
+
+// v457 — the Ride card's margin is to the departure, not the report.
+test('ride: the ETA margin is to the STD', async () => {
+  const { toDeparture } = await import(M + 'ride.js');
+  const H = 3600e3, std = Date.UTC(2026, 11, 28, 16, 0), rep = std - H;
+  assert.deepEqual(toDeparture(std - 1.75 * H, std, rep), { min: 105, warn: false });
+  assert.deepEqual(toDeparture(std - 70 * 60e3, std, rep), { min: 70, warn: true });
+  assert.deepEqual(toDeparture(std + 5 * 60e3, std, rep), { min: -5, warn: true });
+});
