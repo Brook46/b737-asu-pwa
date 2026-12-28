@@ -1394,3 +1394,30 @@ test('takeoff picture: a picture with no takeoff page fills in no takeoff number
   const app = readFileSync(new URL('../flight-card-pwa/app.js', import.meta.url), 'utf8');
   assert.match(app, /if \(picture\) for \(const k of headline\) if \(k !== 'ctot'\) delete parsed\[k\]/);
 });
+
+// v459 — in the taxi the map zoomed right in on it: it frames you, the taxi
+// and the destination, and never two points side by side.
+test('ride map: in the taxi, you and the destination are in the frame', async () => {
+  const { framePts } = await import(M + 'ride.js');
+  const home = { lat: 32.08, lng: 34.78 }, taxi = { lat: 32.0801, lng: 34.7801 }, ly = { lat: 31.992, lng: 34.894 };
+  const has = (l, p) => l.some(q => q.lat === p.lat && q.lng === p.lng);
+  const ride = framePts({ me: home, pos: taxi, pu: null, from: taxi, ds: ly, whole: true });
+  assert.ok(has(ride, home) && has(ride, taxi) && has(ride, ly));
+  const come = framePts({ me: home, pos: { lat: 32.1, lng: 34.8 }, pu: home, ds: ly, whole: false });
+  assert.ok(has(come, home) && !has(come, ly));
+  const tight = framePts({ me: home, pos: taxi, pu: home, ds: ly, whole: false }).map(p => p.lat);
+  assert.ok(Math.max(...tight) - Math.min(...tight) > 0.009);
+  assert.deepEqual(framePts({ whole: true }), []);
+});
+
+// v459 — on the motorway the taxi's late position is far behind yours; that
+// is still one car. A taxi that leaves without you still isn't.
+test('ride: a taxi trailing by its own delay is the one you are in', async () => {
+  const { rideTogether } = await import(M + 'ride.js');
+  const T = 1.8e12, at = (k, t) => ({ lat: 32 + k / 111.2, lng: 34.8, at: t });
+  const run = (withMe) => { let s = {}, trail = []; for (let i = 0; i < 20; i++) {
+    const now = T + i * 12e3, me = at(withMe ? i * 0.36 : 0, now); trail = [...trail, me].filter(p => now - p.at < 60000);   // 108 km/h
+    s = rideTogether(s, { me, pos: at(Math.max(0, i - 2) * 0.36, 0), trail, now }); } return !!s.riding; };
+  assert.equal(run(true), true);
+  assert.equal(run(false), false);
+});

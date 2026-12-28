@@ -12,10 +12,10 @@
 // goes there): the link, the home address, and every driver met with the
 // pilot's stars, note, blacklist and the rides together.
 
-import { WORKER_BASE } from './proxy.js?v=458';
-import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=458';
-import { lt as puLt } from './pickup-alarm.js?v=458';
-import { tripRides, slotTime, driverText, matches } from './ride-trip.js?v=458';
+import { WORKER_BASE } from './proxy.js?v=459';
+import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=459';
+import { lt as puLt } from './pickup-alarm.js?v=459';
+import { tripRides, slotTime, driverText, matches } from './ride-trip.js?v=459';
 
 const K = { link: 'fc.ride.link', home: 'fc.ride.home', drivers: 'fc.ride.drivers', dir: 'fc.ride.dir', setup: 'fc.ride.setup', traffic: 'fc.ride.tomtom', src: 'fc.ride.src', once: 'fc.ride.once', gkey: 'fc.ride.gkey' };
 // To the airport the crew taxi drops you at El Al Building 1 (אל על מבנה 1,
@@ -204,9 +204,10 @@ export async function open(context = {}) {
   ctx = context;
   put(K.src, 'google');                 // Google's map first, each time
   embedKey = '';
-  // A flight already flown opens on its own rides; else on the ride now.
+  // A flight already flown opens on its own rides; else, or with a taxi on
+  // now, on the ride now.
   placeEdit = false; placeKey = '';
-  view = ctx.trip?.past ? 'trip' : 'now'; prof = ''; tripQ = {}; listQ = '';
+  view = ctx.trip && (ctx.showTrip || (ctx.trip.past && !last?.active)) ? 'trip' : 'now'; prof = ''; tripQ = {}; listQ = '';
   wire();
   showOverlay('ride-overlay'); raiseOverlay('ride-overlay');
   paint();
@@ -237,8 +238,11 @@ const isOpen = () => !$('ride-overlay')?.classList.contains('hidden');
 function direction() {
   const d = get(K.dir, null);
   if (d && d.until > Date.now()) return d.v;
+  if (inCar && rideDir) return rideDir;      // on the way: arriving near the airport doesn't turn it round
   const h = getHome();
-  if (me && (km(me, T3) < 4 || km(me, ELAL) < 4)) return 'home';
+  // Near the airport with report still ahead, you're arriving for work.
+  const due = ctx.report && Date.now() > ctx.report - 4 * 3600e3 && Date.now() < ctx.report;
+  if (me && !due && (km(me, T3) < 4 || km(me, ELAL) < 4)) return 'home';
   if (me && h && km(me, h) < 2) return 't3';
   const o = getOnce();
   if (me && o?.dir === 't3' && km(me, o) < 2) return 't3';
@@ -364,7 +368,7 @@ export function glance() {
   if (atDoor && !inCar && away > 0.6 && !(me && Date.now() - me.at < 60000)) away = null;
   return { on, riders: on ? riders() : 0, away: awayText(away, inCar), svg: taxiSvg(on) };
 }
-let atDoor = false;
+let atDoor = false, rideDir = '', trail = [];
 // With the window closed nothing follows your GPS: while a taxi is moving,
 // one look per check, only where you've already allowed it (never a prompt).
 async function lookOnce() {
@@ -377,9 +381,11 @@ async function lookOnce() {
 }
 // Are you in the taxi? Asked the same way by the window and the button.
 function seeRide(pos) {
-  together = rideTogether(together, { me, pos });
-  const was = !!inCar;
+  if (me && trail[trail.length - 1]?.at !== me.at) trail = [...trail, me].filter(p => Date.now() - p.at < 60000);
+  together = rideTogether(together, { me, pos, trail });
+  const was = !!inCar, dir = direction();
   inCar = !!together.riding;
+  if (inCar && !was) rideDir = dir;
   return was !== inCar;
 }
 export function startGlance(ctxFn, cb) {
@@ -462,10 +468,9 @@ function paint() {
   // First time: the link and home address here, once. After that, Settings.
   if (!get(K.setup, false)) { body.innerHTML = setupHtml(); return; }
   if (!$('ride-map')) {
-    body.innerHTML = `<div id="ride-now"><div id="ride-top"></div><div id="ride-place"></div><div id="ride-eta" class="rv-sum"></div><div id="ride-drv" class="rv-drv" hidden></div><div class="rv-mapwrap" id="ride-mapwrap"><div id="ride-map" class="ride-map"></div><div id="ride-gmap" class="ride-map rv-gmap" hidden></div><iframe id="ride-embed" class="ride-map rv-embed" title="Live map" hidden referrerpolicy="no-referrer-when-downgrade" allow="geolocation"></iframe><div class="rv-mapsrc view-switch" role="tablist"><button type="button" class="vs-btn" data-ride-src="map">Map</button><button type="button" class="vs-btn" data-ride-src="google">Google</button></div><div class="rv-mapbtns"><button type="button" class="rv-mapbtn" data-ride-full aria-label="Full screen">${ICO_FULL}</button></div></div><div id="ride-opts" class="rv-sec"></div><div id="ride-info"></div></div>
+    body.innerHTML = `<div id="ride-now"><div id="ride-top"></div><div class="rv-row"><div id="ride-place"></div><div id="ride-drv" class="rv-drv" hidden></div></div><div id="ride-eta" class="rv-sum"></div><div class="rv-mapwrap" id="ride-mapwrap"><div id="ride-map" class="ride-map"></div><div id="ride-gmap" class="ride-map rv-gmap" hidden></div><iframe id="ride-embed" class="ride-map rv-embed" title="Live map" hidden referrerpolicy="no-referrer-when-downgrade" allow="geolocation"></iframe><div class="rv-mapsrc view-switch" role="tablist"><button type="button" class="vs-btn" data-ride-src="map">Map</button><button type="button" class="vs-btn" data-ride-src="google">Google</button></div><div class="rv-mapbtns"><button type="button" class="rv-mapbtn" data-ride-full aria-label="Full screen">${ICO_FULL}</button></div></div><div id="ride-opts" class="rv-sec"></div><div id="ride-info"></div></div>
       <div id="ride-list"></div>
       <div class="rv-tabs view-switch" role="tablist">
-        <button type="button" class="vs-btn" data-ride-view="trip">This flight</button>
         <button type="button" class="vs-btn" data-ride-view="now">Now</button>
         <button type="button" class="vs-btn" data-ride-view="rides">Rides</button>
         <button type="button" class="vs-btn" data-ride-view="drivers">Drivers</button>
@@ -473,7 +478,6 @@ function paint() {
   }
   body.querySelectorAll('[data-ride-view]').forEach(b => b.classList.toggle('is-on', b.dataset.rideView === (prof ? 'drivers' : view)));
   if (view === 'trip' && !ctx.trip) view = 'now';
-  { const b = body.querySelector('[data-ride-view="trip"]'); b.hidden = !ctx.trip; b.parentElement.classList.toggle('is-4', !!ctx.trip); }
   const now = view === 'now' && !prof;
   $('ride-now').hidden = !now;
   $('ride-list').hidden = now;
@@ -510,7 +514,7 @@ function paintNow() {
   shownDir = dir;
   $('ride-map').parentElement.hidden = !link;
   $('ride-eta').hidden = !link;
-  // Who's driving, right above the map: name, car number, phone (tap to call).
+  // Who's driving, in the address's row: name, car number, phone (tap to call).
   const who = d ? { ...d, ...(p || {}), no: d.no || p?.no || '' } : null, drv = $('ride-drv');
   drv.hidden = !link || !who || !(who.name || who.nick || who.no || who.phone);
   drv.innerHTML = drv.hidden ? '' : `<b dir="auto">${esc(who.nick || who.name || 'Driver')}</b>${carNo(who.no)}${who.phone ? `<a href="tel:${esc(who.phone)}" aria-label="Call the driver"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="currentColor"><path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg>${esc(who.phone)}</a>` : ''}`;
@@ -844,16 +848,30 @@ const linesKey = () => `${onward?.at || 0}|${onward?.sel || 0}|${route?.at || 0}
 // you met, still side by side. A taxi waiting at your door, or passing by,
 // isn't a ride — the ETA keeps counting from the pickup. It ends when the two
 // part, or when they haven't been seen together for 10 minutes.
-export function rideTogether(was, { me, pos, now = Date.now() }) {
+export function rideTogether(was, { me, pos, trail = [], now = Date.now() }) {
   const s = was || {}, fresh = me && now - (me.at || 0) < 60000;
   const over = s.riding && now - (s.seen || 0) > 600000;
   if (!pos || !fresh) return over ? {} : s;
-  const d = km(me, pos);
-  // The taxi's position comes up to 12 s late: at speed it trails behind you.
+  // The taxi's position comes late: at speed it's where you were a moment ago,
+  // so it's held against your last minute too, not only where you are now.
+  const d = Math.min(km(me, pos), ...trail.filter(p => now - p.at < 60000).map(p => km(p, pos)));
   if (d > 0.6) return s.riding && d < 1.5 && !over ? s : {};
   const meet = s.meet || { me: { lat: me.lat, lng: me.lng }, pos: { lat: pos.lat, lng: pos.lng } };
   const riding = !!s.riding || (km(me, meet.me) > 0.3 && km(pos, meet.pos) > 0.2);
   return { meet, riding, seen: now };
+}
+
+// What the map frames by itself. While the taxi comes: it and the pickup. Once
+// it has been at the door, and all the way in it: you, the taxi and the
+// destination. Never closer than about 1 km across, so two points side by
+// side don't zoom right in on the taxi.
+export function framePts({ me, pos, pu, from, ds, whole }) {
+  const pts = (whole ? [me, pos, ds] : pos ? [pos, pu] : [from, ds]).filter(Boolean).map(p => ({ lat: p.lat, lng: p.lng }));
+  if (!pts.length) return pts;
+  const mid = (k) => { const v = pts.map(p => p[k]); return [(Math.min(...v) + Math.max(...v)) / 2, Math.max(...v) - Math.min(...v)]; };
+  const [lat, h] = mid('lat'), [lng, w] = mid('lng');
+  if (h < 0.01 && w < 0.01) pts.push({ lat: lat - 0.005, lng: lng - 0.005 }, { lat: lat + 0.005, lng: lng + 0.005 });
+  return pts;
 }
 
 // ---------- live: markers, routes, ETA ----------
@@ -872,15 +890,19 @@ async function paintLive() {
   try { do { again = false; await paintLive1(); } while (again && isOpen()); } finally { painting = false; }
 }
 async function paintLive1() {
-  const pos = last?.pos?.trip && last.pos.lat ? { lat: last.pos.lat, lng: last.pos.lng } : null;
-  const ds = dest();
-  if (seeRide(pos)) { route = null; onward = null; if (map) map._fitted = false; }
+  let pos = last?.pos?.trip && last.pos.lat ? { lat: last.pos.lat, lng: last.pos.lng } : null;
+  const changed = seeRide(pos), ds = dest();
+  // Riding in it, you and the taxi are one: drawn where your own GPS is, which
+  // is fresher than the taxi's.
+  if (inCar && me && Date.now() - me.at < 60000) pos = { lat: me.lat, lng: me.lng };
+  if (changed) { route = null; onward = null; if (map) map._fitted = false; }
   const pu = inCar ? null : pickupPoint();
   const bFrom = inCar ? (pos || me) : pu;
   const eta = $('ride-eta');
   // Routes (A every minute while the taxi moves, B every 5 min, or 1 min in the car).
   // At the door: no drive left to ask about (one-way streets make it minutes).
   const here = !inCar && !!pos && !!pu && km(pos, pu) < 0.15;
+  if (here && !atDoor) { atDoor = true; if (map) map._fitted = false; }
   route = !inCar && !here && pos && pu ? await leg(route, pos, pu, onGoogle() ? 180000 : 60000) : null;
   const A = route?.opts[0] || null, tA = timed(A, Date.now());
   // Counted from when it was asked: Google is asked every 3 min, not every look.
@@ -904,7 +926,7 @@ async function paintLive1() {
       else if (!lyr[name].getLatLng().equals([p.lat, p.lng])) lyr[name].setLatLng([p.lat, p.lng]);
     };
     const pl = place(), way = direction();
-    set('me', me, meIcon());
+    set('me', inCar && pos ? null : me, meIcon());
     // The taxi: one marker that glides to each new position and turns to
     // its heading (a new icon each time would jump).
     if (pos) {
@@ -946,7 +968,7 @@ async function paintLive1() {
       }
     } catch (err) { console.warn('ride lines', err); }
     if (!map._fitted) {
-      const pts = [me, pos, pu, ds].filter(Boolean).map(p => [p.lat, p.lng]);
+      const pts = framePts({ me, pos, pu, from: bFrom, ds, whole: inCar || atDoor }).map(p => [p.lat, p.lng]);
       if (pts.length > 1) { map.fitBounds(pts, { padding: [40, 40], maxZoom: 15 }); map._fitted = true; }
       else if (pts.length) map.setView(pts[0], 14);
     }
@@ -1127,16 +1149,21 @@ function paintGmap(show) {
   if (onward) line(onward.opts[onward.sel].line, { strokeColor: '#1E6FD9', strokeWeight: 6, strokeOpacity: .9, zIndex: 2 });
   if (route && !riding) line(route.opts[0].line, { strokeColor: '#E8590C', strokeWeight: 5, strokeOpacity: .95, zIndex: 3 });
   }
+  // You: a blue dot, until you're in the taxi.
+  if (me && !(riding && pos)) {
+    const at = { lat: me.lat, lng: me.lng };
+    if (gly.me) gly.me.setPosition(at);
+    else gly.me = new G.Marker({ position: at, map: gmap, clickable: false, zIndex: 1, icon: { path: G.SymbolPath.CIRCLE, scale: 8, fillColor: '#2F80ED', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 3 } });
+  } else if (gly.me) { gly.me.setMap(null); gly.me = null; }
   if (!riding && pu) { if (pu !== me) mark(pu, pu === T3 ? 't3' : pu.once ? 'once' : 'home'); }
   if (ds) mark(ds, ds === ELAL ? 'elal' : ds.once ? 'once' : 'home');
   for (const k of Object.keys(marks)) if (!used.has(k)) { marks[k].mk.setMap(null); delete marks[k]; }
   // Framed on what matters now: the taxi and where it's going; again only
   // when that changes, so your own zoom stays.
-  const pts = (pos ? [pos, riding ? ds : pu] : [bFrom, ds]).filter(Boolean);
-  const k = `${!!pos}|${riding}|${direction()}|${embedKey}`;
+  const pts = framePts({ me, pos, pu, from: bFrom, ds, whole: riding || atDoor });
+  const fitKey = () => `${!!pos}|${riding || atDoor}|${direction()}|${embedKey}`, k = fitKey();
   if (pts.length && k !== gmapFit) {
-    gmapFit = k; embedKey ||= 'g';
-    gmapFit = `${!!pos}|${riding}|${direction()}|${embedKey}`;
+    embedKey ||= 'g'; gmapFit = fitKey();
     const b = new G.LatLngBounds(); pts.forEach(p => b.extend(p)); gmap.fitBounds(b, 60);
   }
   return true;
