@@ -12,10 +12,10 @@
 // goes there): the link, the home address, and every driver met with the
 // pilot's stars, note, blacklist and the rides together.
 
-import { WORKER_BASE } from './proxy.js?v=456';
-import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=456';
-import { lt as puLt } from './pickup-alarm.js?v=456';
-import { tripRides, slotTime, driverText, matches } from './ride-trip.js?v=456';
+import { WORKER_BASE } from './proxy.js?v=458';
+import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=458';
+import { lt as puLt } from './pickup-alarm.js?v=458';
+import { tripRides, slotTime, driverText, matches } from './ride-trip.js?v=458';
 
 const K = { link: 'fc.ride.link', home: 'fc.ride.home', drivers: 'fc.ride.drivers', dir: 'fc.ride.dir', setup: 'fc.ride.setup', traffic: 'fc.ride.tomtom', src: 'fc.ride.src', once: 'fc.ride.once', gkey: 'fc.ride.gkey' };
 // To the airport the crew taxi drops you at El Al Building 1 (אל על מבנה 1,
@@ -65,6 +65,11 @@ const riders = () => ridersOf(last);
 // The taxi's distance to the address: where it picks you up, or where it's
 // taking you once you're in it.
 const awayPoint = () => inCar ? dest() : pickupPoint();
+// How long before the STD you arrive; orange once it's under 15 min to report.
+export const toDeparture = (eta, std, report) => ({
+  min: Math.round((std - eta) / 60000),
+  warn: Math.round(((report || std - 3600e3) - eta) / 60000) < 15,
+});
 // Its label: at your door it reads "Here", until you've driven off in it.
 export const awayText = (k, riding) => k == null ? '' : !riding && k < 0.15 ? 'Here' : dist(k);
 const taxiAway = (pos) => { const to = awayPoint(); return pos && to ? km(pos, to) : null; };
@@ -962,9 +967,9 @@ async function paintLive1() {
   const tB = onward ? opts[onward.sel] : null;
   const fastest = opts.length ? Math.min(...opts.map(o => o.t)) : 0;
   const spare = (t) => {
-    if (ds !== ELAL || !ctx.report || ctx.report < now - 2 * 3600e3 || ctx.report > t + 6 * 3600e3) return '';
-    const m = Math.round((ctx.report - t) / 60000);
-    return `<span class="${m < 15 ? 'is-warn' : 'is-ok'}">${m ? mins(Math.abs(m) * 60) : '0 min'} ${m >= 0 ? 'before' : 'after'} report</span>`;
+    if (ds !== ELAL || !ctx.std || ctx.std < now - 3 * 3600e3 || ctx.std > t + 7 * 3600e3) return '';
+    const s = toDeparture(t, ctx.std, ctx.report);
+    return `<span class="${s.warn ? 'is-warn' : 'is-ok'}">${s.min ? mins(Math.abs(s.min) * 60) : '0 min'} ${s.min >= 0 ? 'before' : 'after'} departure</span>`;
   };
   // One row, side by side: pickup, arrival, the drive. Under it the taxi.
   const cell = (head, big, sub, cls = '') => `<div class="rv-c ${cls}"><span class="rv-sum-l">${head}</span><b>${big}</b><small>${sub}</small></div>`;

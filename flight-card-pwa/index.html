@@ -20,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./app.css?v=456" />
+  <link rel="stylesheet" href="./app.css?v=458" />
 </head>
 <body>
   <!-- Pinned as one block, so the flight strip never slides behind the bar. -->
@@ -339,16 +339,16 @@
   <div id="ocr-overlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="ocr-label">
     <div class="ocr-sheet">
       <div class="pad-head">
-        <span id="ocr-label" class="pad-label">Auto-fill from OPT / FMC / roster</span>
+        <span id="ocr-label" class="pad-label">Takeoff numbers from a picture</span>
         <button id="ocr-close" class="btn icon-btn" aria-label="Close">✕</button>
       </div>
 
       <div id="ocr-source" class="ocr-source">
-        <p class="muted small">Pick a screenshot of the OPT TAKEOFF screen or the FMC TAKEOFF REF page. The parser pulls V-speeds, N1 (incl. D-TO derate label), Flaps, and the aircraft profile.</p>
+        <p class="muted small">A screenshot of the OPT takeoff screen, or a photo of the FMC TAKEOFF REF page with the whole screen in view. It reads V1, VR, V2, N1 and flaps, and the tail from the OPT.</p>
         <div class="ocr-source-row">
           <label class="btn primary block">
             <input id="ocr-file" type="file" accept="image/*" hidden />
-            Upload screenshot
+            Choose or take a picture
           </label>
         </div>
       </div>
@@ -1298,6 +1298,6 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./app.js?v=456"></script>
+  <script type="module" src="./app.js?v=458"></script>
 </body>
 </html>
