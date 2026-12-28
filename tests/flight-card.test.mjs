@@ -1366,3 +1366,31 @@ test('ride: the ETA margin is to the STD', async () => {
   assert.deepEqual(toDeparture(std - 70 * 60e3, std, rep), { min: 70, warn: true });
   assert.deepEqual(toDeparture(std + 5 * 60e3, std, rep), { min: -5, warn: true });
 });
+
+// v458 — OPT / FMC pictures: wrong numbers were filled in. A number counts only
+// when several reads agree; anything else is left for the pilot to type.
+test('takeoff picture: a number is sure only when the reads agree', async () => {
+  const { vote, agree, speedsOk } = await import('../flight-card-pwa/modules/takeoff-read.js');
+  assert.deepEqual([vote(['152', '152', '152', '152']).v, vote(['152', '152', '152', '152']).sure], ['152', true]);
+  assert.equal(vote(['152', '182', '152', '182']).sure, false);
+  assert.equal(vote(['', '', '', '']).sure, false);
+  // The FMC's slashed 0: digit shapes and text engine must both say so.
+  assert.equal(agree(['150', '150', '150', '150'], ['150', '150', '', '150']).sure, true);
+  assert.equal(agree(['150', '150', '150', '150'], ['156', '156', '156', '156']).sure, false);
+  assert.equal(agree(['', '', '', ''], ['146', '146', '146', '146']).sure, false);
+  assert.ok(speedsOk('144', '149', '155'));
+  assert.ok(!speedsOk('152', '149', '155'));
+});
+test('takeoff picture: a page seen at an angle is straightened', async () => {
+  const { perspective } = await import('../flight-card-pwa/modules/takeoff-read.js');
+  const at = (x, y) => { const w = 1 + 1e-4 * x - 5e-5 * y; return { x, y, X: (0.5 * x + 0.02 * y + 600) / w, Y: (-0.03 * x + 0.46 * y + 370) / w }; };
+  const T = perspective([at(370, 372), at(1080, 372), at(1080, 960), at(370, 960)]);
+  const p = at(700, 600), w = 1 + T.g * 700 + T.h * 600;
+  assert.ok(Math.abs((T.a * 700 + T.b * 600 + T.c) / w - p.X) < 1e-6);
+  assert.ok(Math.abs((T.d * 700 + T.e * 600 + T.f) / w - p.Y) < 1e-6);
+});
+test('takeoff picture: a picture with no takeoff page fills in no takeoff numbers', async () => {
+  const { readFileSync } = await import('node:fs');
+  const app = readFileSync(new URL('../flight-card-pwa/app.js', import.meta.url), 'utf8');
+  assert.match(app, /if \(picture\) for \(const k of headline\) if \(k !== 'ctot'\) delete parsed\[k\]/);
+});

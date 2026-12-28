@@ -7,6 +7,13 @@
 
 export const TOURS = [
   {
+    id: 'optfmc-1',
+    steps: [
+      { sel: '#none', title: 'OPT / FMC reads the right numbers',
+        text: 'In Takeoff performance, tap ⌖ OPT / FMC and pick a picture. Each number shows beside its piece of the picture; one it is not sure of stays empty and orange for you to type.' },
+    ],
+  },
+  {
     id: 'ride-once-1',
     steps: [
       { sel: '.tabbar [data-tb="ride"]', title: 'Another address, one ride only',

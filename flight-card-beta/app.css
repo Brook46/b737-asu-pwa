@@ -1310,7 +1310,7 @@ html:has(.overlay:not(.hidden)), html:has(.overlay:not(.hidden)) body { overflow
   margin: 8px 0;
 }
 .ocr-fields {
-  display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-bottom: 10px;
 }
 .ocr-field {
   display: flex; flex-direction: column;
@@ -1318,6 +1318,14 @@ html:has(.overlay:not(.hidden)), html:has(.overlay:not(.hidden)) body { overflow
   border-radius: 10px; padding: 6px 8px;
 }
 .ocr-field.unmatched { opacity: .55; }
+/* v458 — each number read beside its piece of the picture */
+.ocr-field > span { font-size: 12px; font-weight: 700; color: var(--fg-mute); }
+.ocr-shot { display: flex; align-items: center; justify-content: center; height: 56px; border-radius: 8px; overflow: hidden; background: #000; }
+.ocr-shot canvas { width: 100%; height: 100%; object-fit: contain; display: block; }
+.ocr-field.is-takeoff { min-width: 0; gap: 4px; }
+.ocr-field.is-takeoff input { width: 100%; min-width: 0; padding: 4px 8px; border: 1px solid transparent; border-radius: 8px; }
+.ocr-field.is-takeoff.is-doubt input { border-color: var(--warn, #f59e0b); box-shadow: 0 0 0 2px color-mix(in srgb, var(--warn, #f59e0b) 35%, transparent); }
+.ocr-field.is-doubt > span { color: var(--warn, #f59e0b); }
 .ocr-field label { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--fg-mute); }
 .ocr-field input {
   background: transparent; border: 0; padding: 4px 0;
@@ -2197,7 +2205,7 @@ html:has(.overlay:not(.hidden)), html:has(.overlay:not(.hidden)) body { overflow
   #data-body .data-group[data-group="g-flt"] { break-after: column; }
   #data-body > .before-wx { break-before: column; }
   .data-grid { grid-template-columns: repeat(2, 1fr); }
-  .ocr-fields { grid-template-columns: repeat(3, 1fr); }
+  .ocr-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 /* ==========================================================================
    APPLE LAYER

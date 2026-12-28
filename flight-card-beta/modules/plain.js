@@ -2,8 +2,8 @@
 // stands beside its meaning; a code this doesn't know is shown as it is and
 // said to be untranslated, never guessed. The original is always there.
 
-import { bottomLine, validity } from './notam-brief.js?v=457';
-import { showOverlay, hideOverlay } from './ui.js?v=457';
+import { bottomLine, validity } from './notam-brief.js?v=458';
+import { showOverlay, hideOverlay } from './ui.js?v=458';
 
 // ---------- Weather ----------
 const DESC = { MI: 'shallow', PR: 'partial', BC: 'patches of', DR: 'low drifting', BL: 'blowing', FZ: 'freezing' };

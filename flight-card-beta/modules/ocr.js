@@ -5,7 +5,8 @@
 //   2. Camera capture (file input with capture=environment)
 //   3. Paste from iOS Live Text (textarea)
 //
-// Path 1 + 2 go through preprocess → tesseract → parseFmcText.
+// Path 1 + 2 go through takeoff-read.js; only a picture that isn't a takeoff
+// page falls back to preprocess → tesseract → parseFmcText.
 // Path 3 skips OCR entirely.
 
 // CDN with offline fallback once SW has cached it. We lazy-load on first use.
@@ -108,25 +109,31 @@ function loadImage(src) {
 
 // ---------- OCR ----------
 
-export async function ocrImage(file, onProgress) {
-  onProgress?.('Preparing image…', 0.05);
-  const dataUrl = await preprocess(file);
-  onProgress?.('Loading OCR engine…', 0.1);
-  const Tess = await loadTesseract();
-  onProgress?.('Reading text…', 0.25);
-  const { data } = await Tess.recognize(dataUrl, 'eng', {
-    logger: (m) => {
-      if (m.status === 'recognizing text') onProgress?.('Reading text…', 0.25 + m.progress * 0.7);
-    },
-    // Permissive whitelist: forcing UPPER-only made Tesseract 5's LSTM
-    // pick worse glyphs on mixed-case OPT labels. Allow lower-case + the
-    // symbols that actually appear (%, :, °, comma) so the language model
-    // has natural context; the parser regexes are all case-insensitive.
-    tessedit_char_whitelist:
-      'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.,:/%°- ',
-  });
-  onProgress?.('Parsing…', 0.97);
-  return data.text || '';
+// A picture → the takeoff numbers when it shows the OPT takeoff screen or the
+// FMC TAKEOFF REF page (takeoff-read.js), else its plain text (a roster, a
+// slot message). One engine for both, let go of at the end.
+export async function readPicture(file, onProgress) {
+  onProgress?.('Loading the reader…', 0.1);
+  const [{ readTakeoff }, Tess] = await Promise.all([import('./takeoff-read.js?v=458'), loadTesseract()]);
+  const worker = await Tess.createWorker('eng');
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await loadImage(url);
+    let last = null;
+    const ocr = async (canvas, psm, chars) => {
+      const k = psm + '|' + chars;
+      if (k !== last) { await worker.setParameters({ tessedit_pageseg_mode: psm, tessedit_char_whitelist: chars }); last = k; }
+      return (await worker.recognize(canvas)).data;
+    };
+    const takeoff = await readTakeoff(img, ocr, onProgress);
+    if (takeoff) return { takeoff };
+    onProgress?.('Reading text…', 0.9);
+    await worker.setParameters({ tessedit_pageseg_mode: '3', tessedit_char_whitelist: '' });
+    return { text: (await worker.recognize(await preprocess(file))).data.text || '' };
+  } finally {
+    URL.revokeObjectURL(url);
+    worker.terminate();
+  }
 }
 
 // ---------- FMC parser ----------
@@ -277,7 +284,7 @@ export function parseFmcText(rawText) {
 }
 
 // ---------- Field labels for review ----------
-import { fieldDef } from './data-card.js?v=457';
+import { fieldDef } from './data-card.js?v=458';
 
 // Header fields have no data-card definition to borrow a label from.
 const HEADER_LABELS = { tail: 'Tail', flight: 'Flight', ctot: 'CTOT (UTC)' };
