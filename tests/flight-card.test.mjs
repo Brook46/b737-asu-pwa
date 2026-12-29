@@ -1421,3 +1421,14 @@ test('ride: a taxi trailing by its own delay is the one you are in', async () =>
   assert.equal(run(true), true);
   assert.equal(run(false), false);
 });
+
+// v460 — coming back to the map, the taxi and its label floated from the old
+// place to the new one: seen again after a break, it's put straight there.
+test('ride map: back on the map, the taxi is where it is', async () => {
+  const { snaps } = await import(M + 'ride.js');
+  const o = { now: { lat: 32, lng: 34 }, src: 1000 };
+  assert.equal(snaps({}, 0, 0), true);             // first time
+  assert.equal(snaps(o, 2000, 5000), true);        // last placed before you came back
+  assert.equal(snaps({ ...o, src: 2500 }, 2000, 12000), false);   // following it
+  assert.equal(snaps({ ...o, src: 2500 }, 2000, 60000), true);    // a long gap
+});

@@ -6208,7 +6208,7 @@ body.rv-map-full .ride-sheet { transform: none !important; }
 .tab .rv-tbicon, .rv-tbicon { overflow: visible; max-width: none; position: relative; display: inline-grid; place-items: center; width: 24px; height: 24px; flex: none; }
 .rv-tbicon .rv-taxi-svg { width: 13px; height: 23px; filter: drop-shadow(0 1px 1px rgba(0,0,0,.25)); }
 .rv-tb-n { position: absolute; top: 0; right: -9px; min-width: 15px; height: 15px; padding: 0 3px; box-sizing: border-box; border-radius: 8px; background: #1E6FD9; color: #fff; font: 800 9.5px/15px system-ui; text-align: center; border: 1px solid var(--bg, #fff); }
-.tab.rv-tb-live > span:last-child { color: #D9650C; font-weight: 700; font-variant-numeric: tabular-nums; }
+.tab.rv-tb-live > span:last-of-type { color: #D9650C; font-weight: 700; font-variant-numeric: tabular-nums; }
 /* v414: Map / Google / Waze on the Ride map. */
 .rv-embed { position: absolute; inset: 0; width: 100%; border: 0; background: var(--bg-sunk); }
 .rv-embed[hidden] { display: none; }
@@ -6323,6 +6323,13 @@ p.pu-note { margin: -6px 18px 14px; font-size: 13px; color: var(--fg-mute); }
 .rv-gmap { position: absolute; inset: 0; width: 100%; }
 .rv-gmap[hidden] { display: none; }
 .rv-gtaxi { position: absolute; width: 48px; height: 48px; margin: -24px 0 0 -24px; }
+.rv-gmap.is-settling .rv-gtaxi { visibility: hidden; }
+.rv-c.is-you > b { color: #D9650C; }
+.tab:has(.rv-tb-no) { gap: 0; font-size: 10.5px; line-height: 12px; }
+.tab:has(.rv-tb-no) .rv-tbicon { height: 21px; margin-bottom: 1px; }
+.tab:has(.rv-tb-no) .rv-taxi-svg { height: 20px; }
+.rv-tb-no { font: 800 10px/12px system-ui; margin-top: 1px; padding: 0 5px; border-radius: 4px; background: #F7C500; color: #111; font-variant-numeric: tabular-nums; }
+#ride-place-in { font-family: inherit; }
 /* v431 — spoofing FIRs: the header chip, the bar above the map, the map */
 .leg-spoof { -webkit-appearance: none; appearance: none; font: inherit; font-size: 13px; font-weight: 700; margin-top: 3px; padding: 4px 11px; border-radius: 999px; border: 1px solid var(--warn); color: var(--warn); background: var(--bg-elev); cursor: pointer; text-align: left; }
 .leg-spoof[hidden] { display: none; }
