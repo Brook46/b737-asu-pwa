@@ -12,10 +12,10 @@
 // goes there): the link, the home address, and every driver met with the
 // pilot's stars, note, blacklist and the rides together.
 
-import { WORKER_BASE } from './proxy.js?v=459';
-import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=459';
-import { lt as puLt } from './pickup-alarm.js?v=459';
-import { tripRides, slotTime, driverText, matches } from './ride-trip.js?v=459';
+import { WORKER_BASE } from './proxy.js?v=460';
+import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=460';
+import { lt as puLt } from './pickup-alarm.js?v=460';
+import { tripRides, slotTime, driverText, matches } from './ride-trip.js?v=460';
 
 const K = { link: 'fc.ride.link', home: 'fc.ride.home', drivers: 'fc.ride.drivers', dir: 'fc.ride.dir', setup: 'fc.ride.setup', traffic: 'fc.ride.tomtom', src: 'fc.ride.src', once: 'fc.ride.once', gkey: 'fc.ride.gkey' };
 // To the airport the crew taxi drops you at El Al Building 1 (אל על מבנה 1,
@@ -201,7 +201,7 @@ let together = {};          // you and the taxi: { meet, riding, seen }
 let inCar = false, wired = false, busy = false;
 
 export async function open(context = {}) {
-  ctx = context;
+  ctx = context; viewAt = Date.now();
   put(K.src, 'google');                 // Google's map first, each time
   embedKey = '';
   // A flight already flown opens on its own rides; else, or with a taxi on
@@ -344,7 +344,7 @@ async function fetchRide(link) {
   const trk0 = last?.trk || '';
   try {
     const r = await fetch(`${WORKER_BASE}/ride?u=${encodeURIComponent(link)}`, { cache: 'no-store' });
-    last = await r.json();
+    last = await r.json(); posAt = Date.now();
     if (!r.ok) last = { error: last.error || `Error ${r.status}` };
     else { if (trk0 && last.trk !== trk0) { inCar = false; together = {}; atDoor = false; } remember(last); }
   } catch { last = { ...(last || {}), offline: true }; }
@@ -366,7 +366,8 @@ export function glance() {
   // It was at the door and drove away, and there's no GPS to tell whether
   // you're in it: no number rather than a wrong one.
   if (atDoor && !inCar && away > 0.6 && !(me && Date.now() - me.at < 60000)) away = null;
-  return { on, riders: on ? riders() : 0, away: awayText(away, inCar), svg: taxiSvg(on) };
+  const d = on ? driverFrom(last) : null;
+  return { on, no: d ? d.no || drivers()[driverKey(d)]?.no || '' : '', riders: on ? riders() : 0, away: awayText(away, inCar), svg: taxiSvg(on) };
 }
 let atDoor = false, rideDir = '', trail = [];
 // With the window closed nothing follows your GPS: while a taxi is moving,
@@ -528,8 +529,7 @@ function paintNow() {
   paintPlace();
   info.innerHTML = !link
     ? `<div class="rv-empty">No ride link. Add it in <b>Settings → Ride</b>.</div>`
-    : `${!ds ? `<p class="muted small">Add your home address in Settings → Ride for the way home.</p>` : ''}
-    <div class="ride-nav">
+    : `<div class="ride-nav">
       <a class="rv-act rv-app" id="ride-gmaps" target="_blank" rel="noopener">${ICON_GMAPS}Google Maps</a>
       ${(() => { const on = busy || Date.now() < spinUntil; return `<button class="rv-act${on ? ' is-spin' : ''}" type="button" data-ride-refresh><span class="rv-spin">${ICO_REFRESH}</span>${on ? 'Refreshing…' : 'Refresh'}</button>`; })()}
     </div>
@@ -827,7 +827,14 @@ export function glideAt(from, to, f) {
   return { lat: from.lat + (to.lat - from.lat) * k, lng: from.lng + (to.lng - from.lng) * k };
 }
 const GLIDE_MS = 10000;
+// Coming back to a map (opened again, Map ↔ Google, back to the app): the taxi
+// is put straight where it is now, not driven there from where you last saw it.
+let viewAt = 0, posAt = 0;
+export const snaps = (o, view, gap) => !o.now || (o.src || 0) < view || gap > 30000;
 function glide(o, to, set) {
+  const now = Date.now(), snap = snaps(o, viewAt, now - (o.last || 0));
+  o.last = now; o.src = posAt;
+  if (snap) { cancelAnimationFrame(o.raf); o.now = o.to = { lat: to.lat, lng: to.lng }; set(o.now); return; }
   if (o.to && o.to.lat === to.lat && o.to.lng === to.lng) return;      // already on its way there
   const from = o.now;
   o.to = { lat: to.lat, lng: to.lng };
@@ -967,7 +974,7 @@ async function paintLive1() {
         if (A) add(A.line, { color: '#E8590C', weight: 5, opacity: .95, dashArray: '2 9', lineCap: 'round' });
       }
     } catch (err) { console.warn('ride lines', err); }
-    if (!map._fitted) {
+    if (!map._fitted && $('ride-map').offsetWidth) {
       const pts = framePts({ me, pos, pu, from: bFrom, ds, whole: inCar || atDoor }).map(p => [p.lat, p.lng]);
       if (pts.length > 1) { map.fitBounds(pts, { padding: [40, 40], maxZoom: 15 }); map._fitted = true; }
       else if (pts.length) map.setView(pts[0], 14);
@@ -998,16 +1005,18 @@ async function paintLive1() {
   let html = '';
   if (eta) {
     const puCell = !inCar && rpu && rpu > now - 3 * 3600e3 ? cell(direction() === 'home' ? 'Pickup home' : 'Pickup', puLt(rpu), 'roster, Israel time', 'is-pu') : '';
-    if (!ds) html = `<div class="rv-sum-empty">Tap Change above for an address, or add your home in Settings → Ride.</div>`;
+    // On its way: first when it reaches you, then when you're there.
+    const youCell = tA ? cell('ETA to you', hm(pickAt), `in ${mins(tA.t)}${pos ? ` · ${dist(taxiAway(pos))}` : ''}`, 'is-you') : '';
+    if (!ds) html = `${youCell || puCell ? `<div class="rv-cells">${youCell}${puCell}</div>` : ''}<div class="rv-sum-empty">For the ETA home, tap Change above for an address, or add your home in Settings → Ride.</div>`;
     else if (!bFrom) html = `${puCell ? `<div class="rv-cells">${puCell}</div>` : ''}<div class="rv-sum-empty">Waiting for your location…</div>`;
     else {
       const src = tB?.src === 'google' ? 'Google' : onGoogle() ? 'not Google' : 'Map';
-      if (tB) html += `<div class="rv-cells">${puCell}${cell('ETA', hm(startB + tB.t * 1000), spare(startB + tB.t * 1000) || (leaves || inCar ? `at ${where}` : 'if you leave now'), 'is-at')}${cell(inCar ? 'To go' : 'Drive', mins(inCar ? Math.max(60, tB.t - (now - startB) / 1000) : tB.t), `${tB.km.toFixed(tB.km < 10 ? 1 : 0)} km · ${src}`)}</div>`;
-      else if (puCell) html += `<div class="rv-cells">${puCell}</div>`;
+      if (tB) html += `<div class="rv-cells">${youCell || puCell}${cell(youCell ? `ETA ${ds === ELAL ? 'El Al' : place()?.once ? 'address' : 'home'}` : 'ETA', hm(startB + tB.t * 1000), spare(startB + tB.t * 1000) || (youCell && leaves ? `leaving ${hm(leaves)}` : leaves || inCar ? `at ${where}` : 'if you leave now'), 'is-at')}${cell(inCar ? 'To go' : 'Drive', mins(inCar ? Math.max(60, tB.t - (now - startB) / 1000) : tB.t), `${tB.km.toFixed(tB.km < 10 ? 1 : 0)} km · ${src}`)}</div>`;
+      else if (youCell || puCell) html += `<div class="rv-cells">${youCell}${puCell}</div>`;
       const away = pos ? taxiAway(pos) : null;
       const taxi = inCar ? `<b>In the taxi</b><span class="muted">${away != null ? `${dist(away)} to ${where}` : `on the way to ${where}`}</span>`
         : here ? `<b>Taxi is here</b>${plan.by === 'roster' ? `<span class="muted">pickup ${hm(rpu)}</span>` : ''}`
-        : tA ? `<b>Taxi at ${direction() === 'home' ? 'Terminal 3' : 'pickup'} ${hm(pickAt)}</b><span class="muted">in ${mins(tA.t)}${away != null ? ` · ${dist(away)} away` : ''}</span>`
+        : tA ? `<b>Taxi on its way${direction() === 'home' ? ' to Terminal 3' : ''}</b>${puCell && tB ? `<span class="muted">pickup ${hm(rpu)}</span>` : ''}`
         : last?.active && !pos ? `<b>Driver assigned</b><span class="muted">no position yet</span>`
         : `<b>Taxi not on the way yet</b>`;
       const on = !!last?.active;
@@ -1111,12 +1120,25 @@ function taxiOverlay(G) {
   o.move = (at, dir) => { o.dir = dir; glide(o.gl, at, (p) => { o.at = p; o.draw(); }); o.draw(); };
   return o;
 }
+// While Google moves the map to its new frame, its layers slide into place:
+// the taxi and its label wait for that, then show where they belong.
+let settleTm = 0, gseen = false;
+function settle(G) {
+  const el = $('ride-gmap'), done = () => { clearTimeout(settleTm); el.classList.remove('is-settling'); gly.taxi?.draw(); };
+  el.classList.add('is-settling');
+  clearTimeout(settleTm); settleTm = setTimeout(done, 900);
+  G.event.addListenerOnce(gmap, 'idle', done);
+}
 function paintGmap(show) {
   const el = $('ride-gmap');
   if (!el) return false;
   if (show) loadGmap();
   const on = show && gmapState === 'on' && !!window.google?.maps?.Map;
   el.hidden = !on;
+  // Behind another page of the window it has no size: framed then, it would
+  // zoom out to half the world. It's framed once it can be seen.
+  const seen = on && el.offsetWidth > 0, back = seen && !gseen;
+  gseen = seen;
   if (!on) return false;
   const G = window.google.maps, { pos, pu, bFrom, ds, inCar: riding } = embedPts;
   if (!gmap || gmap.getDiv() !== el) {
@@ -1126,6 +1148,7 @@ function paintGmap(show) {
     for (const ms of [1500, 5000]) setTimeout(() => { if (el.querySelector('.gm-err-container')) gmapFail(); }, ms);
     gly = { lines: [] }; gmapFit = '';
   }
+  if (back) { viewAt = Date.now(); settle(G); }
   if (pos) {
     if (!gly.taxi) { gly.taxi = taxiOverlay(G); gly.taxi.setMap(gmap); }
     gly.taxi.move(pos, last?.pos?.dir || 0);
@@ -1162,9 +1185,9 @@ function paintGmap(show) {
   // when that changes, so your own zoom stays.
   const pts = framePts({ me, pos, pu, from: bFrom, ds, whole: riding || atDoor });
   const fitKey = () => `${!!pos}|${riding || atDoor}|${direction()}|${embedKey}`, k = fitKey();
-  if (pts.length && k !== gmapFit) {
+  if (seen && pts.length && k !== gmapFit) {
     embedKey ||= 'g'; gmapFit = fitKey();
-    const b = new G.LatLngBounds(); pts.forEach(p => b.extend(p)); gmap.fitBounds(b, 60);
+    const b = new G.LatLngBounds(); pts.forEach(p => b.extend(p)); settle(G); gmap.fitBounds(b, 60);
   }
   return true;
 }
@@ -1176,7 +1199,7 @@ function wire() {
   $('ride-close')?.addEventListener('click', close);
   // A tap outside the window (on the dimmed app behind it) closes it.
   $('ride-overlay')?.addEventListener('click', (e) => { if (e.target === e.currentTarget) close(); });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && isOpen()) poll(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && isOpen()) { viewAt = Date.now(); poll(); } });
   const body = $('ride-body');
   body.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'ride-place-in') { e.preventDefault(); findPlace(); } });
   body.addEventListener('click', async (e) => {
@@ -1214,7 +1237,7 @@ function wire() {
       return;
     }
     if (t.dataset.rideOpt != null && onward) { onward.sel = +t.dataset.rideOpt; paintLive(); return; }
-    if (t.dataset.rideSrc) { trafficErr = null; put(K.src, t.dataset.rideSrc); embedKey = ''; paintEmbed(embedPts); paintLive(); if (t.dataset.rideSrc === 'map' && map) setTimeout(() => { map.invalidateSize(); paintLive(); }, 60); return; }
+    if (t.dataset.rideSrc) { trafficErr = null; put(K.src, t.dataset.rideSrc); viewAt = Date.now(); if (gmapState !== 'on') embedKey = ''; paintEmbed(embedPts); paintLive(); if (t.dataset.rideSrc === 'map' && map) setTimeout(() => { map.invalidateSize(); paintLive(); }, 60); return; }
     if (t.hasAttribute('data-ride-full')) { fullMap(!$('ride-mapwrap').classList.contains('is-full')); return; }
     if (t.hasAttribute('data-ride-paste')) {
       try { const v = await navigator.clipboard.readText(); if ($('ride-link-in')) $('ride-link-in').value = v.trim(); } catch { toast('Paste with a long press'); }
