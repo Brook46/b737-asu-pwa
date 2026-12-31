@@ -114,7 +114,7 @@ function loadImage(src) {
 // slot message). One engine for both, let go of at the end.
 export async function readPicture(file, onProgress) {
   onProgress?.('Loading the reader…', 0.1);
-  const [{ readTakeoff }, Tess] = await Promise.all([import('./takeoff-read.js?v=461'), loadTesseract()]);
+  const [{ readTakeoff }, Tess] = await Promise.all([import('./takeoff-read.js?v=462'), loadTesseract()]);
   const worker = await Tess.createWorker('eng');
   const url = URL.createObjectURL(file);
   try {
@@ -284,7 +284,7 @@ export function parseFmcText(rawText) {
 }
 
 // ---------- Field labels for review ----------
-import { fieldDef } from './data-card.js?v=461';
+import { fieldDef } from './data-card.js?v=462';
 
 // Header fields have no data-card definition to borrow a label from.
 const HEADER_LABELS = { tail: 'Tail', flight: 'Flight', ctot: 'CTOT (UTC)' };

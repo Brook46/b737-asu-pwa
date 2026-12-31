@@ -12,10 +12,10 @@
 // goes there): the link, the home address, and every driver met with the
 // pilot's stars, note, blacklist and the rides together.
 
-import { WORKER_BASE } from './proxy.js?v=461';
-import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=461';
-import { lt as puLt } from './pickup-alarm.js?v=461';
-import { tripRides, slotTime, driverText, matches } from './ride-trip.js?v=461';
+import { WORKER_BASE } from './proxy.js?v=462';
+import { showOverlay, hideOverlay, raiseOverlay, toast } from './ui.js?v=462';
+import { lt as puLt } from './pickup-alarm.js?v=462';
+import { tripRides, slotTime, driverText, matches } from './ride-trip.js?v=462';
 
 const K = { link: 'fc.ride.link', home: 'fc.ride.home', drivers: 'fc.ride.drivers', dir: 'fc.ride.dir', setup: 'fc.ride.setup', traffic: 'fc.ride.tomtom', src: 'fc.ride.src', once: 'fc.ride.once', gkey: 'fc.ride.gkey' };
 // To the airport the crew taxi drops you at El Al Building 1 (אל על מבנה 1,
@@ -213,6 +213,14 @@ export async function open(context = {}) {
   paint();
   startGps();
   poll();
+}
+// The roster changed (a sync) while the window is open: its times at once.
+export function updateDuty(c = {}) {
+  if (!isOpen()) return;
+  const keys = ['report', 'std', 'release', 'pickup', 'pickupHome', 'flight', 'flightHome'].filter(k => c[k] !== ctx[k]);
+  if (!keys.length) return;
+  for (const k of keys) ctx[k] = c[k];
+  paint();
 }
 function fullMap(on) {
   const w = $('ride-mapwrap');

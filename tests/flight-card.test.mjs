@@ -1448,3 +1448,13 @@ test('first level assumed 2,000 ft below a mid-route one', async () => {
   assert.deepEqual(fls(p.withFirst(mk([[1700, 320]]), 1800)), [320]);            // the descent
   assert.deepEqual(p.withFirst([], 1800), []);
 });
+
+// v462 — a pickup changed in the calendar showed at the top at once, but on
+// the Ride button only up to a minute later (its own timer).
+test('pickup: the header and the Ride button are painted together', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../flight-card-pwa/app.js', import.meta.url), 'utf8');
+  const fn = src.slice(src.indexOf('async function paintPickup('), src.indexOf('// Setting the layover pickup on a dial'));
+  assert.match(fn, /paintRideGlance\(/);
+  assert.match(fn, /updateDuty\(rideDuty\(\)\)/);
+});
