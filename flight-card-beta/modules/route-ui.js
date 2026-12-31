@@ -8,16 +8,16 @@
 // before departure until arrival (autoUpdate, called on the app's 10-minute
 // tick) — so whatever was last fetched is on the device for the flight.
 
-import * as storage from './storage.js?v=460';
-import * as ri from './route-info.js?v=460';
-import { legTs, nearestHm, legPlanActual } from './dates.js?v=460';
-import * as wxm from './wx.js?v=460';
-import * as nb from './notam-brief.js?v=460';
-import { toast, showOverlay, hideOverlay, raiseOverlay } from './ui.js?v=460';
-import * as plan from './plan-route.js?v=460';
-import * as ely from './ely-traffic.js?v=460';
-import * as al from './altn.js?v=460';
-import * as spoof from './spoof.js?v=460';
+import * as storage from './storage.js?v=461';
+import * as ri from './route-info.js?v=461';
+import { legTs, nearestHm, legPlanActual } from './dates.js?v=461';
+import * as wxm from './wx.js?v=461';
+import * as nb from './notam-brief.js?v=461';
+import { toast, showOverlay, hideOverlay, raiseOverlay } from './ui.js?v=461';
+import * as plan from './plan-route.js?v=461';
+import * as ely from './ely-traffic.js?v=461';
+import * as al from './altn.js?v=461';
+import * as spoof from './spoof.js?v=461';
 
 const FRESH_MS = 15 * 60 * 1000;
 const H = 3600000;
@@ -113,7 +113,7 @@ let avoidMod = null;
 const avoidMemo = new Map();
 async function avoidFor(a, b, keep) {
   try {
-    avoidMod ||= await import('./avoid.js?v=460');
+    avoidMod ||= await import('./avoid.js?v=461');
     const k = `${a.lat.toFixed(2)},${a.lon.toFixed(2)}>${b.lat.toFixed(2)},${b.lon.toFixed(2)}`;
     if (avoidMemo.has(k)) return avoidMemo.get(k);
     const r = avoidMod.avoidRoute(a, b);
@@ -233,7 +233,7 @@ async function build(leg, { doFetch = false } = {}) {
   return {
     mode,
     dbDate: db.v,
-    leg, A, B, route, tm, pool, filedSteps: filed ? plan.stepsOf(filed) : [], steps: filed ? plan.cruiseSteps(plan.stepsOf(filed), route.total) : [], gaps: gaps.filter(g => g.to - g.from > 40),
+    leg, A, B, route, tm, pool, filedSteps: filed ? plan.withFirst(plan.stepsOf(filed), route.total) : [], steps: filed ? plan.cruiseSteps(plan.withFirst(plan.stepsOf(filed), route.total), route.total) : [], gaps: gaps.filter(g => g.to - g.from > 40),
     // The alternate is always on the map and in the list.
     shown: (() => { const sh = ri.pickShown(pool, route, 5); return [...sh, ...pool.filter(c => isAltn(c.ap, leg) && !sh.includes(c))]; })(),
     fetchedAt: cache?.at || 0,
@@ -488,8 +488,8 @@ function mapSvg(m, list, world, md, H2 = MAP_H) {
   const steps = (m.steps || []).map((x, i) => {
     const s = stepAt(m, i);
     const p = cum.reduce((b, q) => Math.abs(q.s - s) < Math.abs(b.s - s) ? q : b, cum[0]);
-    const txt = `FL${x.fl}`, w = txt.length * 6 + 8;
-    return `<g class="ri-step" transform="translate(${proj.x(p.lon).toFixed(1)},${proj.y(p.lat).toFixed(1)})"><g><circle r="3.6"/><rect x="6" y="-19" width="${w}" height="14" rx="4"/><text x="${6 + w / 2}" y="-8.6">${txt}</text></g></g>`;
+    const txt = flName(x), w = txt.length * 6 + 8;
+    return `<g class="ri-step${x.assumed ? ' is-assumed' : ''}" transform="translate(${proj.x(p.lon).toFixed(1)},${proj.y(p.lat).toFixed(1)})"><g><circle r="3.6"/><rect x="6" y="-19" width="${w}" height="14" rx="4"/><text x="${6 + w / 2}" y="-8.6">${txt}</text></g></g>`;
   }).join('');
   mapGeom = { W, H: H2, proj, view, pins: pinData, sig: sigGeo };
   return `<div class="ri-map-wrap"><svg id="ri-map" class="ri-map" viewBox="0 0 ${W} ${H2}" role="img" aria-label="Route with diversion airports — pinch or scroll to zoom, tap an airport">
@@ -1768,7 +1768,7 @@ async function saveDiagrams(leg) {
   if (contextFor(leg, legTs(leg.dep_date, leg.dep_time, leg.dep_year)) !== 'plan') return;
   diagramsBusy = true;
   try {
-    const ad = await import('./atis-diagram.js?v=460');
+    const ad = await import('./atis-diagram.js?v=461');
     for (const ap of await endAirports(leg)) {
       if (ad.hasGeo(ap.icao)) continue;
       await ad.airportGeo(ap.icao, ap.lat, ap.lon).catch(() => null);
@@ -1794,7 +1794,7 @@ export async function readiness(leg) {
   }
   let noMap = [];
   try {
-    const ad = await import('./atis-diagram.js?v=460');
+    const ad = await import('./atis-diagram.js?v=461');
     noMap = (await endAirports(leg)).filter(ap => !ad.hasGeo(ap.icao)).map(ap => ap.icao);
   } catch {}
   return {
@@ -2438,7 +2438,7 @@ async function paintCpdlc(g) {
   const el = $('ri-cpdlc');
   if (!el) return;
   if (!state) { el.hidden = true; return; }
-  try { cpdlcMod ||= await import('./cpdlc.js?v=460'); } catch { el.hidden = true; return; }
+  try { cpdlcMod ||= await import('./cpdlc.js?v=461'); } catch { el.hidden = true; return; }
   const m = state.model, B = m.B;
   const air = !!(g && g.airborne);
   const tag = (id) => {
@@ -2522,7 +2522,7 @@ function spoofStatus(m, g, now = Date.now()) {
 async function paintSpoof(g) {
   const el = $('ri-spoof');
   if (!el || !state) return;
-  try { cpdlcMod ||= await import('./cpdlc.js?v=460'); } catch { return; }
+  try { cpdlcMod ||= await import('./cpdlc.js?v=461'); } catch { return; }
   const m = state.model, r = spoofStatus(m, g);
   let html = '', cls = '';
   if (r && r.st) {
@@ -2558,7 +2558,7 @@ async function paintSpoof(g) {
 // screen, or null when it isn't flying or no FIR is listed.
 export async function spoofNow(leg, g) {
   if (!spoof.active().length || !leg || !leg.dep || !leg.arr || !legIsNow(leg)) return null;
-  try { cpdlcMod ||= await import('./cpdlc.js?v=460'); } catch { return null; }
+  try { cpdlcMod ||= await import('./cpdlc.js?v=461'); } catch { return null; }
   // With Route info open its own GPS fix is the fresher one.
   if (gpsFix && Date.now() - gpsFix.at < 90000) g = gpsFix;
   const r = spoofStatus(await nearModel(leg), g);
@@ -2585,6 +2585,8 @@ export function setProfile(on) {
 }
 // Where a level starts: the first one once climbed to, the rest at their fix.
 const stepAt = (m, i) => { const x = m.steps[i]; return i ? x.s : Math.max(x.s, plan.tocOf(x.fl, m.route.total)); };
+// "≈FL360": not filed, taken as 2,000 ft below the first filed level.
+const flName = (x) => `${x.assumed ? '≈' : ''}FL${x.fl}`;
 function altTrack(m, g) {
   const id = idOf(m.leg);
   let t = null;
@@ -2619,9 +2621,9 @@ function paintProfile(g) {
     // the descent it's just the altitude.
     const o = plan.offLevel(m.filedSteps || steps, near.s, g.altFt);
     const cruise = o && near.s >= plan.tocOf(o.fl, total) && near.s <= total - plan.tocOf(o.fl, total), off = cruise && Math.abs(o.d) >= 200;
-    const now = !cruise ? `${ft(Math.round(g.altFt / 100) * 100)} ft` : off ? `${o.d > 0 ? '▲' : '▼'} ${ft(o.d)} ft` : `On FL${o.fl}`;
+    const now = !cruise ? `${ft(Math.round(g.altFt / 100) * 100)} ft` : off ? `${o.d > 0 ? '▲' : '▼'} ${ft(o.d)} ft` : `On ${flName(o)}`;
     const nx = steps.find((q, i) => i && q.s > near.s), nm = nx ? nx.s - near.s : 0, min = nx && g.gs > 100 ? Math.round(nm / g.gs * 60) : 0;
-    const sub = nx ? `FL${nx.fl} ${slim ? '' : 'in '}${min ? `${min}′` : `${Math.round(nm)} nm`}` : off ? `${o.d > 0 ? 'above' : 'below'} FL${o.fl}` : '';
+    const sub = nx ? `FL${nx.fl} ${slim ? '' : 'in '}${min ? `${min}′` : `${Math.round(nm)} nm`}` : off ? `${o.d > 0 ? 'above' : 'below'} ${flName(o)}` : '';
     says = `<div class="ri-prof-now"><b${off ? ' class="is-off"' : ''}>${now}</b>${sub ? `<span>${sub}</span>` : ''}</div>`;
   }
   // Drawn in real pixels, beside the words when there are any.
@@ -2651,12 +2653,12 @@ function paintProfile(g) {
   const ax = near ? xOf(near.s) : NaN;
   steps.forEach((x, i) => {
     const e1 = xOf(i ? x.s : plan.tocOf(x.fl, total)), e2 = xOf(steps[i + 1] ? steps[i + 1].s : Math.max(x.s, total - plan.tocOf(x.fl, total)));
-    const a = Math.min(e1, e2) + 3, b = Math.max(e1, e2) - 3, full = 44 + x.n.length * 7 + 10;
+    const a = Math.min(e1, e2) + 3, b = Math.max(e1, e2) - 3, full = 44 + x.n.length * 7 + 10, min = x.assumed ? 46 : 38;
     if (b - a < 28) return;
-    const w = i && b - a >= full ? full : 38;
+    const w = i && b - a >= full ? full : min;
     let mid = (a + b) / 2;
     if (Math.abs(mid - ax) < w / 2 + 17) mid = ax + 17 + w <= b ? ax + 17 + w / 2 : ax - 17 - w >= a ? ax - 17 - w / 2 : mid;
-    html += `<button type="button" class="ri-prof-l${i === cur ? ' is-cur' : ''}" data-ri-step="${i}" aria-label="FL${x.fl} from ${esc(x.n)}: show on the map" style="left:${mid.toFixed(1)}px;top:${(yOf(x.fl * 100) + 2).toFixed(1)}px"><b>FL${x.fl}</b>${w > 38 ? `<i>${esc(x.n)}</i>` : ''}</button>`;
+    html += `<button type="button" class="ri-prof-l${i === cur ? ' is-cur' : ''}${x.assumed ? ' is-assumed' : ''}" data-ri-step="${i}" aria-label="FL${x.fl} ${x.assumed ? 'assumed after take-off' : `from ${esc(x.n)}`}: show on the map" style="left:${mid.toFixed(1)}px;top:${(yOf(x.fl * 100) + 2).toFixed(1)}px"><b>${flName(x)}</b>${w > min ? `<i>${esc(x.n)}</i>` : ''}</button>`;
   });
   if (near) {
     const [p0, p1] = flown.length > 1 ? flown.slice(-2) : [[0, 0], [0, 0]], dv = p1[1] - p0[1], tilt = dv > 400 ? -14 : dv < -400 ? 14 : 0;

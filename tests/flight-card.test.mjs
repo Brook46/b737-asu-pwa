@@ -1432,3 +1432,19 @@ test('ride map: back on the map, the taxi is where it is', async () => {
   assert.equal(snaps({ ...o, src: 2500 }, 2000, 12000), false);   // following it
   assert.equal(snaps({ ...o, src: 2500 }, 2000, 60000), true);    // a long gap
 });
+
+// v461 — only a mid-route level filed: the first one is taken 2,000 ft lower.
+test('first level assumed 2,000 ft below a mid-route one', async () => {
+  const p = await import('../flight-card-pwa/modules/plan-route.js');
+  const mk = (l) => l.map(([s, fl]) => ({ s, fl, n: 'AAAAA' })), fls = (l) => l.map(x => x.fl);
+  const st = p.withFirst(mk([[900, 380]]), 1800);
+  assert.deepEqual(fls(st), [360, 380]); assert.equal(st[0].assumed, true);
+  assert.deepEqual(fls(p.cruiseSteps(st, 1800)), [360, 380]);
+  assert.equal(p.plannedFt(st, 500, 1800), 36000);
+  assert.deepEqual(p.offLevel(st, 500, 36000), { fl: 360, d: 0, assumed: true });
+  assert.deepEqual(p.offLevel(st, 1000, 38000), { fl: 380, d: 0 });
+  assert.deepEqual(fls(p.withFirst(mk([[0, 380]]), 1800)), [380]);               // filed at the start
+  assert.deepEqual(fls(p.withFirst(mk([[140, 340], [280, 360]]), 2000)), [340, 360]);   // half an hour out
+  assert.deepEqual(fls(p.withFirst(mk([[1700, 320]]), 1800)), [320]);            // the descent
+  assert.deepEqual(p.withFirst([], 1800), []);
+});

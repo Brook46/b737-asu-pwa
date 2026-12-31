@@ -6370,6 +6370,10 @@ p.pu-note { margin: -6px 18px 14px; font-size: 13px; color: var(--fg-mute); }
 .ri-cpdlc-list em.ri-cl-spoof { color: var(--danger); font-style: normal; font-weight: 700; font-size: 12px; margin-left: 6px; }
 .ri-step circle { fill: #fff; stroke: #1E6FD9; stroke-width: 2; }
 .ri-step rect { fill: #1E6FD9; }
+/* Not filed: 2,000 ft below the first filed level. */
+.ri-step.is-assumed rect { fill: #7A93B5; }
+.ri-step.is-assumed circle { stroke: #7A93B5; }
+.ri-prof .ri-prof-l.is-assumed b { opacity: .75; font-style: italic; }
 .ri-step text { fill: #fff; font: 700 9.5px system-ui; text-anchor: middle; }
 /* v438 — the CPDLC bar on one slim line; its list still drops down on a tap */
 .ri-cpdlc { margin-bottom: 6px; padding: 0 10px 0 12px; border-radius: 12px; font-size: 13px; }
