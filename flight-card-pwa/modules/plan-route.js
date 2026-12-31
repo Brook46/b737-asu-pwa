@@ -235,6 +235,17 @@ export function stepsOf(p) {
 }
 // Top of climb and of descent, typical (0.3 nm per 100 ft), never past halfway.
 export const tocOf = (fl, total) => Math.min(fl * 0.3, total / 2);
+// Some filed routes name a level only in the middle ("… FIX/N0450F380 …").
+// The first cruise level was then most likely 2,000 ft lower, so it's put in
+// from the departure, marked `assumed`. Not when the first filed level comes
+// where the climb ends anyway (about half an hour after take-off), nor when
+// it is filed near the destination, which is the descent.
+const FIRST_NM = 100;                                 // past the top of climb
+export function withFirst(steps, total) {
+  const f = steps[0];
+  if (!f || f.fl <= 200 || f.s <= tocOf(f.fl, total) + FIRST_NM || total - f.s <= Math.min(250, total * 0.25)) return steps;
+  return [{ s: 0, fl: f.fl - 20, n: '', assumed: true }, ...steps];
+}
 // The filed levels as cruise levels, for the map and the side view alike:
 // a level held for less than SHORT_NM is left out, and so is a lower one
 // filed near the destination, which is the descent starting, not a step.
@@ -256,9 +267,9 @@ export function cruiseSteps(steps, total) {
 // is from it: { fl, d } in feet, to the nearest 100; + is above.
 export function offLevel(steps, s, altFt) {
   if (!steps.length) return null;
-  let fl = steps[0].fl;
-  for (const x of steps) if (x.s <= s) fl = x.fl;
-  return { fl, d: Math.round((altFt - fl * 100) / 100) * 100 };
+  let on = steps[0];
+  for (const x of steps) if (x.s <= s) on = x;
+  return { fl: on.fl, d: Math.round((altFt - on.fl * 100) / 100) * 100, ...(on.assumed ? { assumed: true } : {}) };
 }
 // The planned altitude (feet) at s nm of a route `total` long: a typical
 // climb (0.3 nm per 100 ft) and descent (3 nm per 1,000 ft) round the filed
